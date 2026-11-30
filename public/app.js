@@ -119,13 +119,34 @@
   const loggedIn = () => !!acc.user;
   const STAT_ROWS = [['briskula', 'Briškula'], ['briskula_meno', 'Briškula · ' + LOW_NAME], ['treseta', 'Trešeta'], ['treseta_meno', 'Trešeta · ' + LOW_NAME], ['poker', 'Poker'], ['turnir', 'Turnir'], ['covjece', CJ_NAME], ['kviz', KV_NAME], ['sah', 'Šah']];
   let profSent = '', profTimer = null;
+  // profDirty (u pregledniku): ime/avatar promijenjeni na ovom uređaju, a server ih još nije potvrdio.
+  // Tada pri ponovnom spajanju vrijedi ime s ovog uređaja; inače uvijek ono s računa (da stari uređaj ne vrati staro ime).
+  const sameProfile = u => !!u && (u.name || u.uname) === S.name && (u.av || null) === (S.avatar || null);
   function syncProfile() {
     if (!loggedIn() || !net) return;
+    if (JSON.stringify(profileMsg()) !== profSent) store.set('profDirty', true);
     clearTimeout(profTimer);
-    profTimer = setTimeout(() => {
-      const m = JSON.stringify(profileMsg());
-      if (m !== profSent) { profSent = m; net.send(profileMsg()); }
-    }, 700);
+    profTimer = setTimeout(flushProfile, 700);
+  }
+  function flushProfile() {
+    clearTimeout(profTimer); profTimer = null;
+    if (!loggedIn() || !net) return;
+    const m = JSON.stringify(profileMsg());
+    if (m !== profSent) { profSent = m; net.send(profileMsg()); }
+  }
+  // ime/avatar promijenjeni na drugom uređaju istog računa
+  function onMyProfile(m) {
+    if (profTimer) return; // upravo pišem novo ime ovdje: moje se šalje za trenutak
+    if (sameProfile(m)) { store.set('profDirty', false); return; }
+    if (store.get('profDirty', false)) return; // moja promjena je poslana, potvrda stiže
+    S.name = m.name;
+    if (m.av === 'img' && m.img) { S.avatarImg = m.img; S.avatar = 'img'; }
+    else if (/^e\d{1,2}$/.test(m.av || '')) S.avatar = m.av;
+    profSent = JSON.stringify(profileMsg());
+    for (const k of ['name', 'avatar', 'avatarImg']) store.set(k, S[k]);
+    const nameEl = document.getElementById('name');
+    if (nameEl && document.activeElement === nameEl) return;
+    if (!room || modal || !room.game || room.game.phase === 'over') render();
   }
   function onAccount(m) {
     if (m.imgs) Object.assign(imgCache, m.imgs);
@@ -151,16 +172,24 @@
     if (!m.user) {
       dm.conv = {};
       if (m.expired || was) store.set('auth', null);
+      store.set('profDirty', false);
       if (m.expired) toast('Prijava je istekla, prijavi se ponovno.');
     } else if ('img' in m.user) {
       // nakon prijave profil dolazi iz računa (isti na svim uređajima)
       const u = m.user;
-      if (u.name) S.name = u.name;
-      if (u.av === 'img' && u.img) { S.avatarImg = u.img; S.avatar = 'img'; }
-      else if (/^e\d{1,2}$/.test(u.av || '')) S.avatar = u.av;
-      profSent = JSON.stringify(profileMsg());
-      save();
-    }
+      if (sameProfile(u)) store.set('profDirty', false);
+      if (store.get('profDirty', false) && S.name) {
+        // novo ime s ovog uređaja nije stiglo do servera (npr. veza je pukla): pošalji ga sad
+        profSent = JSON.stringify(profileMsg()); net.send(profileMsg());
+      } else {
+        if (u.name) S.name = u.name;
+        if (u.av === 'img' && u.img) { S.avatarImg = u.img; S.avatar = 'img'; }
+        else if (/^e\d{1,2}$/.test(u.av || '')) S.avatar = u.av;
+        profSent = JSON.stringify(profileMsg());
+        store.set('profDirty', false);
+        save();
+      }
+    } else if (sameProfile(m.user)) store.set('profDirty', false);
     // grupni chat je samo za prijavljene: nakon prijave (i svake nove veze) pretplata, nakon odjave sve se briše
     if (m.user && (!lobby.sub || 'img' in m.user)) { lobby.sub = false; lobbySub(); }
     else if (!m.user) lobbyReset();
@@ -396,6 +425,7 @@
         else if (m.type === 'info') toast(m.msg);
         else if (m.type === 'auth') { store.set('auth', m.token); if (m.fresh) toast('Račun je napravljen. Dobrodošao/la!'); }
         else if (m.type === 'account') onAccount(m);
+        else if (m.type === 'myProfile') onMyProfile(m);
         else if (m.type === 'authError') { acc.err = m.msg; acc.busy = false; if (modal === 'account') render(); else toast(m.msg); }
         else if (m.type === 'invite') showInvite(m);
         else if (m.type === 'history') { acc.hist = m; acc.game = null; if (modal === 'history') render(); }
@@ -982,6 +1012,8 @@
     bindSugLine($app);
     const nameEl = $app.querySelector('#name');
     nameEl.oninput = () => { S.name = nameEl.value.trim(); save(); };
+    // prazno ime se ne sprema: vrati ime s računa (ili nasumično za gosta)
+    nameEl.onblur = () => { if (!S.name) { S.name = (loggedIn() && (acc.user.name || acc.user.uname)) || 'Igrač' + Math.floor(Math.random() * 900 + 100); nameEl.value = S.name; save(); } };
     $app.querySelector('#avBtn').onclick = () => { modal = 'avatar'; render(); };
     const psb = $app.querySelector('#profStats');
     if (psb) psb.onclick = () => { if (loggedIn()) { modal = 'stats'; net && net.send({ type: 'account' }); } else { modal = 'account'; acc.err = ''; } render(); };
@@ -3256,7 +3288,8 @@
       location.reload();
     } catch { }
   }
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkNewVersion(); });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkNewVersion(); else if (profTimer) flushProfile(); });
+  window.addEventListener('pagehide', () => { if (profTimer) flushProfile(); });
 
   const params = new URLSearchParams(location.search);
   const joinCode = params.get('soba');

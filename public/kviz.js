@@ -31,7 +31,7 @@
   'use strict';
 
   const QTIME = 15000, WTIME = 22000, ROUNDS = 3, PER_ROUND = 5, WRITE_PER_ROUND = 1, GRACE = 600;
-  const KRUG = 10, KRUG_WRITE = 2, KRUG_IMG = 2, MAX_ANS = 40; // krug: 6 s ponuđenim odgovorima, 2 na pisanje, 2 sa slikama
+  const KRUG = 15, KRUG_WRITE = 3, KRUG_IMG = 3, MAX_ANS = 40; // krug: 9 s ponuđenim odgovorima, 3 na pisanje, 3 sa slikama
   const PAUSE = { intro: 2800, reveal: 4200, board: 9000 };
   const NAME = 'Znalac';
   const CATS = KP.CATS, BANK = KP.ALL;
@@ -245,7 +245,7 @@
     Object.assign(g, { endless: true, cat, krugNo: 0, decks: {}, rng: opts.rng || Math.random, bank: opts.bank || BANK, phase: 'idle', stage: 'idle' });
     return g;
   }
-  function newPlayer(name, bot) { return { name, bot: !!bot, score: 0, correct: 0, time: 0, streak: 0, best: 0, ans: null, seen: 0, answered: 0 }; }
+  function newPlayer(name, bot) { return { name, bot: !!bot, score: 0, correct: 0, time: 0, streak: 0, best: 0, ans: null, seen: 0, answered: 0, wins: 0 }; }
   function addPlayer(g, name) { g.players.push(newPlayer(name)); g.mode = g.players.length; return g.players.length - 1; }
   function removePlayer(g, p) {
     if (!g.players[p]) return;
@@ -298,17 +298,19 @@
     g.qs = qs.map((q, k) => makeQ(q, rng, 0, k, 1));
     g.rounds = [{ cat: g.cat, mult: 1, n: g.qs.length }];
     g.qi = 0; g.last = null; g.result = null;
-    g.players.forEach(pl => Object.assign(pl, newPlayer(pl.name, pl.bot)));
+    g.players.forEach(pl => Object.assign(pl, newPlayer(pl.name, pl.bot), { wins: pl.wins || 0 })); // pobjede ostaju dok si u sobi
     g.phase = 'collect'; g.stage = 'intro'; g.wait = PAUSE.intro;
   }
   function endKrug(g) {
     const st = standings(g);
     g.phase = 'collect'; g.stage = 'board'; g.wait = PAUSE.board;
     g.players.forEach(pl => { pl.ans = null; });
+    const winners = st.length && st[0].score > 0 ? st.filter(x => cmp(x, st[0]) === 0).map(x => x.p) : [];
+    winners.forEach(i => { g.players[i].wins = (g.players[i].wins || 0) + 1; });
     g.result = {
       krug: g.krugNo, total: g.qs.length, place: st.map(x => x.p),
-      winners: st.length && st[0].score > 0 ? st.filter(x => cmp(x, st[0]) === 0).map(x => x.p) : [],
-      scores: g.players.map((pl, i) => ({ team: i, players: [i], points: pl.score, correct: pl.correct, time: pl.time, best: pl.best, seen: pl.seen, answered: pl.answered })),
+      winners,
+      scores: g.players.map((pl, i) => ({ team: i, players: [i], points: pl.score, correct: pl.correct, time: pl.time, best: pl.best, seen: pl.seen, answered: pl.answered, wins: pl.wins || 0 })),
     };
   }
   /** soba ostala bez igrača: stani (sljedeći igrač pokreće novi krug) */
@@ -327,7 +329,7 @@
         name: pl.name, bot: pl.bot, score: pl.score, correct: pl.correct, streak: pl.streak, best: pl.best,
         done: !!pl.ans,
         ans: !pl.ans ? null : open ? (i === p ? { c: pl.ans.c } : null) : { c: pl.ans.c, t: pl.ans.t, ok: pl.ans.ok, pts: pl.ans.pts },
-        seen: pl.seen || 0,
+        seen: pl.seen || 0, wins: pl.wins || 0,
       })),
       qi: g.qi, total: g.qs.length, perRound: PER_ROUND, rounds: g.rounds,
       round: q ? q.round : ROUNDS - 1, k: q ? q.k : 0, mult: q ? q.mult : 1, cat: rnd ? rnd.cat : null, qcat: q ? q.cat : null,

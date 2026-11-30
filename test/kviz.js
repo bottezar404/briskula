@@ -147,7 +147,7 @@ const wrong = (q, k) => q.type === 'w' ? 't:krivo' + k : 'a:' + ((q.ans + k) % 4
   assert.strictEqual(g.phase, 'idle');
   K.addPlayer(g, 'Ana'); K.newKrug(g);
   assert.strictEqual(g.qs.length, K.KRUG); assert(g.qs.every(q => q.cat === 'geo'), 'samo geografija');
-  assert.strictEqual(g.qs.filter(q => q.type === 'w').length, 2);
+  assert.strictEqual(g.qs.filter(q => q.type === 'w').length, 3);
   K.collect(g); assert.strictEqual(g.phase, 'play');
   K.addPlayer(g, 'Bruno');
   assert(K.play(g, 0, right(g.qs[0]))); assert.strictEqual(g.phase, 'play', 'čeka se Bruna');
@@ -155,7 +155,11 @@ const wrong = (q, k) => q.type === 'w' ? 't:krivo' + k : 'a:' + ((q.ans + k) % 4
   const first = new Set(g.qs.map(q => q.id));
   while (g.stage !== 'board') { if (g.phase === 'collect') K.collect(g); else { K.play(g, 0, right(g.qs[g.qi])); } }
   assert.strictEqual(g.result.place[0], 0); assert(g.players[0].score > 0); assert.strictEqual(g.result.scores[0].seen, K.KRUG);
+  assert.strictEqual(g.players[0].wins, 1, 'pobjeda u krugu se broji'); assert.strictEqual(g.result.scores[0].wins, 1);
   K.collect(g);
+  assert.strictEqual(g.players[0].wins, 1, 'pobjede ostaju u novom krugu'); assert.strictEqual(K.viewFor(g, 0).players[0].wins, 1);
+  K.addPlayer(g, 'Cvita'); assert.strictEqual(g.players[1].wins, 0, 'novi igrač kreće od nule');
+  K.removePlayer(g, 1);
   assert.strictEqual(g.stage, 'intro'); assert.strictEqual(g.players[0].score, 0, 'novi krug od nule'); assert.strictEqual(g.krugNo, 2);
   assert(!g.qs.some(q => first.has(q.id)), 'novi krug, nova pitanja');
   const m = K.newEndless('mix'); K.addPlayer(m, 'X'); K.newKrug(m);
@@ -167,19 +171,20 @@ const wrong = (q, k) => q.type === 'w' ? 't:krivo' + k : 'a:' + ((q.ans + k) % 4
     const pool = KP.ALL.filter(q => cat === 'mix' || q.cat === cat);
     const isI = q => q.type !== 'w' && String(q.opts[0]).startsWith('#');
     const nW = pool.filter(q => q.type === 'w').length, nI = K.hasImgs(cat) ? pool.filter(isI).length : 0, nC = pool.length - nW - pool.filter(isI).length;
-    const perC = 8 - (nI ? 2 : 0);
-    const krugs = Math.floor(Math.min(nW / 2, nI ? nI / 2 : Infinity, cat === 'mix' ? Math.min(...KP.CATS.map(c => pool.filter(q => q.cat === c.id && q.type !== 'w' && !isI(q)).length)) : nC / perC));
+    const perC = K.KRUG - 3 - (nI ? 3 : 0);
+    const krugs = Math.floor(Math.min(nW / 3, nI ? nI / 3 : Infinity, cat === 'mix' ? Math.min(...KP.CATS.map(c => pool.filter(q => q.cat === c.id && q.type !== 'w' && !isI(q)).length)) : nC / perC));
     const seen = new Set();
     for (let k = 0; k < krugs; k++) {
       K.newKrug(r);
       assert.strictEqual(r.qs.length, K.KRUG);
       for (const q of r.qs) { assert(!seen.has(q.id), `${cat}: ponovljeno ${q.id} u ${k + 1}. krugu od ${krugs}`); seen.add(q.id); }
-      if (nI) assert.strictEqual(r.qs.filter(q => q.opts && String(q.opts[0]).startsWith('#')).length, 2, cat + ': dva pitanja sa slikama');
+      if (nI) assert.strictEqual(r.qs.filter(q => q.opts && String(q.opts[0]).startsWith('#')).length, 3, cat + ': tri pitanja sa slikama');
     }
     const last = new Set(r.qs.map(q => q.id));
     K.newKrug(r); K.newKrug(r);
     assert(r.qs.length === K.KRUG && !r.qs.some(q => last.has(q.id)) || cat === 'mix', cat + ': i nakon novog špila nema odmah ponavljanja');
   }
+  assert(!KP.ALL.some(q => /prometni znak|znak opasnosti/i.test(q.text)), 'nema prometnih znakova');
   console.log('kviz pisanje i stalne sobe ok');
 }
 

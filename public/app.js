@@ -1861,22 +1861,22 @@
       const av = avWrap(seat, open && !pl.done ? 'turn' : '', bubble(p));
       // puno igrača: redak u poretku, poruka se vidi u retku (oblačić bi se odrezao)
       if (g.mode > 4) return `<div class="kv-row ${p === me ? 'mine' : ''} ${pl.score === lead && lead > 0 ? 'lead' : ''}">${avatar(seat, 'xs')}
-        <span class="kv-nm">${p === me ? 'Ti' : esc(pl.name)}${off ? ' <span class="off">⚠</span>' : ''}</span>${bubbles[p] ? `<span class="kv-say">${esc(bubbles[p].text)}</span>` : ''}${chip}<span class="kv-sc">${kvPts(pl.score)}</span></div>`;
+        <span class="kv-nm">${p === me ? 'Ti' : esc(pl.name)}${off ? ' <span class="off">⚠</span>' : ''}${kvWins(pl)}</span>${bubbles[p] ? `<span class="kv-say">${esc(bubbles[p].text)}</span>` : ''}${chip}<span class="kv-sc">${kvPts(pl.score)}</span></div>`;
       return `<div class="kv-pl ${p === me ? 'mine' : ''} ${pl.score === lead && lead > 0 ? 'lead' : ''}">${av}
-        <div class="kv-nm">${p === me ? 'Ti' : esc(pl.name)}${off ? ' <span class="off">⚠</span>' : ''}</div>
+        <div class="kv-nm">${p === me ? 'Ti' : esc(pl.name)}${off ? ' <span class="off">⚠</span>' : ''}${kvWins(pl)}</div>
         <div class="kv-sc">${kvPts(pl.score)}${pl.streak >= 3 ? ` <span class="kv-fire" title="Niz točnih odgovora">🔥${pl.streak}</span>` : ''}</div>${chip}</div>`;
     };
     const cat = endless && g.cat === 'mix' ? { name: r.roomName || 'Miješano', icon: r.roomIcon || '🎲' } : kvCat(g.cat), qc = g.qcat ? KV.catOf(g.qcat) : null;
     const showQc = qc && (g.mult > 1 || (endless && g.cat === 'mix'));
     const head = `<div class="kv-head"><span class="kv-cat">${showQc ? `${qc.icon} ${esc(qc.name)}` : `${cat.icon} ${esc(cat.name)}`}</span>${g.mult > 1 ? '<span class="kv-x2">×2</span>' : ''}${isW ? '<span class="kv-w">✍️<span class="kv-wt"> na pisanje</span></span>' : ''}<span class="kv-no">${endless ? `Krug ${g.krugNo} · ` : ''}Pitanje ${Math.min(g.qi + 1, g.total)}/${g.total}</span></div>`;
     let card = '';
-    const miniList = (ps, sc) => `<ol class="kv-mini">${ps.map(p => `<li class="${p === me ? 'mine' : ''}"><span>${p === me ? 'Ti' : esc(g.players[p].name)}</span><b>${kvPts(sc(p))}</b></li>`).join('')}</ol>`;
+    const miniList = (ps, sc) => `<ol class="kv-mini">${ps.map(p => `<li class="${p === me ? 'mine' : ''}"><span>${p === me ? 'Ti' : esc(g.players[p].name)}${endless && g.players[p] ? kvWins(g.players[p]) : ''}</span><b>${kvPts(sc(p))}</b></li>`).join('')}</ol>`;
     if (endless && intro) {
       card = `<div class="kv-card kv-intro">
         <div class="kv-rn">${esc(r.roomName || cat.name)} · krug ${g.krugNo}</div>
         <div class="kv-big">${cat.icon}</div>
         <div class="kv-rt">Novi krug</div>
-        <p class="muted">${g.total} pitanja${g.cat === 'mix' ? ' iz svih kategorija' : ''}, od toga dva na pisanje${KV.hasImgs && KV.hasImgs(g.cat) ? ' i dva sa slikama' : ''}. Bodovi kreću od nule, a brži točan odgovor nosi više.</p>
+        <p class="muted">${g.total} pitanja${g.cat === 'mix' ? ' iz svih kategorija' : ''}, od toga tri na pisanje${KV.hasImgs && KV.hasImgs(g.cat) ? ' i tri sa slikama' : ''}. Bodovi kreću od nule, a brži točan odgovor nosi više. 🏆 uz ime je broj osvojenih krugova dok si u sobi.</p>
       </div>`;
     } else if (board) {
       const res = g.result || { place: [], scores: [], winners: [] };
@@ -2051,6 +2051,8 @@
     const i = /^[1-4]$/.test(k) ? +k - 1 : 'abcd'.indexOf(k);
     if (i >= 0 && k.length === 1) { e.preventDefault(); kvAnswer(i); }
   });
+  // broj osvojenih krugova u stalnoj sobi (vrijedi dok igrač ne izađe iz sobe)
+  const kvWins = pl => pl && pl.wins ? ` <span class="kv-wins" title="Osvojeni krugovi u ovoj sobi">🏆${pl.wins}</span>` : '';
   function kvizResultHtml() {
     const r = room, g = r.game, res = g.result, me = g.you;
     const myPlace = res.place.indexOf(me) + 1;
@@ -2082,7 +2084,7 @@
         <li>Tko je što odgovorio i tko je pogodio vidi se tek kad svi odgovore ili istekne vrijeme.</li>
         <li>Pobjeđuje tko ima najviše bodova. Ako je izjednačeno, odlučuje broj točnih odgovora, pa brzina.</li>
         <li>Na računalu možeš odgovarati i tipkama 1–4 ili A–D.</li>
-        <li><b>Kviz sobe</b> (Online na početnom ekranu): stalne sobe <b>Miješano</b> i po jedna za svaku kategoriju. Uđeš kad hoćeš i izađeš kad hoćeš, pitanja se stalno vrte u krugovima po ${KV.KRUG} (šest s ponuđenim odgovorima, dva na pisanje i dva sa slikama gdje ih ima), a nakon svakog kruga je poredak i novi krug od nule.</li>
+        <li><b>Kviz sobe</b> (Online na početnom ekranu): stalne sobe <b>Miješano</b> i po jedna za svaku kategoriju. Uđeš kad hoćeš i izađeš kad hoćeš, pitanja se stalno vrte u krugovima po ${KV.KRUG} (devet s ponuđenim odgovorima, tri na pisanje i tri sa slikama gdje ih ima), a nakon svakog kruga je poredak i novi krug od nule.</li>
       </ul>
       <button id="close" style="width:100%">Zatvori</button></div>`;
   }
@@ -2269,13 +2271,13 @@
   }
   function kvizStatsHtml(k) {
     k = k || { pts: 0, ok: 0, n: 0, cats: {} };
-    // partija = završen krug (10 pitanja) u stalnoj sobi na kojem je igrač bio barem pola pitanja;
+    // partija = završen krug (15 pitanja) u stalnoj sobi na kojem je igrač bio barem pola pitanja;
     // soba Miješano i kvizovi s prijateljima (pitanja iz svih kategorija) broje se pod Miješano
     const rows = KV.CATS.concat([{ id: 'mix', name: 'Miješano', icon: '🎲' }]).map(c => { const x = (k.cats || {})[c.id] || {}; return `<tr class="${x.pts || x.g ? '' : 'zero'}"><td>${c.icon} ${esc(c.name)}</td><td>${x.g || 0}</td><td>${kvPts(x.pts || 0)}</td></tr>`; }).join('');
     return `<div class="wallet-box"><div>Kviz bodovi (skupljeno)</div><b>⭐ ${kvPts(k.pts)}</b></div>
       <p class="muted">Bodovi iz svih online kvizova (stalne sobe i sobe s prijateljima) zbrajaju se na računu. Točnih odgovora: ${k.ok} od ${k.n}${k.n ? ` (${Math.round(100 * k.ok / k.n)}%)` : ''}.</p>
       <table class="scores stats"><tr><th>Kategorija</th><th>Partija</th><th>Bodovi</th></tr>${rows}</table>
-      <p class="muted">Partija = jedan krug od 10 pitanja u sobi te kategorije (ako si bio/la barem na pola pitanja). Soba Miješano i kvizovi s prijateljima broje se pod Miješano.</p>`;
+      <p class="muted">Partija = jedan krug od 15 pitanja u sobi te kategorije (ako si bio/la barem na pola pitanja). Soba Miješano i kvizovi s prijateljima broje se pod Miješano.</p>`;
   }
   // ---------- trgovina ----------
   const shop = { tab: 'fr' };

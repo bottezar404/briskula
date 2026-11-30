@@ -941,12 +941,34 @@ function pushAccount(uid, withImg) {
   if (!u) return;
   for (const t of tokensOf(uid)) { const c = clients.get(t); if (c && c.ws) send(c.ws, accountMsg(u, c, withImg)); }
 }
+// novo ime/avatar veze odmah u njezinoj sobi (i usred partije) i kviz sobi
+function showProfile(token, c, before) {
+  const r = c.room && rooms.get(c.room);
+  const i = r ? seatOf(r, token) : -1;
+  if (i >= 0) {
+    r.seats[i].name = c.name;
+    if (r.game && r.game.players && r.game.players[i] && !r.seats[i].bot) r.game.players[i].name = c.name;
+  }
+  if (r) broadcast(r);
+  const kr = c.kvRoom && KV_ROOMS.get(c.kvRoom);
+  const ki = kr ? kr.members.indexOf(token) : -1;
+  if (ki >= 0 && before !== c.name && kr.game.players[ki]) { kr.game.players[ki].name = c.name; kvrBroadcast(kr); }
+}
 // promjena imena/avatara: osvježi račun na svim uređajima, popise prijatelja i grupni chat
 const profTimers = new Map();
 function profileChanged(u) {
   clearTimeout(profTimers.get(u.id));
   profTimers.set(u.id, setTimeout(() => {
     profTimers.delete(u.id);
+    // ostali uređaji istog računa preuzmu novo ime/avatar (inače bi ga stari uređaj vratio na staro)
+    for (const t of tokensOf(u.id)) {
+      const tc = clients.get(t);
+      if (!tc) continue;
+      const before = tc.name, avBefore = tc.av;
+      profileFromUser(tc, u);
+      if (tc.name !== before || tc.av !== avBefore) showProfile(t, tc, before);
+      if (tc.ws) send(tc.ws, { type: 'myProfile', name: u.name || u.uname, av: u.av, img: u.av === 'img' ? u.img : undefined });
+    }
     pushAccount(u.id);
     for (const fid in u.friends) if (u.friends[fid] && online.has(+fid)) pushAccount(+fid);
     for (const sc of lobbySubs()) { const ux = lobbyUsers(sc, [u.id]); send(sc.ws, { type: 'lobbyWho', who: lobbyWho().who, guests: lobbyWho().guests, users: ux.users, imgs: ux.imgs }); }
@@ -1378,6 +1400,7 @@ wss.on('connection', (ws, req) => {
         if (c.ws !== ws) return;
         if (!u) { detach(token, c); return send(ws, { type: 'account', user: null, friends: [], expired: true }); }
         attach(token, c, u, m.auth);
+        profileFromUser(c, u); // ime i avatar s računa, ne stari s ovog uređaja
         send(ws, accountMsg(u, c, true));
       });
       else detach(token, c);
@@ -1417,15 +1440,7 @@ wss.on('connection', (ws, req) => {
         const changed = u && ['name', 'av', 'img'].some(k => k in acc && acc[k] !== u[k]);
         if (u) ACC.setProfile(u, acc);
         // novo ime se vidi odmah: u sobi (i usred partije), u kviz sobi, kod prijatelja, u grupnom chatu i na drugim uređajima
-        const i = r ? seatOf(r, token) : -1;
-        if (i >= 0) {
-          r.seats[i].name = c.name;
-          if (r.game && r.game.players && r.game.players[i] && !r.seats[i].bot) r.game.players[i].name = c.name;
-        }
-        if (r) broadcast(r);
-        const kr = c.kvRoom && KV_ROOMS.get(c.kvRoom);
-        const ki = kr ? kr.members.indexOf(token) : -1;
-        if (ki >= 0 && before !== c.name && kr.game.players[ki]) { kr.game.players[ki].name = c.name; kvrBroadcast(kr); }
+        showProfile(token, c, before);
         if (changed) profileChanged(u);
         break;
       }

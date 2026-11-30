@@ -870,6 +870,7 @@ ul.notes li div { margin-top: 2px; }
 .kv-nm { font-size: 13px; font-weight: 600; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .kv-sc { font-size: 15px; font-weight: 800; color: var(--gold); }
 .kv-fire { font-size: 12px; color: #ffb35a; }
+.kv-wins { font-size: 11px; color: #ffd35a; margin-left: 3px; white-space: nowrap; }
 .kv-chip { position: absolute; top: 4px; right: 4px; font-size: 12px; font-weight: 800; padding: 1px 6px; border-radius: 8px; background: rgba(0,0,0,.4); }
 .kv-chip.done { background: #2f78d0; color: #fff; } .kv-chip.wait { opacity: .6; }
 .kv-chip.ok { background: #3fae5f; color: #fff; animation: kv-pop .35s ease-out; } .kv-chip.bad { background: #c4473b; color: #fff; }

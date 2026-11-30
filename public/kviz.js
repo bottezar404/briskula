@@ -31,7 +31,7 @@
   'use strict';
 
   const QTIME = 15000, WTIME = 22000, ROUNDS = 3, PER_ROUND = 5, WRITE_PER_ROUND = 1, GRACE = 600;
-  const KRUG = 10, KRUG_WRITE = 2, MAX_ANS = 40;
+  const KRUG = 10, KRUG_WRITE = 2, KRUG_IMG = 2, MAX_ANS = 40; // krug: 6 s ponuđenim odgovorima, 2 na pisanje, 2 sa slikama
   const PAUSE = { intro: 2800, reveal: 4200, board: 9000 };
   const NAME = 'Znalac';
   const CATS = KP.CATS, BANK = KP.ALL;
@@ -89,6 +89,7 @@
     };
   }
   const isW = q => q.type === 'w';
+  const isI = q => !isW(q) && q.opts && String(q.opts[0]).startsWith('#'); // odgovori su slike
   // pitanja jedne skupine: n ukupno, od toga w na pisanje (na nasumičnom mjestu, ne na prvom)
   function mixRound(take, pool, n, w, rng) {
     const ws = take(pool.filter(isW), w);
@@ -271,24 +272,28 @@
     D[key + '#'] = H.slice(-Math.floor(pool.length * 0.4));
     return out;
   }
+  // pitanja sa slikama idu u krug samo ako ih u kategoriji ima dovoljno (da se ne ponavljaju svaki krug)
+  const IMG_MIN = 6;
+  const hasImgs = cat => BANK.filter(q => isI(q) && (cat === 'mix' || q.cat === cat)).length >= IMG_MIN;
   /** novi krug: bodovi od nule, nova pitanja (cat 'mix' = sve kategorije) */
   function newKrug(g) {
     const rng = g.rng;
     const pool = g.cat === 'mix' ? g.bank : g.bank.filter(q => q.cat === g.cat);
     let qs;
+    // slike: koliko ih ima u kategoriji (u nekim ih nema, pa umjesto njih idu obična pitanja)
+    const imgs = hasImgs(g.cat) ? draw(g, 'i', pool.filter(isI), KRUG_IMG) : [];
+    const nC = KRUG - KRUG_WRITE - imgs.length;
     if (g.cat === 'mix') {
       // miješano: kategorije se izmjenjuju
       const cats = shuffle(CATS.map(c => c.id), rng), mc = [];
-      for (let k = 0; mc.length < KRUG - KRUG_WRITE && k < KRUG * cats.length; k++) {
+      for (let k = 0; mc.length < nC && k < KRUG * cats.length; k++) {
         const c = cats[k % cats.length];
-        mc.push(...draw(g, c, pool.filter(q => q.cat === c && !isW(q)), 1));
+        mc.push(...draw(g, c, pool.filter(q => q.cat === c && !isW(q) && !isI(q)), 1));
       }
       qs = mc;
-      for (const q of draw(g, 'w', pool.filter(isW), KRUG_WRITE)) qs.splice(1 + Math.floor(rng() * qs.length), 0, q);
-    } else {
-      qs = draw(g, 'c', pool.filter(q => !isW(q)), KRUG - KRUG_WRITE);
-      for (const q of draw(g, 'w', pool.filter(isW), KRUG_WRITE)) qs.splice(1 + Math.floor(rng() * qs.length), 0, q);
-    }
+    } else qs = draw(g, 'c', pool.filter(q => !isW(q) && !isI(q)), nC);
+    // pisanje i slike se umetnu na nasumična mjesta (ne kao prvo pitanje)
+    for (const q of draw(g, 'w', pool.filter(isW), KRUG_WRITE).concat(imgs)) qs.splice(1 + Math.floor(rng() * qs.length), 0, q);
     g.krugNo++;
     g.qs = qs.map((q, k) => makeQ(q, rng, 0, k, 1));
     g.rounds = [{ cat: g.cat, mult: 1, n: g.qs.length }];
@@ -336,5 +341,5 @@
   }
 
   return { NAME, QTIME, WTIME, ROUNDS, PER_ROUND, KRUG, GRACE, PAUSE, MAX_ANS, CATS, BANK, catOf, pointsFor, norm, matchText, pickQuestions, newGame, play, timeUp, collect, nextHand, legal, viewFor, standings,
-    newEndless, addPlayer, removePlayer, newKrug, pause };
+    newEndless, addPlayer, removePlayer, newKrug, pause, hasImgs };
 });

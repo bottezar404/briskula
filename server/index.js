@@ -819,6 +819,17 @@ function pushAccount(uid, withImg) {
   if (!u) return;
   for (const t of tokensOf(uid)) { const c = clients.get(t); if (c && c.ws) send(c.ws, accountMsg(u, c, withImg)); }
 }
+// promjena imena/avatara: osvježi račun na svim uređajima, popise prijatelja i grupni chat
+const profTimers = new Map();
+function profileChanged(u) {
+  clearTimeout(profTimers.get(u.id));
+  profTimers.set(u.id, setTimeout(() => {
+    profTimers.delete(u.id);
+    pushAccount(u.id);
+    for (const fid in u.friends) if (u.friends[fid] && online.has(+fid)) pushAccount(+fid);
+    for (const sc of lobbySubs()) { const ux = lobbyUsers(sc, [u.id]); send(sc.ws, { type: 'lobbyWho', who: lobbyWho().who, guests: lobbyWho().guests, users: ux.users, imgs: ux.imgs }); }
+  }, 800));
+}
 // promjene "tko je gdje" šalju se prijateljima (skupljeno, najviše jednom u 300 ms)
 const lastPresence = new Map();
 let presenceTimer = null;
@@ -870,9 +881,19 @@ function dmMessage(m, c, ws, u) {
       toUser(fid, { type: 'dmMsg', with: u.id, msg: res.msg, from: u.name || u.uname, uname: u.uname });
       return;
     }
+    case 'dmReact': {
+      if (u.friends[fid] !== 'ok' || !reactOk(c)) return;
+      const re = ACC.react(ACC.dmKey(u.id, fid), +m.mid, u.id, String(m.e || ''));
+      if (!re) return;
+      toUser(u.id, { type: 'dmReact', with: fid, mid: +m.mid, re });
+      toUser(fid, { type: 'dmReact', with: u.id, mid: +m.mid, re });
+      return;
+    }
   }
 }
-const DM_MSGS = new Set(['dmOpen', 'dmRead', 'dmSend']);
+// reakcije: najviše 5 u sekundi po vezi
+function reactOk(c) { const now = Date.now(); c.reactT = (c.reactT || []).filter(t => now - t < 1000); if (c.reactT.length >= 5) return false; c.reactT.push(now); return true; }
+const DM_MSGS = new Set(['dmOpen', 'dmRead', 'dmSend', 'dmReact']);
 
 // ---------- grupni chat: jedna soba za sve koji su online ----------
 // samo za prijavljene: gosti ne dobivaju ni poruke ni popis tko je online, i ne mogu pisati.
@@ -941,6 +962,13 @@ function lobbyMessage(m, c, ws) {
       }
       return;
     }
+    case 'lobbyReact': {
+      if (!u || !reactOk(c)) return;
+      const re = ACC.react('lobby', +m.id, u.id, String(m.e || ''));
+      if (!re) return;
+      for (const sc of lobbySubs()) send(sc.ws, { type: 'lobbyReact', id: +m.id, re });
+      return;
+    }
     case 'lobbyDel': {
       if (!u || !ACC.lobbyDel(u, +m.id, isAdmin(u))) return;
       for (const sc of lobbySubs()) send(sc.ws, { type: 'lobbyDel', id: +m.id });
@@ -948,7 +976,7 @@ function lobbyMessage(m, c, ws) {
     }
   }
 }
-const LOBBY_MSGS = new Set(['lobbyOpen', 'lobbyClose', 'lobbySend', 'lobbyDel']);
+const LOBBY_MSGS = new Set(['lobbyOpen', 'lobbyClose', 'lobbySend', 'lobbyDel', 'lobbyReact']);
 
 // ---------- kutija za prijedloge ----------
 // pišu samo prijavljeni; popis vidi samo admin aplikacije (ADMINS, zadano Botti).
@@ -964,7 +992,9 @@ function cleanSug(s) {
     .replace(/[\u0000-\u0009\u000b-\u001f\u007f-\u009f​-‏‪-‮⁦-⁩]/g, ' ')
     .replace(/[ \t]+/g, ' ').replace(/ *\n */g, '\n').replace(/\n{3,}/g, '\n\n').trim().slice(0, SUG_LEN);
 }
-const sugView = s => ({ id: s.id, uname: s.u, text: s.t, at: s.at, done: !!s.done });
+// vrste prijedloga ("ticket"): greška, nova igra, poboljšanje, ostalo
+const SUG_KINDS = ['bug', 'igra', 'bolje', 'ostalo'];
+const sugView = s => ({ id: s.id, uname: s.u, kind: s.k || 'ostalo', title: s.h || '', text: s.t, at: s.at, done: !!s.done });
 function sugListMsg() {
   const d = ACC.sugGet();
   return { type: 'sugList', list: d.m.slice().reverse().map(sugView) };
@@ -980,7 +1010,7 @@ function sugMessage(m, c, ws, u) {
       if (now - (c.lastSug || 0) < SUG_GAP) return err('Polako, pričekaj malo prije sljedećeg prijedloga.');
       if (ACC.sugCount(u, now - 864e5) >= SUG_DAY) return err('Danas si poslao/la dosta prijedloga, hvala! Pokušaj sutra.');
       c.lastSug = now;
-      ACC.sugAdd(u, text);
+      ACC.sugAdd(u, text, SUG_KINDS.includes(m.kind) ? m.kind : 'ostalo', cleanChat(m.title, 80));
       send(ws, { type: 'sugOk' });
       // admini koji su online odmah vide novi prijedlog
       for (const [tk, oc] of clients) if (oc.ws && oc.uid && isAppAdmin(ACC.user(oc.uid))) {
@@ -1244,14 +1274,27 @@ wss.on('connection', (ws, req) => {
     }
     switch (m.type) {
       case 'setName': c.name = clean(m.name) || c.name; break;
-      case 'botGame': if (!m.off) c.botT = Date.now() - (m.ago > 0 && !c.botT ? Math.min(+m.ago, 3 * 3600e3) : 0); // ago: igra je počela prije ponovnog spajanja c.bots = m.off ? null : { kind: kindOf(m), low: lowOf(m), mode: [2, 3, 4].includes(+m.mode) ? +m.mode : 2 }; presenceSoon(); break;
+      case 'botGame':
+        if (!m.off) c.botT = Date.now() - (m.ago > 0 && !c.botT ? Math.min(+m.ago, 3 * 3600e3) : 0); // ago: igra je počela prije ponovnog spajanja
+        c.bots = m.off ? null : { kind: kindOf(m), low: lowOf(m), mode: [2, 3, 4].includes(+m.mode) ? +m.mode : 2 };
+        presenceSoon(); break;
       case 'profile': {
+        const before = c.name;
         const acc = setProfile(c, m);
         const u = c.uid && ACC.user(c.uid);
+        const changed = u && ['name', 'av', 'img'].some(k => k in acc && acc[k] !== u[k]);
         if (u) ACC.setProfile(u, acc);
+        // novo ime se vidi odmah: u sobi (i usred partije), u kviz sobi, kod prijatelja, u grupnom chatu i na drugim uređajima
         const i = r ? seatOf(r, token) : -1;
-        if (i >= 0 && (!r.game || r.game.phase === 'over')) r.seats[i].name = c.name;
+        if (i >= 0) {
+          r.seats[i].name = c.name;
+          if (r.game && r.game.players && r.game.players[i] && !r.seats[i].bot) r.game.players[i].name = c.name;
+        }
         if (r) broadcast(r);
+        const kr = c.kvRoom && KV_ROOMS.get(c.kvRoom);
+        const ki = kr ? kr.members.indexOf(token) : -1;
+        if (ki >= 0 && before !== c.name && kr.game.players[ki]) { kr.game.players[ki].name = c.name; kvrBroadcast(kr); }
+        if (changed) profileChanged(u);
         break;
       }
       case 'create': {

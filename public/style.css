@@ -1107,3 +1107,28 @@ body.sk-on #app { padding: 0; }
 .sk-joy.hid { display: none; }
 .sk-joy::before { content: ''; position: absolute; left: -60px; top: -22px; width: 120px; height: 44px; border-radius: 22px; background: rgba(255,255,255,.18); border: 2px solid rgba(255,255,255,.4); }
 .sk-joy span { position: absolute; left: -22px; top: -22px; width: 44px; height: 44px; border-radius: 50%; background: rgba(229,199,122,.75); box-shadow: 0 2px 8px rgba(0,0,0,.3); }
+
+/* kviz + chat na mobitelu: chat je niska traka, kviz se može listati iznad nje i odgovarati dok je chat otvoren */
+@media (max-width: 899px) {
+  body.chat-kv .chat { height: min(34vh, 250px); height: min(34dvh, 250px); padding-top: 6px; }
+  body.chat-kv .chat-head { padding-bottom: 4px; }
+  body.chat-kv .chat-list { padding: 6px 2px; gap: 5px; }
+  body.chat-kv .msg .txt { padding: 5px 9px; font-size: 14px; }
+  body.chat-kv #app { padding-bottom: calc(min(34vh, 250px) + 12px); padding-bottom: calc(min(34dvh, 250px) + 12px); }
+}
+
+/* emoji reakcije na poruke */
+.rxs { display: flex; flex-wrap: wrap; gap: 4px; margin: 3px 2px 0; align-items: center; }
+.msg.mine .rxs { justify-content: flex-end; }
+.rx { background: rgba(0,0,0,.25); color: inherit; border: 1px solid rgba(255,255,255,.12); border-radius: 999px; padding: 1px 7px; font-size: 13px; font-weight: 500; line-height: 1.5; min-height: 0; }
+.rx span { font-size: 11px; opacity: .85; }
+.rx.on { border-color: var(--gold); background: rgba(229,199,122,.2); }
+.rx.add { opacity: .45; font-size: 12px; padding: 1px 6px; }
+.msg:hover .rx.add, .rx.add.on { opacity: .9; }
+.rx-pick { display: flex; gap: 2px; margin: 4px 0 0; background: rgba(0,0,0,.35); border-radius: 999px; padding: 3px 6px; width: max-content; max-width: 100%; }
+.msg.mine .rx-pick { margin-left: auto; }
+.rx-pick button { background: none; padding: 3px 5px; font-size: 20px; line-height: 1; min-height: 0; }
+.rx-pick button:hover { transform: scale(1.2); }
+.sug-kinds { flex-wrap: wrap; }
+.sug-kinds button { flex: 1 1 45%; font-size: 14px; }
+.sug-list .sug-h { font-weight: 700; margin-top: 4px; }

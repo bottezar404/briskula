@@ -6,9 +6,10 @@
  *                 (dukati i trgovina, vidi public/shop.js; duk nema dok se prvi put ne zatraži)
  *   sess:<hash> { uid, t }   (hash = sha256 tokena; sam token zna samo preglednik)
  *   dm:<a>:<b>  { seq, m: [{ id, f, t, at }], r: { <uid>: id zadnje pročitane } }   (a < b; direktne poruke među prijateljima)
+ *   (poruke u dm i lobby mogu imati re: { emoji: [uid] } – emoji reakcije)
  *   lobby       { seq, m: [{ id, f, t, at, code? }] }   (grupni chat za sve, zadnjih LOBBY_KEEP poruka)
  *   kvDaily     { d, hist: [{ d, uid, pts }] }   (dnevna nagrada kviza: d = zadnji obračunati dan, hist = zadnjih 30 pobjednika)
- *   sug         { seq, m: [{ id, f, u, t, at, done? }], seen }   (kutija za prijedloge; vidi je samo admin,
+ *   sug         { seq, m: [{ id, f, u, t, at, k?, h?, done? }], seen }   (k = vrsta, h = naslov)   (kutija za prijedloge; vidi je samo admin,
  *                 seen = id zadnjeg prijedloga koji je pročitao automatski pregled preko /api/prijedlozi)
  */
 'use strict';
@@ -18,6 +19,7 @@ const Shop = require('../public/shop.js');
 const UNAME_RE = /^[\p{L}\p{N}_.-]{3,20}$/u;
 const HIST_MAX = 20;
 const PASS_MIN = 6, PASS_MAX = 100, FRIENDS_MAX = 200;
+const REACTS = ['👍', '❤️', '😂', '😮', '😢', '🔥'];
 const DM_KEEP = 200, LOBBY_KEEP = 100, SUG_KEEP = 500;
 // žetoni za poker: svaki račun počinje s WALLET_START; partija pokera košta ulog (žetoni za stolom),
 // a nakon partije se na račun vraća ono s čim je igrač završio. Tko padne ispod WALLET_MIN, dobije dopunu do WALLET_MIN.
@@ -381,6 +383,22 @@ function create(store) {
       return { friend: f };
     },
 
+    // ---------- emoji reakcije na poruke (grupni chat i poruke prijateljima) ----------
+    REACTS,
+    /** uključi/isključi reakciju korisnika na poruku u dokumentu k ('lobby' ili dm:a:b);
+     *  svaki korisnik ima najviše jednu reakciju po poruci. Vraća nove reakcije { emoji: [uid] } ili null. */
+    react(k, id, uid, e) {
+      if (!REACTS.includes(e)) return null;
+      const d = store.get(k), m = d && d.m.find(x => x.id === id);
+      if (!m) return null;
+      const had = m.re && m.re[e] && m.re[e].includes(uid);
+      const re = {};
+      for (const x in m.re || {}) { const a = m.re[x].filter(v => v !== uid); if (a.length) re[x] = a; }
+      if (!had) (re[e] = re[e] || []).push(uid);
+      if (Object.keys(re).length) m.re = re; else delete m.re;
+      store.put(k, d);
+      return re;
+    },
     // ---------- direktne poruke (samo među prihvaćenim prijateljima) ----------
     dmKey,
     /** cijeli razgovor s prijateljem (ili null ako niste prijatelji) */
@@ -430,9 +448,9 @@ function create(store) {
     },
     // ---------- kutija za prijedloge (pišu prijavljeni, čita samo admin) ----------
     sugGet: () => store.get('sug') || { seq: 0, m: [], seen: 0 },
-    sugAdd(u, text) {
+    sugAdd(u, text, kind, title) {
       const d = api.sugGet();
-      const s = { id: ++d.seq, f: u.id, u: u.uname, t: text, at: Date.now() };
+      const s = Object.assign({ id: ++d.seq, f: u.id, u: u.uname, t: text, at: Date.now() }, kind ? { k: kind } : {}, title ? { h: title } : {});
       d.m.push(s);
       if (d.m.length > SUG_KEEP) d.m.splice(0, d.m.length - SUG_KEEP);
       store.put('sug', d);

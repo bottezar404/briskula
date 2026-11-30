@@ -52,11 +52,12 @@ function req(port, method, path, auth, body) {
   assert.match((await a.until(m => m.type === 'error')).msg, /prekratak/);
 
   // prijavljeni šalje; admin odmah dobije popis
-  a.send({ type: 'sugSend', text: '  Dodajte   belot\u0007\n\n\n\nhvala  ' });
+  a.send({ type: 'sugSend', kind: 'igra', title: 'Belot', text: '  Dodajte   belot\u0007\n\n\n\nhvala  ' });
   await a.until(m => m.type === 'sugOk');
   const live = await adm.until(m => m.type === 'sugList');
   assert.strictEqual(live.list[0].text, 'Dodajte belot\n\nhvala');
   assert.strictEqual(live.list[0].uname, 'ana_' + uniq);
+  assert.strictEqual(live.list[0].kind, 'igra'); assert.strictEqual(live.list[0].title, 'Belot');
   // prebrzo drugi
   a.send({ type: 'sugSend', text: 'Još jedna ideja' });
   assert.match((await a.until(m => m.type === 'error')).msg, /Polako/);

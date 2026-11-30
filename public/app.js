@@ -211,7 +211,7 @@
     if (a.where === 'menu') return 'Online · u izborniku';
     if (a.kvName) return 'Kviz soba: ' + a.kvName + ' · ' + a.mode + (a.mode === 1 ? ' igrač' : a.mode < 5 ? ' igrača' : ' igrača');
     const what = whatName(a.kind, a.low);
-    const pre = a.where === 'bots' ? 'Igra s botovima: ' : a.where === 'game' ? 'Igra: ' : 'U sobi: ';
+    const pre = a.where === 'bots' ? 'Igra s botovima: ' : a.where === 'game' ? 'Igra: ' : a.where === 'watch' ? 'Gleda: ' : 'U sobi: ';
     return pre + what + ' · ' + modeName(a.kind, a.mode, true);
   }
 
@@ -362,6 +362,7 @@
       ws.onopen = () => {
         this.retry = 0; this.ok = true;
         ws.send(JSON.stringify(Object.assign(profileMsg(), { type: 'hello', token: this.token, auth: store.get('auth', null) || undefined })));
+        if (live.sub) ws.send(JSON.stringify({ type: 'live' }));
         const q = this.q; this.q = []; q.forEach(m => ws.send(JSON.stringify(m)));
         render();
       };
@@ -387,6 +388,8 @@
         else if (m.type === 'sugList') { sug.list = m.list; if (acc.user) acc.user.sugN = m.list.filter(x => !x.done).length; if (modal === 'sug' || !room) render(); }
         else if (m.type === 'sugOk') { sug.sent = true; sug.busy = false; sug.draft = ''; if (modal === 'sug') render(); toast('Hvala na prijedlogu!'); }
         else if (m.type === 'kvList') { kvRooms = m.rooms || []; kvListPaint(); }
+        else if (m.type === 'liveList') { if (m.imgs) Object.assign(imgCache, m.imgs); live.games = m.games || []; livePaint(); }
+        else if (m.type === 'watchEnd') { if (ctrl === this && room && room.spec) { room = null; chat.open = false; if (modal !== 'live') modal = null; render(); } if (m.msg) toast(m.msg, 3500); }
         else if (m.type === 'skokTop') { if (m.imgs) Object.assign(imgCache, m.imgs); skTop = m; skTopAt = Date.now(); skTopPaint(); }
         else if (m.type === 'skokSaved') { skTopAt = 0; if (m.rec) toast('🏆 Novi rekord u Skakavcu je spremljen na račun!'); }
         else if (m.type === 'kvTop') { if (m.imgs) Object.assign(imgCache, m.imgs); kvTop = m; kvTopPaint(); }
@@ -430,6 +433,58 @@
     if (pendingInv.length && !r.local && r.code && net) { pendingInv.forEach(id => net.send({ type: 'invite', id })); pendingInv = []; }
     render();
   }
+
+  // ---------- partije uživo: popis i gledanje ----------
+  // Server šalje popis partija koje upravo traju; gledatelj vidi samo stol (bez karata u ruci) i ne igra.
+  const live = { sub: false, games: null };
+  function liveSub() { if (!live.sub && !window.BRK_OFFLINE) { live.sub = true; getNet().send({ type: 'live' }); } }
+  const liveN = () => (live.games || []).length;
+  function liveBtnHtml() { return `👁 Gledaj partije uživo${liveN() ? ` <span class="live-n">${liveN()}</span>` : ''}`; }
+  function livePaint() {
+    const b = document.getElementById('liveBtn'); if (b) b.innerHTML = liveBtnHtml();
+    if (modal === 'live') renderModal();
+  }
+  const liveIcon = k => ({ briskula: '🃏', treseta: '🂡', poker: '♠️', turnir: '🏆', covjece: '🎲', kviz: '❓' }[k] || '🃏');
+  function liveAgo(t) { const m = Math.floor((Date.now() - t) / 60000); return m < 1 ? 'upravo počela' : 'traje ' + m + ' min'; }
+  function liveHtml() {
+    const gs = live.games;
+    const rows = !gs ? '<p class="muted">Učitavanje…</p>' : !gs.length ? '<p class="muted live-empty">Trenutno nitko ne igra online. Napravi sobu i pozovi prijatelje, ili navrati malo kasnije.</p>'
+      : `<ul class="live-list">${gs.map(x => {
+        const what = whatName(x.kind, x.low) + (x.kind === 'turnir' ? ' (' + (KIND_NAMES[x.stage] || '') + ')' : '');
+        const pairs = x.mode === 4 && !solo(x.stage);
+        const names = pairs ? [[0, 2], [1, 3]].map(t => t.map(i => esc(x.players[i].name)).join(' & ')).join(' <i>vs</i> ') : x.players.map(p => esc(p.name)).join(', ');
+        return `<li class="${x.code === (room && room.code) ? 'cur' : ''}">
+          <div class="live-av">${x.players.map(p => avatar(p, 'xs')).join('')}</div>
+          <div class="live-txt"><b>${liveIcon(x.kind)} ${esc(what)} · ${esc(modeName(x.stage, x.mode, true))}</b>
+            <span class="live-pl">${names}</span>
+            <span class="muted">${liveAgo(x.at)}${x.hand > 1 ? ' · ' + x.hand + '. ruka' : ''}${x.watchers ? ' · 👁 ' + x.watchers : ''}</span></div>
+          <button class="small" data-watch="${esc(x.code)}">Gledaj</button></li>`;
+      }).join('')}</ul>`;
+    return `<h2>👁 Partije uživo</h2>
+      <p class="muted" style="margin-top:-6px">Gledaj kako drugi igraju. Kao gledatelj vidiš stol, odigrane karte i rezultat, ali ne i karte u rukama igrača.</p>
+      ${rows}
+      <button id="close" style="width:100%;margin-top:10px">Zatvori</button>`;
+  }
+  function bindLive(el) { el.querySelectorAll('[data-watch]').forEach(b => b.onclick = () => watchGame(b.dataset.watch)); }
+  function watchGame(code) {
+    if (room && room.code === code) { modal = null; return render(); }
+    if (room && !room.spec && room.game && room.game.phase !== 'over' && !confirmLeave()) return;
+    if (room) leave();
+    modal = null;
+    if (!S.name) { S.name = 'Igrač' + Math.floor(Math.random() * 900 + 100); save(); }
+    ctrl = getNet(); ctrl.send(profileMsg()); ctrl.send({ type: 'watch', code });
+    render();
+  }
+  // traka na vrhu za gledatelja i broj gledatelja za igrače
+  function specBar(r) {
+    if (r.spec) return `<div class="spec-bar">👁 Gledaš partiju${r.watchers && r.watchers.length > 1 ? ` · još ${r.watchers.length - 1} ${r.watchers.length - 1 === 1 ? 'gledatelj' : 'gledatelja'}` : ''}<button class="ghost small" id="specLive">Druge partije</button><button class="small" id="specOut">Izađi</button></div>`;
+    return '';
+  }
+  function bindSpecBar() {
+    const o = $app.querySelector('#specOut'); if (o) o.onclick = leave;
+    const l = $app.querySelector('#specLive'); if (l) l.onclick = () => { liveSub(); modal = 'live'; render(); };
+  }
+  const watchTag = r => r.watchers && r.watchers.length && !r.spec ? `<span class="watch-n" title="Gledaju: ${esc(r.watchers.join(', '))}">👁 ${r.watchers.length}</span>` : '';
 
   // ---------- chat (samo online sobe) ----------
   const CHAT_MAX = 200;
@@ -486,7 +541,8 @@
         <form class="chat-form" id="chatForm" autocomplete="off">
           <input id="chatIn" maxlength="${CHAT_MAX}" placeholder="Napiši poruku…" enterkeyhint="send">
           <button type="submit">Pošalji</button>
-        </form>`;
+        </form>
+        <p class="muted chat-spec">👁 Gledatelji mogu čitati chat, ali ne i pisati.</p>`;
       document.body.appendChild(el);
       el.querySelector('#chatClose').onclick = () => setChat(false);
       el.querySelector('#chatForm').onsubmit = e => {
@@ -499,6 +555,7 @@
       chat.key = '';
     }
     chat.el.hidden = false;
+    chat.el.classList.toggle('spec', !!room.spec);
     const msgs = room.chat || [];
     const key = room.code + ':' + msgs.map(m => m.id).join(',') + ':' + room.you + ':' + room.seats.map(s => s ? s.av : '').join(',');
     if (key === chat.key) return;
@@ -887,6 +944,7 @@
         ${seg('onMode', modeSeg(S.kind), S.onMode)}
         <div class="stack">
           <div class="row"><button id="create">Napravi sobu</button><button id="quick" class="ghost">Brza igra</button></div>
+          <button id="liveBtn" class="ghost live-btn">${liveBtnHtml()}</button>
           <div class="row"><input id="code" maxlength="5" placeholder="Kod sobe" style="text-transform:uppercase"><button id="join" class="ghost" style="flex:0 0 auto">Uđi</button></div>
         </div>
         <p class="muted" style="margin:10px 0 0">Napravi sobu i pošalji link prijateljima. Prazna mjesta možeš popuniti botovima.</p>
@@ -925,6 +983,8 @@
       needName(); ctrl = getNet(); ctrl.send(profileMsg()); ctrl.send({ type: 'join', code: c });
     };
     $app.querySelector('#join').onclick = join;
+    liveSub();
+    $app.querySelector('#liveBtn').onclick = () => { liveSub(); modal = 'live'; render(); };
     $app.querySelector('#code').onkeydown = e => { if (e.key === 'Enter') join(); };
     }
     $app.querySelector('#rules').onclick = () => { modal = 'rules'; render(); };
@@ -1067,7 +1127,7 @@
 
   // relativni položaj igrača p u odnosu na mene
   function posOf(p, g) {
-    const rel = (p - g.you + g.mode) % g.mode;
+    const rel = (p - Math.max(0, g.you) + g.mode) % g.mode; // gledatelj (you = -1) gleda s 1. mjesta
     if (g.mode === 2) return ['bottom', 'top'][rel];
     if (g.mode === 3) return ['bottom', 'right', 'left'][rel];
     return ['bottom', 'right', 'top', 'left'][rel];
@@ -1102,12 +1162,14 @@
     if (room.game.kind === 'poker') return renderPoker();
     if (room.game.kind === 'covjece') return renderCovjece();
     if (room.game.kind === 'kviz') return renderKviz();
-    const r = room, g = r.game, me = g.you;
+    const r = room, g = r.game;
+    // gledatelj: stol se crta s 1. mjesta (dolje), ali bez karata i bez "Ti"
+    const spec = g.you < 0, me = spec ? 0 : g.you, TI = spec ? -9 : me;
     const tre = g.kind === 'treseta';
     // online: po pravilima se bodovi broje sami, pa se tijekom ruke ne prikazuju (samo ukupni rezultat)
     const secret = !r.local;
     const G = engOf(g.kind);
-    const myTurn = g.phase === 'play' && g.turn === me;
+    const myTurn = !spec && g.phase === 'play' && g.turn === me;
     const now = Date.now();
     const { bubbles, sysMsg } = gameBubbles(r, now);
     // trešeta: akuže se vide tijekom prvog štiha
@@ -1137,7 +1199,7 @@
     for (let p = 0; p < g.mode; p++) {
       if (p === me) continue;
       const pos = posOf(p, g);
-      const isPartner = g.mode === 4 && (p - me + 4) % 4 === 2;
+      const isPartner = !spec && g.mode === 4 && (p - me + 4) % 4 === 2;
       const n = g.players[p].handCount;
       let cards;
       if (isPartner && g.partnerHand) cards = `<div class="partner-hand">${sortHand(g.partnerHand, g.trumpSuit).map(c => `<div class="card sm">${Art.face(c)}</div>`).join('')}</div>`;
@@ -1159,18 +1221,19 @@
 
     // parovi: zbrojeni bodovi para (ili broj štihova ako su bodovi skriveni)
     const myT = E.teamOf(g.mode, me);
+    const [MI, VI] = spec ? ['Par A', 'Par B'] : ['Mi', 'Vi'];
     const teamSum = (t, k) => g.players[t][k] + g.players[t + 2][k];
     const pairVal = t => S.showPoints ? ptsText(g, teamSum(t, 'points')) : teamSum(t, 'wonCount');
-    const pairRows = g.mode === 4 ? [[myT, 'Mi'], [1 - myT, 'Vi']].map(([t, n]) => `<div class="ts"><span><i class="dot t${t}"></i> ${n}</span><b>${pairVal(t)}</b></div>`).join('') : '';
+    const pairRows = g.mode === 4 ? [[myT, MI], [1 - myT, VI]].map(([t, n]) => `<div class="ts"><span><i class="dot t${t}"></i> ${n}</span><b>${pairVal(t)}</b></div>`).join('') : '';
     const pairHead = S.showPoints ? 'Bodovi parova' : 'Štihovi parova';
     // ukupni rezultat (dobivene partije) za online briškulu
-    const winRows = (g.mode === 4 ? [[myT, 'Mi'], [1 - myT, 'Vi']] : g.players.map((_, i) => (me + i) % g.mode).map(q => [q, q === me ? 'Ti' : esc(g.players[q].name.replace(/^Bot /, ''))]))
+    const winRows = (g.mode === 4 ? [[myT, MI], [1 - myT, VI]] : g.players.map((_, i) => (me + i) % g.mode).map(q => [q, q === TI ? 'Ti' : esc(g.players[q].name.replace(/^Bot /, ''))]))
       .map(([t, n]) => `<div class="ts"><span>${g.mode === 4 ? `<i class="dot t${t}"></i> ` : ''}${n}</span><b>${(r.wins || [])[t] || 0}</b></div>`).join('');
 
     // špil + briškula (u trešeti nema briškule; u dvoje se vuče iz špila)
     let deck;
     if (tre) {
-      const names = g.mode === 4 ? ['Mi', 'Vi'] : g.players.map((pl, i) => i === me ? 'Ti' : pl.name.replace(/^Bot /, ''));
+      const names = g.mode === 4 ? [MI, VI] : g.players.map((pl, i) => i === TI ? 'Ti' : pl.name.replace(/^Bot /, ''));
       const order = g.mode === 4 ? [myT, 1 - myT] : g.players.map((_, i) => (me + i) % g.mode);
       deck = `<div class="tinfo">
         ${g.deckCount > 0 ? `<div class="tdeck"><div class="card sm">${Art.back()}</div><div class="count">${g.deckCount}</div></div>` : ''}
@@ -1188,7 +1251,7 @@
     }
     if (r.tour && (tre ? g.mode !== 4 : secret || g.mode !== 4)) {
       // turnir: umjesto broja pobjeda prikaži bodove turnira
-      const rows = g.players.map((_, i) => (me + i) % g.mode).map(q => `<div class="ts"><span>${q === me ? 'Ti' : esc(g.players[q].name.replace(/^Bot /, ''))}</span><b>${TR.fmt(r.tour.points[q])}</b></div>`).join('');
+      const rows = g.players.map((_, i) => (me + i) % g.mode).map(q => `<div class="ts"><span>${q === TI ? 'Ti' : esc(g.players[q].name.replace(/^Bot /, ''))}</span><b>${TR.fmt(r.tour.points[q])}</b></div>`).join('');
       deck += `<div class="tscore pscore"><div class="muted">Turnir (bodovi)</div>${rows}</div>`;
     }
     else if (!tre && secret) deck += `<div class="tscore pscore"><div class="muted">Rezultat (partije)</div>${winRows}</div>`;
@@ -1215,50 +1278,58 @@
       let pts = g.trick.reduce((s, t) => s + G.points(t.card), 0);
       const lastOne = tre && g.deckCount === 0 && g.players.every(pl => pl.handCount === 0);
       if (lastOne) pts += T.LAST_BELE;
-      status = (w === me ? 'Tvoj štih' : (g.mode === 4 && w % 2 === me % 2 ? 'Štih za vaš par' : 'Štih nosi ' + esc(g.players[w].name))) + (pts && !secret ? ` (+${ptsText(g, pts)})` : '') + (lastOne ? ' · zadnji štih' : '');
+      status = (w === TI ? 'Tvoj štih' : (!spec && g.mode === 4 && w % 2 === me % 2 ? 'Štih za vaš par' : 'Štih nosi ' + esc(g.players[w].name))) + (pts && !secret ? ` (+${ptsText(g, pts)})` : '') + (lastOne ? ' · zadnji štih' : '');
     }
     else if (g.phase === 'hand') status = 'Kraj ruke';
     if (sysMsg) status = esc(sysMsg.text);
 
     const hand = sortHand(g.hand, g.trumpSuit, G);
     const legal = myTurn ? (tre ? T.legalCards(g.hand, g.trick) : g.hand) : [];
-    const handHtml = hand.map(c => {
+    let handHtml = hand.map(c => {
       const ok = legal.includes(c);
       return `<div class="card ${ok ? 'playable' : ''} ${myTurn && !ok ? 'dim' : ''} ${!tre && E.suitOf(c) === g.trumpSuit ? 'trumpcard' : ''}" data-card="${c}">${Art.face(c)}</div>`;
     }).join('');
-    const many = tre ? hand.length > 1 : hand.length > 5;
+    if (spec) {
+      // gledatelj: karte igrača dolje su okrenute (u trešeti se vide samo one koje su svi vidjeli)
+      const known = tre ? sortHand((g.known && g.known[0]) || [], null, T) : [];
+      const n = g.players[0].handCount;
+      handHtml = known.map(c => `<div class="card">${Art.face(c)}</div>`).join('') + Array.from({ length: Math.max(0, n - known.length) }, () => `<div class="card">${Art.back()}</div>`).join('');
+    }
+    const many = tre ? (spec ? g.players[0].handCount : hand.length) > 1 : (spec ? g.players[0].handCount : hand.length) > 5;
 
     let sigList = [];
     if (tre) { if (g.mode === 4) sigList = [['Kucam', 0], ['Strišo', 0], ['Volo', 0]]; }
     else if (g.mode === 4) sigList = ['Imam briškulu', 'Nemam briškulu', 'Imam asa', 'Imam tricu'].concat(g.low ? ['Nosim ja', 'Ne mogu pustiti'] : ['Karikaj!', 'Ne karikaj']).map(t => [t, 1]);
-    const sigs = g.phase === 'over' || g.phase === 'hand' ? '' : `<div class="signals ${tre ? 'tre' : ''}">
+    const sigs = spec || g.phase === 'over' || g.phase === 'hand' ? '' : `<div class="signals ${tre ? 'tre' : ''}">
       ${sigList.map(([t, team]) => `<button class="team" data-sig="${t}" ${team ? 'data-team="1"' : ''}>${t}</button>`).join('')}
       ${['👍', '😂', '😮', '🙈', '😤'].map(t => `<button class="ghost" data-sig="${t}">${t}</button>`).join('')}
     </div>`;
 
     let tally = '';
-    if (r.wins && r.wins.some(x => x) && !(secret && !tre) && !r.tour) tally = g.mode === 4 ? ` · ${r.wins[me % 2]}:${r.wins[1 - me % 2]}` : ` · pobjede ${r.wins[me]}`;
+    if (!spec && r.wins && r.wins.some(x => x) && !(secret && !tre) && !r.tour) tally = g.mode === 4 ? ` · ${r.wins[me % 2]}:${r.wins[1 - me % 2]}` : ` · pobjede ${r.wins[me]}`;
 
     $app.innerHTML = `
       <div class="topbar">
         <button class="ghost small" id="leave">←</button>
-        <div class="mid">${tourLabel(r.tour, g)}${(g.kind === 'treseta' || g.low || r.tour ? MODE_SHORT : MODE_NAMES)[g.mode]}${kindLabel(g.kind || 'briskula', g.low)}${r.code ? ' · ' + esc(r.code) : (g.kind === 'treseta' && g.low ? '' : ' · ' + LEVEL_NAMES[r.level])}${tally}</div>
+        <div class="mid">${tourLabel(r.tour, g)}${(g.kind === 'treseta' || g.low || r.tour ? MODE_SHORT : MODE_NAMES)[g.mode]}${kindLabel(g.kind || 'briskula', g.low)}${r.code ? ' · ' + esc(r.code) : (g.kind === 'treseta' && g.low ? '' : ' · ' + LEVEL_NAMES[r.level])}${tally}${watchTag(r)}</div>
         <button class="ghost small" id="last" ${g.lastTrick ? '' : 'disabled'}>Zadnji štih</button>
         ${chatBtn()}
         <button class="ghost small" id="menuBtn">⚙</button>
       </div>
+      ${specBar(r)}
       <div class="table mode${g.mode} ${g.mode >= 3 ? 'has-left' : ''} ${tre ? 'tre' : ''}">
         ${seats}${deck}
         <div class="trick" id="trick">${trickHtml}</div>
         <div class="status">${status}</div>
       </div>
       <div class="me ${tre ? 'tre' : ''}">
-        <div class="hand ${myTurn ? 'myturn' : ''} ${many ? 'many' : ''}" style="--n:${hand.length}">${handHtml}</div>
+        <div class="hand ${myTurn ? 'myturn' : ''} ${many ? 'many' : ''} ${spec ? 'spec' : ''}" style="--n:${spec ? g.players[0].handCount : hand.length}">${handHtml}</div>
         <div class="mypl">${plate(me)}</div>
         ${sigs}
       </div>`;
 
-    $app.querySelector('#leave').onclick = () => { if (g.phase === 'over' || confirmLeave()) leave(); };
+    $app.querySelector('#leave').onclick = () => { if (spec || g.phase === 'over' || confirmLeave()) leave(); };
+    bindSpecBar();
     $app.querySelector('#last').onclick = () => { modal = 'last'; render(); };
     $app.querySelector('#menuBtn').onclick = () => { modal = 'settings'; render(); };
     bindChatBtn();
@@ -1301,7 +1372,8 @@
     return ACT_NAMES[e.a] || '';
   }
   function renderPoker() {
-    const r = room, g = r.game, me = g.you;
+    const r = room, g = r.game;
+    const spec = g.you < 0, me = spec ? 0 : g.you;
     const now = Date.now();
     const L = g.legal;
     const myTurn = !!L;
@@ -1340,7 +1412,7 @@
       seats += `<div class="seat ${pos}">${pos === 'top' ? cards + plate(p) + hn + betPill(p) : plate(p) + cards + hn + betPill(p)}</div>`;
     }
     // stol: 5 karata, lonac, blindovi
-    const myBest = best[me] ? best[me].best : (g.hand.length && g.board.length >= 3 ? P.bestFive(g.hand.concat(g.board)) : []);
+    const myBest = best[me] ? best[me].best : (!spec && g.hand.length && g.board.length >= 3 ? P.bestFive(g.hand.concat(g.board)) : []);
     const board = Array.from({ length: 5 }, (_, i) => g.board[i]
       ? `<div class="card bc ${hr && myBest.includes(g.board[i]) && winners.has(me) ? 'best' : ''}">${Art.face(g.board[i])}</div>`
       : '<div class="card bc slot"></div>').join('');
@@ -1364,7 +1436,10 @@
     // moje karte i potezi
     const mine = g.players[me];
     const hand = g.hand.slice().sort((a, b) => P.pv(b) - P.pv(a));
-    const handHtml = hand.map(c => `<div class="card ${hr && myBest.includes(c) && winners.has(me) ? 'best' : ''} ${mine.folded ? 'dim' : ''}">${Art.face(c)}</div>`).join('');
+    // gledatelj: karte igrača dolje vide se tek kad ih otkrije (kao i za ostale)
+    const specCards = spec && !mine.out ? (g.shown && g.shown[me] ? g.shown[me].map(c => `<div class="card ${best[me] && best[me].best.includes(c) ? 'best' : ''} ${mine.folded ? 'dim' : ''}">${Art.face(c)}</div>`)
+      : Array.from({ length: mine.handCount }, () => `<div class="card ${mine.folded ? 'dim' : ''}">${Art.back()}</div>`)).join('') : '';
+    const handHtml = spec ? specCards : hand.map(c => `<div class="card ${hr && myBest.includes(c) && winners.has(me) ? 'best' : ''} ${mine.folded ? 'dim' : ''}">${Art.face(c)}</div>`).join('');
     const myHandName = g.hand.length === 2 && g.board.length >= 3 && !mine.folded ? P.handName(P.evaluate(g.hand.concat(g.board))) : '';
     let actions = '';
     if (myTurn) {
@@ -1385,20 +1460,21 @@
         <div class="row pre">${pre.map(([t, v]) => `<button class="ghost small" data-to="${v}">${t}</button>`).join('')}<button class="ghost small" data-to="${L.maxTo}">Sve</button></div>
         <button id="raiseGo" style="width:100%">${raiseWord} na <span id="raiseV2">${pk.amt}</span>${pk.amt >= L.maxTo ? ' (all-in)' : ''}</button>
       </div>` : ''}`;
-    } else if (g.phase !== 'over' && g.phase !== 'hand') {
+    } else if (!spec && g.phase !== 'over' && g.phase !== 'hand') {
       actions = `<div class="signals">${['👍', '😂', '😮', '🙈', '😤', '🤑'].map(t => `<button class="ghost" data-sig="${t}">${t}</button>`).join('')}</div>`;
     }
-    const myInfo = mine.out ? '<div class="hname">Ispao/la si – gledaš do kraja</div>' : myHandName ? `<div class="hname">${esc(myHandName)}</div>` : '';
+    const myInfo = spec ? (mine.out ? '<div class="hname">Ispao/la</div>' : g.shown && g.shown[me] && best[me] ? `<div class="hname">${esc(best[me].name)}</div>` : '') : mine.out ? '<div class="hname">Ispao/la si – gledaš do kraja</div>' : myHandName ? `<div class="hname">${esc(myHandName)}</div>` : '';
 
     let tally = '';
-    if (r.wins && r.wins.some(x => x) && !r.tour) tally = ` · pobjede ${r.wins[me]}`;
+    if (!spec && r.wins && r.wins.some(x => x) && !r.tour) tally = ` · pobjede ${r.wins[me]}`;
     $app.innerHTML = `
       <div class="topbar">
         <button class="ghost small" id="leave">←</button>
-        <div class="mid">${tourLabel(r.tour, g)}Poker · ${modeName('poker', g.mode, true)}${r.code ? ' · ' + esc(r.code) : ' · ' + LEVEL_NAMES[r.level]}${tally}</div>
+        <div class="mid">${tourLabel(r.tour, g)}Poker · ${modeName('poker', g.mode, true)}${r.code ? ' · ' + esc(r.code) : ' · ' + LEVEL_NAMES[r.level]}${tally}${watchTag(r)}</div>
         ${chatBtn()}
         <button class="ghost small" id="menuBtn">⚙</button>
       </div>
+      ${specBar(r)}
       <div class="table poker mode${g.mode} ${g.mode >= 3 ? 'has-left' : ''}">
         ${seats}${blinds}${center}
         <div class="status">${status}</div>
@@ -1410,7 +1486,8 @@
         ${actions ? `<div class="pctl">${actions}</div>` : ''}
       </div>`;
 
-    $app.querySelector('#leave').onclick = () => { if (g.phase === 'over' || confirmLeave()) leave(); };
+    $app.querySelector('#leave').onclick = () => { if (spec || g.phase === 'over' || confirmLeave()) leave(); };
+    bindSpecBar();
     $app.querySelector('#menuBtn').onclick = () => { modal = 'settings'; render(); };
     bindChatBtn();
     $app.querySelectorAll('[data-act]').forEach(b => b.onclick = () => {
@@ -1546,7 +1623,7 @@
     cjPrev.pos = now; cjPrev.key = key;
   }
   function renderCovjece() {
-    const r = room, g = r.game, me = g.you;
+    const r = room, g = r.game, me = g.you, spec = me < 0;
     const now = Date.now();
     const { bubbles, sysMsg } = gameBubbles(r, now);
     const bubble = p => bubbles[p] ? `<div class="bubble ${bubbles[p].chat ? 'chatb' : ''}">${esc(bubbles[p].text)}</div>` : '';
@@ -1584,15 +1661,16 @@
     const die = `<button class="cj-die c${dieColor} ${canRoll ? 'can' : ''} ${rolling ? 'rolling' : ''}" id="cjDie" ${canRoll ? '' : 'tabindex="-1"'} aria-label="${canRoll ? 'Baci kocku' : 'Kocka: ' + (g.die || '-')}">${g.die ? cjDieFace(g.die) : '<span class="q">🎲</span>'}</button>`;
     const plates = g.players.map((_, p) => plate(p)).join('');
     let tally = '';
-    if (r.wins && r.wins.some(x => x)) tally = ` · pobjede ${r.wins[me] || 0}`;
-    const sigs = g.phase === 'over' ? '' : `<div class="signals">${['👍', '😂', '😮', '🙈', '😤', '😈'].map(t => `<button class="ghost" data-sig="${t}">${t}</button>`).join('')}</div>`;
+    if (!spec && r.wins && r.wins.some(x => x)) tally = ` · pobjede ${r.wins[me] || 0}`;
+    const sigs = spec || g.phase === 'over' ? '' : `<div class="signals">${['👍', '😂', '😮', '🙈', '😤', '😈'].map(t => `<button class="ghost" data-sig="${t}">${t}</button>`).join('')}</div>`;
     $app.innerHTML = `
       <div class="topbar">
         <button class="ghost small" id="leave">←</button>
-        <div class="mid">Čovječe · ${modeName('covjece', g.mode, true)}${r.code ? ' · ' + esc(r.code) : ' · ' + LEVEL_NAMES[r.level]}${tally}</div>
+        <div class="mid">Čovječe · ${modeName('covjece', g.mode, true)}${r.code ? ' · ' + esc(r.code) : ' · ' + LEVEL_NAMES[r.level]}${tally}${watchTag(r)}</div>
         ${chatBtn()}
         <button class="ghost small" id="menuBtn">⚙</button>
       </div>
+      ${specBar(r)}
       <div class="cj">
         <div class="cj-wrap">
           ${plates}
@@ -1604,7 +1682,8 @@
           ${sigs}
         </div>
       </div>`;
-    $app.querySelector('#leave').onclick = () => { if (g.phase === 'over' || confirmLeave()) leave(); };
+    $app.querySelector('#leave').onclick = () => { if (spec || g.phase === 'over' || confirmLeave()) leave(); };
+    bindSpecBar();
     $app.querySelector('#menuBtn').onclick = () => { modal = 'settings'; render(); };
     bindChatBtn();
     const roll = () => { if (canRoll && !renderCovjece.busy) { renderCovjece.busy = true; ctrl.play('roll'); } };
@@ -1760,7 +1839,7 @@
     sync(root, tmp);
   }
   function renderKviz() {
-    const r = room, g = r.game, me = g.you, now = Date.now();
+    const r = room, g = r.game, me = g.you, spec = !!r.spec, now = Date.now();
     const { bubbles, sysMsg } = gameBubbles(r, now);
     const bubble = p => bubbles[p] ? `<div class="bubble ${bubbles[p].chat ? 'chatb' : ''}">${esc(bubbles[p].text)}</div>` : '';
     const open = g.phase === 'play', rev = g.phase === 'collect' && g.stage === 'reveal', intro = g.phase === 'collect' && g.stage === 'intro';
@@ -1837,7 +1916,7 @@
       else if (isW && rev) wHtml = `<div class="kv-answer">Točan odgovor: <b>${esc(g.q.answer)}</b></div>
         <ul class="kv-typedlist">${order.filter(p => g.players[p].ans).map(p => { const a = g.players[p].ans; return `<li class="${a.ok ? 'ok' : 'bad'}">${a.ok ? '✓' : '✗'} <b>${p === me ? 'Ti' : esc(g.players[p].name)}:</b> ${esc(a.c)}</li>`; }).join('') || '<li class="muted">Nitko nije odgovorio.</li>'}</ul>`;
       let status = '';
-      if (open) status = mine ? 'Odgovor je zaključan, čeka se ostale…' : isW ? 'Upiši odgovor (malo slovo ili tipfeler ne smeta)' : 'Odaberi odgovor!';
+      if (open) status = spec ? 'Igrači odgovaraju…' : mine ? 'Odgovor je zaključan, čeka se ostale…' : isW ? 'Upiši odgovor (malo slovo ili tipfeler ne smeta)' : 'Odaberi odgovor!';
       else if (rev) {
         status = me < 0 ? '' : !mine ? '⏱ Nisi stigao/la odgovoriti.' : mine.ok ? `✅ Točno! +${kvPts(mine.pts)} (${kvSec(mine.t)})` : '❌ Netočno.';
         const f = g.last && g.last.fast;
@@ -1850,17 +1929,18 @@
       </div>`;
     }
     let tally = '';
-    if (r.wins && r.wins.some(x => x)) tally = ` · pobjede ${r.wins[me] || 0}`;
+    if (!spec && r.wins && r.wins.some(x => x)) tally = ` · pobjede ${r.wins[me] || 0}`;
     // skupljeni bodovi na računu (stalne sobe; gost nema)
     const myTot = r.kvRoom && r.seats[me] && r.seats[me].kvPts != null ? r.seats[me].kvPts : null;
-    const sigs = g.phase === 'over' ? '' : `<div class="signals">${['👍', '😂', '😮', '🤓', '😤', '🙈'].map(t => `<button class="ghost" data-sig="${t}">${t}</button>`).join('')}</div>`;
+    const sigs = spec || g.phase === 'over' ? '' : `<div class="signals">${['👍', '😂', '😮', '🤓', '😤', '🙈'].map(t => `<button class="ghost" data-sig="${t}">${t}</button>`).join('')}</div>`;
     const html = `
       <div class="topbar">
         <button class="ghost small" id="leave">←</button>
-        <div class="mid">${r.kvRoom ? `${esc(r.roomIcon || '')} ${esc(r.roomName || 'Kviz')} · 👥 ${g.mode}${myTot != null ? ` · <span class="kv-tot" title="Tvoji skupljeni bodovi na računu">⭐ ${kvPts(myTot)}</span>` : ''}` : `Kviz · ${modeName('kviz', g.mode, true)}${r.code ? ' · ' + esc(r.code) : ' · ' + LEVEL_NAMES[r.level]}${tally}`}</div>
+        <div class="mid">${r.kvRoom ? `${esc(r.roomIcon || '')} ${esc(r.roomName || 'Kviz')} · 👥 ${g.mode}${myTot != null ? ` · <span class="kv-tot" title="Tvoji skupljeni bodovi na računu">⭐ ${kvPts(myTot)}</span>` : ''}` : `Kviz · ${modeName('kviz', g.mode, true)}${r.code ? ' · ' + esc(r.code) : ' · ' + LEVEL_NAMES[r.level]}${tally}`}${watchTag(r)}</div>
         ${chatBtn()}
         <button class="ghost small" id="menuBtn">⚙</button>
       </div>
+      ${specBar(r)}
       <div class="kv">
         ${card}
         <div class="kv-pls n${Math.min(g.mode, 5)}">${(g.mode > 4 ? order.slice().sort((a, b) => g.players[b].score - g.players[a].score) : order).map(plate).join('')}</div>
@@ -1869,7 +1949,8 @@
     // polje za upis ostaje isti element dok traje pitanje: kad bi se zamijenio (npr. netko drugi
     // odgovori ili pošalje emoji), mobitel bi zatvorio tipkovnicu i ne bi se moglo pisati
     if (keepIn) patchHtml($app, html, '#kvForm'); else $app.innerHTML = html;
-    $app.querySelector('#leave').onclick = () => { if (g.phase === 'over' || r.kvRoom || confirmLeave()) leave(); };
+    $app.querySelector('#leave').onclick = () => { if (spec || g.phase === 'over' || r.kvRoom || confirmLeave()) leave(); };
+    bindSpecBar();
     $app.querySelector('#menuBtn').onclick = () => { modal = 'settings'; render(); };
     bindChatBtn();
     if (canAns) $app.querySelectorAll('[data-ans]').forEach(b => b.onclick = () => kvAnswer(+b.dataset.ans));
@@ -1973,7 +2054,7 @@
   function kvizResultHtml() {
     const r = room, g = r.game, res = g.result, me = g.you;
     const myPlace = res.place.indexOf(me) + 1;
-    const title = res.draw && res.winners.includes(me) ? 'Neriješeno!' : myPlace === 1 ? 'Pobijedio/la si!' : placeText(myPlace);
+    const title = me < 0 ? (res.draw ? 'Neriješeno!' : esc(g.players[res.winners[0]].name) + ' pobjeđuje') : res.draw && res.winners.includes(me) ? 'Neriješeno!' : myPlace === 1 ? 'Pobijedio/la si!' : placeText(myPlace);
     const rows = res.place.map((p, k) => {
       const s = res.scores[p], seat = r.seats[p] || { name: g.players[p].name };
       return `<tr class="${res.winners.includes(p) ? 'win' : ''}"><td><span class="kv-rk">${k + 1}.</span> ${avatar(seat, 'xs')} ${esc(g.players[p].name)}${p === me ? ' (ti)' : ''}
@@ -2009,7 +2090,7 @@
   function pokerHandHtml() {
     const r = room, g = r.game, me = g.you, hr = g.handResult;
     if (!hr) return '';
-    const order = g.players.map((_, i) => (me + i) % g.mode).filter(p => hr.delta[p] !== 0 || hr.hands[p] || !g.players[p].out || hr.busted.includes(p));
+    const order = g.players.map((_, i) => (Math.max(0, me) + i) % g.mode).filter(p => hr.delta[p] !== 0 || hr.hands[p] || !g.players[p].out || hr.busted.includes(p));
     const rows = order.map(p => {
       const pl = g.players[p], h = hr.hands[p], cards = g.shown && g.shown[p];
       const d = hr.delta[p];
@@ -2019,6 +2100,7 @@
         <td class="${d > 0 ? 'plus' : d < 0 ? 'minus' : ''}">${d > 0 ? '+' + d : d < 0 ? '−' + -d : '0'}</td><td class="tot">${pl.chips}</td></tr>`;
     }).join('');
     const potsTxt = hr.pots.map((x, i) => `${hr.pots.length > 1 ? (i ? 'Sporedni lonac' : 'Glavni lonac') : 'Lonac'} ${x.amount}: <b>${x.winners.map(w => esc(g.players[w].name)).join(' i ')}</b>${x.hand ? ' – ' + esc(x.hand) : ''}`).join('<br>');
+    if (me < 0) return pokerHandSpec(hr, rows, potsTxt);
     const out = g.players[me].out;
     const myReady = !r.local && (r.ready || []).includes(me);
     const humans = r.local ? 1 : r.seats.filter((s, i) => s && !s.bot && s.connected && !g.players[i].out).length;
@@ -2033,17 +2115,24 @@
       <table class="scores hand-table ptable"><tr class="th"><td></td><td>Karte</td><td>+/−</td><td>Žetoni</td></tr>${rows}</table>
       ${btn}`;
   }
+  function pokerHandSpec(hr, rows, potsTxt) {
+    return `<h2>Kraj ${hr.handNo}. ruke</h2>
+      <div class="pboard-sm">${hr.board.map(c => `<div class="card xs">${Art.face(c)}</div>`).join('')}</div>
+      <p style="text-align:center;margin:8px 0">${potsTxt}</p>
+      <table class="scores hand-table ptable"><tr class="th"><td></td><td>Karte</td><td>+/−</td><td>Žetoni</td></tr>${rows}</table>
+      <p class="muted" style="text-align:center">👁 Gledaš · sljedeća ruka počinje za nekoliko sekundi.</p>`;
+  }
   function pokerResultHtml() {
     const r = room, g = r.game, res = g.result, me = g.you;
     const myPlace = res.place.indexOf(me) + 1;
-    const title = myPlace === 1 ? 'Pobijedio/la si!' : placeText(myPlace);
+    const title = me < 0 ? esc(g.players[res.winners[0]].name) + ' pobjeđuje' : myPlace === 1 ? 'Pobijedio/la si!' : placeText(myPlace);
     const rows = res.place.map((p, k) => `<tr class="${k === 0 ? 'win' : ''}"><td>${k + 1}. ${esc(g.players[p].name)}${p === me ? ' (ti)' : ''}</td><td>${g.players[p].chips}</td></tr>`).join('');
     const tally = 'Pobjede: ' + r.seats.map((s, i) => esc(s.name) + ' ' + (r.wins[i] || 0)).join(' · ');
     const canRestart = r.local || r.host;
     return `<div class="result-big">${title}</div>
       ${res.forfeit != null ? forfeitNote(g, res) : `<p class="muted" style="text-align:center">${esc(g.players[res.winners[0]].name)} je pokupio/la sve žetone (${res.hands.length} ruku).</p>`}
       <table class="scores">${rows}</table>
-      ${pokerWalletNote(g)}
+      ${me < 0 ? '' : pokerWalletNote(g)}
       ${r.tour ? '' : `<p class="muted" style="text-align:center">${tally}</p>`}
       ${tourTable(r)}${againHtml(r, canRestart)}
       <div class="row" style="margin-top:8px">${!r.local && r.host ? '<button class="ghost" id="lobby">Natrag u sobu</button>' : ''}<button class="ghost" id="out">Izlaz</button></div>`;
@@ -2362,6 +2451,7 @@
         else if (b.id === 'sfAll') { side.open = false; modal = 'friends'; render(); }
         else if (b.dataset.sinv) { b.disabled = true; inviteFromMenu(+b.dataset.sinv); }
         else if (b.dataset.sjoin) { side.open = false; joinRoomCode(b.dataset.sjoin); }
+        else if (b.dataset.swatch) { side.open = false; watchGame(b.dataset.swatch); }
         else if (b.dataset.smsg) { side.open = false; modal = null; openDm(+b.dataset.smsg); }
       };
     }
@@ -2378,6 +2468,7 @@
       const busy = f.at.where === 'game';
       let btn = '';
       if (f.at.open && f.at.code) btn = `<button class="ghost small" data-sjoin="${esc(f.at.code)}" title="Uđi u njegovu/njezinu sobu">Pridruži se</button>`;
+      else if (busy && f.at.code && f.at.kind !== 'kviz' && !(room && room.code === f.at.code)) btn = `<button class="ghost small" data-swatch="${esc(f.at.code)}" title="Gledaj partiju (bez igranja)">👁 Gledaj</button>`;
       if (!busy) btn += `<button class="small" data-sinv="${f.id}">Pozovi</button>`;
       return `<li class="${busy ? 'busy' : ''}">${avatar({ av: f.av, name: f.name, cos: f.cos }, 'md', '<span class="pres on"></span>')}
         <span class="n prof-link" data-prof="${esc(f.uname)}"><b>${esc(f.name)}</b>${f.st ? `<span class="fst" title="${stTitle(f.st)}">🏆 ${f.st.w} · ⏱ ${fmtHours(f.st.t)}</span>` : ''}<span class="sub">${esc(friendWhere(f))}</span></span>
@@ -2668,6 +2759,7 @@
     else if (modal === 'shop') html = shopHtml();
     else if (modal === 'history') html = acc.game ? gameLogHtml(acc.game) : historyHtml();
     else if (modal === 'friends') html = friendsHtml();
+    else if (modal === 'live') html = liveHtml();
     else if (modal === 'avatar') {
       const tiles = Array.from({ length: AV.N }, (_, i) => `<button class="av-opt ${S.avatar === 'e' + i ? 'on' : ''}" data-av="e${i}" aria-label="Avatar ${i + 1}">${AV.face(i)}</button>`);
       if (S.avatarImg) tiles.unshift(`<button class="av-opt ${S.avatar === 'img' ? 'on' : ''}" data-av="img" aria-label="Moja slika"><img src="${esc(S.avatarImg)}" alt=""></button>`);
@@ -2701,6 +2793,7 @@
     bindAccountModal(el, !!focus);
     if (modal === 'shop') bindShop(el);
     if (modal === 'sug') bindSug(el);
+    if (modal === 'live') bindLive(el);
     if (focus) { const f = el.querySelector('#' + focus); if (f) f.focus(); }
     const c = el.querySelector('#close'); if (c) c.onclick = () => { modal = null; render(); };
     const sp = el.querySelector('#sp'); if (sp) sp.onchange = () => { S.showPoints = sp.checked; save(); render(); };
@@ -2728,17 +2821,19 @@
 
   const isWinRow = (res, s) => !res.draw && s.players.every(p => res.winners.includes(p));
   const forfeitNote = (g, res) => `<p class="forfeit">⏱ ${res.forfeit === g.you ? 'Nisi odigrao/la na vrijeme' : esc(g.players[res.forfeit].name) + ' nije odigrao/la na vrijeme'}, pa je partija gotova.</p>`;
+  // naslov rezultata za gledatelja: tko je pobijedio
+  const specWinTitle = (g, res) => esc(res.winners.map(p => g.players[p].name).join(' & ')) + (res.winners.length > 1 ? ' pobjeđuju' : ' pobjeđuje');
   function resultHtml() {
     const r = room, g = r.game, res = g.result, me = g.you;
     const myTeam = E.teamOf(g.mode, me);
     const won = !res.draw && res.winners.includes(me);
-    const title = res.draw ? 'Neriješeno!' : won ? (g.mode === 4 ? 'Pobijedili ste!' : 'Pobijedio/la si!') : (g.mode === 4 ? 'Izgubili ste' : 'Izgubio/la si');
+    const title = res.draw ? 'Neriješeno!' : me < 0 ? specWinTitle(g, res) : won ? (g.mode === 4 ? 'Pobijedili ste!' : 'Pobijedio/la si!') : (g.mode === 4 ? 'Izgubili ste' : 'Izgubio/la si');
     const rows = res.scores.slice().sort((a, b) => g.low ? a.points - b.points : b.points - a.points).map(s => {
       const names = s.players.map(p => esc(g.players[p].name)).join(' & ');
       const mine = s.players.includes(me);
       return `<tr class="${isWinRow(res, s) ? 'win' : ''}"><td>${names}${mine ? ' (ti)' : ''}</td><td>${s.points}</td></tr>`;
     }).join('');
-    const tally = g.mode === 4 ? `Ukupno partija: <b>${r.wins[myTeam]} : ${r.wins[1 - myTeam]}</b>` : 'Pobjede: ' + r.seats.map((s, i) => esc(s.name) + ' ' + r.wins[i]).join(' · ');
+    const tally = g.mode === 4 ? (me < 0 ? `Ukupno partija (par A : par B): <b>${r.wins[0]} : ${r.wins[1]}</b>` : `Ukupno partija: <b>${r.wins[myTeam]} : ${r.wins[1 - myTeam]}</b>`) : 'Pobjede: ' + r.seats.map((s, i) => esc(s.name) + ' ' + r.wins[i]).join(' · ');
     const canRestart = r.local || r.host;
     const lowNote = res.forfeit != null ? forfeitNote(g, res) : !g.low ? '' : res.kapot
       ? `<p style="text-align:center"><b>Kapot!</b> ${esc(res.winners.map(p => g.players[p].name).join(' & '))} ${res.winners.length > 1 ? 'su pokupili' : 'je pokupio/la'} svih 120 bodova i pobjeđuje.</p>`
@@ -2771,19 +2866,19 @@
     return `<h2>Kraj ${hr.handNo}. ruke</h2>
       <table class="scores hand-table"><tr class="th"><td></td><td>Karte</td><td>Zadnji</td>${ak ? '<td>Akuže</td>' : ''}<td>Ruka</td><td>Ukupno</td></tr>${rows}</table>
       <p class="muted" style="text-align:center">${hr.teams.some(t => t.kapot) ? '<b>Kapot!</b> Tko pokupi sve bodove dobije 0, a ostali po 11. ' : ''}${tie ? 'Izjednačeno – igra se još jedna ruka.' : g.low ? `${LOW_NAME}: kad netko dođe do ${g.target}, pobjeđuje tko ima najmanje.` : `Igra se do ${g.target} bodova.`} Bele (trećine) koje ne čine cijeli bod se ne broje.</p>
-      ${!myReady ? '<button id="nextHand" style="width:100%">Sljedeća ruka</button>' : `<p class="muted" style="text-align:center">Čeka se ostale (${(r.ready || []).length}/${humans})… Sljedeća ruka počinje za nekoliko sekundi.</p>`}`;
+      ${me < 0 ? '<p class="muted" style="text-align:center">👁 Gledaš · sljedeća ruka počinje za nekoliko sekundi.</p>' : !myReady ? '<button id="nextHand" style="width:100%">Sljedeća ruka</button>' : `<p class="muted" style="text-align:center">Čeka se ostale (${(r.ready || []).length}/${humans})… Sljedeća ruka počinje za nekoliko sekundi.</p>`}`;
   }
   function tresetaResultHtml() {
     const r = room, g = r.game, res = g.result, me = g.you;
     const myTeam = E.teamOf(g.mode, me);
     const won = res.winners.includes(me);
-    const title = won ? (g.mode === 4 ? 'Pobijedili ste!' : 'Pobijedio/la si!') : (g.mode === 4 ? 'Izgubili ste' : 'Izgubio/la si');
+    const title = me < 0 ? specWinTitle(g, res) : won ? (g.mode === 4 ? 'Pobijedili ste!' : 'Pobijedio/la si!') : (g.mode === 4 ? 'Izgubili ste' : 'Izgubio/la si');
     const rows = res.scores.slice().sort((a, b) => g.low ? a.points - b.points : b.points - a.points).map(s =>
       `<tr class="${isWinRow(res, s) ? 'win' : ''}"><td>${teamName(g, s.team, me)}</td><td>${s.points}</td></tr>`).join('');
     const n = res.scores.length;
-    const head = res.scores.map(s => `<td>${g.mode === 4 ? (s.team === myTeam ? 'Mi' : 'Vi') : esc(g.players[s.team].name.replace(/^Bot /, ''))}</td>`).join('');
+    const head = res.scores.map(s => `<td>${g.mode === 4 ? (me < 0 ? (s.team ? 'Par B' : 'Par A') : s.team === myTeam ? 'Mi' : 'Vi') : esc(g.players[s.team].name.replace(/^Bot /, ''))}</td>`).join('');
     const hist = res.hands.map(h => `<tr><td>${h.handNo}.</td>${h.points.map((p, t) => `<td>${p} <span class="muted">(${h.score[t]})</span></td>`).join('')}</tr>`).join('');
-    const tally = g.mode === 4 ? `Ukupno partija: <b>${r.wins[myTeam]} : ${r.wins[1 - myTeam]}</b>` : 'Pobjede: ' + r.seats.map((s, i) => esc(s.name) + ' ' + r.wins[i]).join(' · ');
+    const tally = g.mode === 4 ? (me < 0 ? `Ukupno partija (par A : par B): <b>${r.wins[0]} : ${r.wins[1]}</b>` : `Ukupno partija: <b>${r.wins[myTeam]} : ${r.wins[1 - myTeam]}</b>`) : 'Pobjede: ' + r.seats.map((s, i) => esc(s.name) + ' ' + r.wins[i]).join(' · ');
     const canRestart = r.local || r.host;
     return `<div class="result-big">${title}</div>
       ${res.forfeit != null ? forfeitNote(g, res) : g.low ? `<p class="muted" style="text-align:center">${LOW_NAME}: pobjeđuje tko ima manje bodova.</p>` : ''}

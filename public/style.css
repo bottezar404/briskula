@@ -1132,3 +1132,28 @@ body.sk-on #app { padding: 0; }
 .sug-kinds { flex-wrap: wrap; }
 .sug-kinds button { flex: 1 1 45%; font-size: 14px; }
 .sug-list .sug-h { font-weight: 700; margin-top: 4px; }
+
+/* ---------- partije uživo (gledanje) ---------- */
+.live-btn { width: 100%; display: flex; align-items: center; justify-content: center; gap: 6px; }
+.live-n { display: inline-block; min-width: 20px; padding: 0 6px; border-radius: 10px; background: #e0473c; color: #fff; font-size: 12px; font-weight: 800; line-height: 20px; text-align: center; }
+.live-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; max-height: 60vh; overflow-y: auto; }
+.live-list li { display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 11px; background: rgba(0,0,0,.22); }
+.live-list li.cur { outline: 2px solid var(--gold); }
+.live-av { display: flex; flex-wrap: wrap; width: 52px; flex: 0 0 52px; gap: 2px; }
+.live-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.live-txt b { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.live-pl { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.live-pl i { opacity: .6; font-size: 12px; }
+.live-txt .muted { font-size: 12px; }
+.live-empty { text-align: center; padding: 14px 4px; }
+.spec-bar { display: flex; align-items: center; gap: 8px; margin: 0 8px 4px; padding: 5px 6px 5px 12px; border-radius: 11px; background: rgba(0,0,0,.35); border: 1px solid rgba(229,199,122,.35); color: var(--gold); font-size: 14px; font-weight: 600; }
+.spec-bar #specLive { margin-left: auto; }
+.watch-n { margin-left: 6px; padding: 1px 7px; border-radius: 9px; background: rgba(0,0,0,.3); font-size: 12px; font-weight: 700; }
+.hand.spec .card { pointer-events: none; }
+.chat-spec { display: none; margin: 8px 0 0; text-align: center; font-size: 13px; }
+.chat.spec .chat-form { display: none; }
+.chat.spec .chat-spec { display: block; }
+@media (max-width: 899px) {
+  .spec-bar { margin: 0 6px 2px; padding: 3px 4px 3px 10px; font-size: 13px; }
+  .spec-bar button.small { padding: 5px 9px; font-size: 13px; }
+}

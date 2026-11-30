@@ -158,7 +158,7 @@
   /** Ono što igrač p smije vidjeti. */
   function viewFor(st, p) {
     const deckEmpty = st.deck.length === 0;
-    const partner = st.mode === 4 ? (p + 2) % 4 : -1;
+    const partner = st.mode === 4 && p >= 0 ? (p + 2) % 4 : -1; // gledatelj (p = -1) ne vidi ničije karte
     return {
       mode: st.mode,
       low: !!st.low,

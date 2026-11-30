@@ -193,7 +193,8 @@ function createRoom(mode, host, opts) {
     level: ['easy', 'normal', 'hard'].includes(opts.level) ? opts.level : 'normal',
     isPublic: !!opts.isPublic, kind: opts.kind || 'briskula', low: !!opts.low, tour: null, target: T.TARGETS.includes(+opts.target) ? +opts.target : 41, signals: [], chat: [], chatSeq: 0, wins: null, touched: Date.now(), awayTimer: null,
     turnTime: turnTimeOf(opts.turnTime), turnTimer: null, turnKey: null, turnEnds: 0,
-    kvUsed: [], kvBots: [], kvQ: -1, // kviz: nedavna pitanja u sobi (da se ne ponavljaju), timeri botova
+    kvUsed: [], kvBots: [], kvQ: -1,
+    watchers: new Set(), // gledatelji (tokeni): vide samo javno stanje stola, ne igraju // kviz: nedavna pitanja u sobi (da se ne ponavljaju), timeri botova
     // zadnji djelitelj u sobi: prvi se izvlači nasumično, a dalje se vrti i kad se igra vrati u sobu
     lastDealer: crypto.randomInt(mode) - 1,
   };
@@ -238,6 +239,7 @@ function joinRoom(r, token) {
 function leaveCurrent(token) {
   const c = clients.get(token);
   if (c && c.kvRoom) kvrLeave(token);
+  if (c && c.watch) unwatch(token);
   if (!c || !c.room) return;
   const r = rooms.get(c.room);
   c.room = null;
@@ -258,7 +260,7 @@ function leaveCurrent(token) {
     const h = r.seats.find(s => s && !s.bot);
     r.host = h ? h.token : null;
   }
-  if (!r.seats.some(s => s && !s.bot)) { clearTimeout(r.timer); stopTurnTimer(r); kvStop(r); rooms.delete(r.code); return; }
+  if (!r.seats.some(s => s && !s.bot)) { clearTimeout(r.timer); stopTurnTimer(r); kvStop(r); rooms.delete(r.code); endWatch(r, 'Svi igrači su izašli, partija je gotova.'); liveListSoon(); return; }
   broadcast(r);
 }
 
@@ -295,6 +297,7 @@ function roomView(r, token) {
     type: 'room', imgs, turnTime: r.turnTime, turnLeft: tl,
     code: r.code, mode: r.mode, level: r.level, isPublic: r.isPublic, low: r.low, kind: r.kind, target: r.target, tour: r.tour,
     host: r.host === token, you, wins: r.wins,
+    spec: you < 0 && r.watchers.has(token), watchers: watchersOf(r).map(c => c.name),
     seats,
     game: g ? engOf(r).viewFor(g, you) : null,
     signals: r.signals.filter(s => s.team == null || (you >= 0 && s.team === E.teamOf(r.mode, you))).slice(-6),
@@ -316,6 +319,71 @@ function broadcast(r) {
   presenceSoon();
   turnTimer(r); // pokreni/zaustavi timer za potez prije slanja, da klijenti vide odbrojavanje
   for (const s of r.seats) if (s && !s.bot) { const c = clients.get(s.token); if (c && c.room === r.code) send(c.ws, roomView(r, s.token)); }
+  // gledatelji: dok traje partija (i rezultat na kraju); kad se soba vrati na odabir igre, gledanje završava
+  if (r.watchers.size) {
+    if (!r.game) endWatch(r, 'Partija je gotova, igrači su se vratili u sobu.');
+    else for (const t of r.watchers) { const c = clients.get(t); if (c && c.ws && c.watch === r.code) send(c.ws, roomView(r, t)); }
+  }
+  liveListSoon();
+}
+
+// ---------- gledatelji (partije uživo) ----------
+// Gledatelj nije za stolom: c.room ostaje null (pa ne može igrati ni pisati), a c.watch je kod sobe.
+// Prikaz je viewFor(g, -1): nema karata u ruci ni tuđih karata, samo ono što vide svi za stolom.
+const WATCH_MAX = 30;
+const watchersOf = r => [...r.watchers].map(t => clients.get(t)).filter(c => c && c.ws && c.watch === r.code);
+const isLive = r => !!r.game && r.game.phase !== 'over' && r.seats.some(s => s && !s.bot);
+function watchRoom(token, r) {
+  const c = clients.get(token);
+  if (seatOf(r, token) >= 0) { c.room = r.code; broadcast(r); return null; } // to je njegova soba
+  if (!r.game) return 'Partija još nije počela.';
+  if (!r.watchers.has(token) && watchersOf(r).length >= WATCH_MAX) return 'Previše gledatelja, probaj kasnije.';
+  leaveCurrent(token);
+  c.watch = r.code;
+  r.watchers.add(token);
+  broadcast(r); presenceSoon();
+  return null;
+}
+function unwatch(token) {
+  const c = clients.get(token);
+  if (!c || !c.watch) return;
+  const r = rooms.get(c.watch);
+  c.watch = null;
+  if (r && r.watchers.delete(token)) broadcast(r);
+  presenceSoon();
+}
+function endWatch(r, msg) {
+  for (const t of r.watchers) {
+    const c = clients.get(t);
+    if (!c || c.watch !== r.code) continue;
+    c.watch = null;
+    send(c.ws, { type: 'watchEnd', msg });
+  }
+  r.watchers.clear();
+  presenceSoon();
+}
+// popis partija koje upravo traju (za sve u izborniku koji su ga otvorili)
+function liveGames() {
+  return [...rooms.values()].filter(isLive).sort((a, b) => (b.gameAt || 0) - (a.gameAt || 0)).slice(0, 40).map(r => ({
+    code: r.code, kind: r.tour ? 'turnir' : r.kind, stage: r.kind, low: r.low, mode: r.mode, isPublic: r.isPublic,
+    at: r.gameAt || 0, hand: r.game.handNo || 0, watchers: watchersOf(r).length,
+    players: r.seats.map(s => Object.assign({ name: s.name, bot: !!s.bot }, seatAv(s))),
+  }));
+}
+let liveTimer = null, liveKey = '';
+function liveListSoon() {
+  if (liveTimer) return;
+  liveTimer = setTimeout(() => {
+    liveTimer = null;
+    const games = liveGames(), key = JSON.stringify(games);
+    if (key === liveKey) return;
+    liveKey = key;
+    for (const c of clients.values()) if (c.ws && c.live) sendLive(c, games);
+  }, 800);
+}
+function sendLive(c, games) {
+  games = games || liveGames();
+  send(c.ws, { type: 'liveList', games, imgs: newImgs(c, [].concat(...games.map(g => g.players.map(p => p.av)))) });
 }
 
 // povratak u sobu: zapamti tko je zadnji dijelio, da sljedeća partija nastavi krug
@@ -782,6 +850,8 @@ function presenceOf(uid) {
     const kr = c.kvRoom && KV_ROOMS.get(c.kvRoom);
     if (kr) { best = { where: 'game', kind: 'kviz', mode: kr.members.length, code: kvCode(kr), open: true, kvName: kr.name }; continue; }
     const r = c.room && rooms.get(c.room);
+    const wr = !r && c.watch && rooms.get(c.watch);
+    if (wr) { if (!best || best.where === 'menu' || best.where === 'bots') best = { where: 'watch', code: wr.code, kind: wr.tour ? 'turnir' : wr.kind, low: wr.low, mode: wr.mode }; continue; }
     if (!r) {
       // partija protiv botova se igra u pregledniku, klijent javi koju igra
       const b = c.bots ? { where: 'bots', kind: c.bots.kind, low: c.bots.low, mode: c.bots.mode } : { where: 'menu' };
@@ -1247,6 +1317,9 @@ wss.on('connection', (ws, req) => {
       else c.room = null;
       const kr = c.kvRoom && KV_ROOMS.get(c.kvRoom);
       if (kr && kr.members.includes(token)) kvrBroadcast(kr); else c.kvRoom = null;
+      const wr = c.watch && rooms.get(c.watch);
+      if (wr && wr.game && wr.watchers.has(token)) send(ws, roomView(wr, token));
+      else if (c.watch) { c.watch = null; send(ws, { type: 'watchEnd', msg: 'Partija koju si gledao/la je završila.' }); }
       // prijavljeni korisnik (token sesije iz preglednika)
       if (m.auth) ACC.ready.then(() => {
         const u = ACC.bySession(m.auth);
@@ -1267,6 +1340,13 @@ wss.on('connection', (ws, req) => {
     if (m.type === 'kvList') { c.kvList = !m.off; if (c.kvList) send(ws, kvListMsg()); return; }
     if (m.type === 'kvTop') return send(ws, kvTopMsg(c, m.cat));
     if (m.type === 'skokTop') return send(ws, skokTopMsg(c));
+    if (m.type === 'live') { c.live = !m.off; if (c.live) sendLive(c); return; }
+    if (m.type === 'watch') {
+      const nr = rooms.get(clean(m.code, 8).toUpperCase());
+      if (!nr || !nr.game) return err('Ta partija više ne traje.');
+      const e = watchRoom(token, nr); if (e) err(e);
+      return;
+    }
     if (c.kvRoom && KVR_MSGS.has(m.type)) return kvrMessage(m, token, c, ws);
     if (ACCOUNT_MSGS.has(m.type)) {
       if (!ACC.isReady()) return m.type === 'login' || m.type === 'register' ? send(ws, { type: 'authError', msg: 'Računi trenutno nisu dostupni (baza se spaja). Pokušaj za minutu.' }) : undefined;
@@ -1310,7 +1390,11 @@ wss.on('connection', (ws, req) => {
         if (kc.startsWith('KV-')) { const e = kvrJoin(token, kc.slice(3).toLowerCase()); if (e) err(e); break; }
         const nr = rooms.get(kc);
         if (!nr) return err('Soba ne postoji.');
-        if (!joinRoom(nr, token)) return err('Soba je puna ili igra već traje.');
+        if (!joinRoom(nr, token)) {
+          // igra već traje: uđi kao gledatelj (npr. klik na prijatelja koji igra)
+          if (nr.game && nr.game.phase !== 'over' && !watchRoom(token, nr)) return send(ws, { type: 'info', msg: 'Igra već traje, gledaš kao gledatelj.' });
+          return err('Soba je puna ili igra već traje.');
+        }
         broadcast(nr); break;
       }
       case 'quick': {
@@ -1404,8 +1488,8 @@ wss.on('connection', (ws, req) => {
 // čišćenje starih soba
 setInterval(() => {
   const now = Date.now();
-  for (const [k, r] of rooms) if (now - r.touched > ROOM_TTL) { clearTimeout(r.timer); stopTurnTimer(r); kvStop(r); rooms.delete(k); }
-  for (const [k, c] of clients) if (!c.ws && !c.room && !c.kvRoom) { detach(k, c); clients.delete(k); }
+  for (const [k, r] of rooms) if (now - r.touched > ROOM_TTL) { clearTimeout(r.timer); stopTurnTimer(r); kvStop(r); rooms.delete(k); endWatch(r, 'Partija je gotova.'); liveListSoon(); }
+  for (const [k, c] of clients) if (!c.ws && !c.room && !c.kvRoom) { unwatch(k); detach(k, c); clients.delete(k); }
 }, 60000).unref();
 
 // Render (i ostali) šalju SIGTERM prije gašenja: zapiši sve u bazu

@@ -8,6 +8,7 @@
  *   { p, a, ... }       zapis iz igre (poker: fold/check/call/raise, Čovječe: roll/move)
  *   { hr }              poker: ishod ruke (dobici, stol, pokazane ruke)
  *   { p, q, m }         kviz: odgovor igrača p na pitanje q
+ *   { p, c }            šah: potez ('e2e4') ili 'resign' / 'draw' / 'decline'
  *   { h, akuze }        nova ruka (trešeta, poker)
  */
 'use strict';
@@ -83,7 +84,7 @@ function handStart(g) {
 /** početak bilježenja partije */
 function begin(g) {
   MOVES.set(g, []);
-  if (g.kind !== 'kviz' && g.kind !== 'covjece') handStart(g);
+  if (g.kind !== 'kviz' && g.kind !== 'covjece' && g.kind !== 'sah') handStart(g);
   if (g.kind === 'poker') addLog(g, g.log);
 }
 

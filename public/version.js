@@ -7,6 +7,7 @@
 // test/version.js provjerava da se broj slaže s package.json.
 (function () {
   const NOTES = [
+    { v: '1.33.0', d: '2026-11-30', t: 'Nova igra: šah! Online uz šahovski sat, ponudu remija i predaju, ili protiv bota (lako, srednje, teško).' },
     { v: '1.32.0', d: '2026-11-30', t: 'Nakon svakog updatea pri ulasku u aplikaciju skoči prozor s novom verzijom i popisom što je novo.' },
     { v: '1.31.0', d: '2026-11-30', t: 'Kviz: krug od 15 pitanja (9 + 3 sa slikama + 3 na pisanje), bez prometnih znakova, i 🏆 broj pobjeda u sobi.' },
     { v: '1.30.0', d: '2026-11-30', t: 'Partije uživo: u izborniku vidiš tko upravo igra i možeš gledati bilo koju partiju kao gledatelj (bez karata u rukama igrača).' },

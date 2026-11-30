@@ -165,13 +165,16 @@ const wrong = (q, k) => q.type === 'w' ? 't:krivo' + k : 'a:' + ((q.ans + k) % 4
   for (const cat of ['mix', ...KP.CATS.map(c => c.id)]) {
     const r = K.newEndless(cat); K.addPlayer(r, 'Y');
     const pool = KP.ALL.filter(q => cat === 'mix' || q.cat === cat);
-    const nW = pool.filter(q => q.type === 'w').length, nC = pool.length - nW;
-    const krugs = Math.floor(Math.min(nW / 2, cat === 'mix' ? Math.min(...KP.CATS.map(c => pool.filter(q => q.cat === c.id && q.type !== 'w').length)) : nC / 8));
+    const isI = q => q.type !== 'w' && String(q.opts[0]).startsWith('#');
+    const nW = pool.filter(q => q.type === 'w').length, nI = K.hasImgs(cat) ? pool.filter(isI).length : 0, nC = pool.length - nW - pool.filter(isI).length;
+    const perC = 8 - (nI ? 2 : 0);
+    const krugs = Math.floor(Math.min(nW / 2, nI ? nI / 2 : Infinity, cat === 'mix' ? Math.min(...KP.CATS.map(c => pool.filter(q => q.cat === c.id && q.type !== 'w' && !isI(q)).length)) : nC / perC));
     const seen = new Set();
     for (let k = 0; k < krugs; k++) {
       K.newKrug(r);
       assert.strictEqual(r.qs.length, K.KRUG);
       for (const q of r.qs) { assert(!seen.has(q.id), `${cat}: ponovljeno ${q.id} u ${k + 1}. krugu od ${krugs}`); seen.add(q.id); }
+      if (nI) assert.strictEqual(r.qs.filter(q => q.opts && String(q.opts[0]).startsWith('#')).length, 2, cat + ': dva pitanja sa slikama');
     }
     const last = new Set(r.qs.map(q => q.id));
     K.newKrug(r); K.newKrug(r);

@@ -390,9 +390,9 @@
         else if (m.type === 'skokTop') { if (m.imgs) Object.assign(imgCache, m.imgs); skTop = m; skTopAt = Date.now(); skTopPaint(); }
         else if (m.type === 'skokSaved') { skTopAt = 0; if (m.rec) toast('🏆 Novi rekord u Skakavcu je spremljen na račun!'); }
         else if (m.type === 'kvTop') { if (m.imgs) Object.assign(imgCache, m.imgs); kvTop = m; kvTopPaint(); }
-        else if (m.type === 'dm' || m.type === 'dmMsg' || m.type === 'dmSeen' || m.type === 'dmRead') onDm(m);
+        else if (m.type === 'dm' || m.type === 'dmMsg' || m.type === 'dmSeen' || m.type === 'dmRead' || m.type === 'dmReact') onDm(m);
         else if (m.type === 'lobbyDenied') { lobbyReset(); render(); }
-        else if (m.type === 'lobby' || m.type === 'lobbyMsg' || m.type === 'lobbyDel' || m.type === 'lobbyWho') onLobby(m);
+        else if (m.type === 'lobby' || m.type === 'lobbyMsg' || m.type === 'lobbyDel' || m.type === 'lobbyWho' || m.type === 'lobbyReact') onLobby(m);
       };
       ws.onclose = () => { this.ok = false; if (ctrl === this && room) render(); this.later(); };
     }
@@ -475,6 +475,8 @@
   function renderChat() {
     const show = chat.open && room && !room.local && room.code;
     document.body.classList.toggle('chat-open', !!show);
+    // kviz: na mobitelu chat je niža traka pa se ispod nje i dalje vidi pitanje i može odgovarati
+    document.body.classList.toggle('chat-kv', !!(show && room.game && room.game.kind === 'kviz'));
     if (!show) { if (chat.el) chat.el.hidden = true; return; }
     if (!chat.el) {
       const el = chat.el = document.createElement('div');
@@ -515,7 +517,17 @@
     if (atBottom || msgs.length && msgs[msgs.length - 1].from === room.you) list.scrollTop = list.scrollHeight;
   }
 
-  // ---------- direktne poruke među prijateljima ----------
+  // ---------- emoji reakcije na poruke (grupni chat i poruke prijateljima) ----------
+  const REACTS = ['👍', '❤️', '😂', '😮', '😢', '🔥'];
+  // ispod poruke: postojeće reakcije (klik = uključi/isključi svoju) + gumb za dodavanje, a otvoren izbornik ima svih 6
+  function reactsHtml(x, me, picking) {
+    const re = x.re || {};
+    const chips = Object.keys(re).filter(e => re[e].length).map(e => `<button class="rx ${re[e].includes(me) ? 'on' : ''}" data-rx="${e}" data-mid="${x.id}">${e}${re[e].length > 1 ? ` <span>${re[e].length}</span>` : ''}</button>`).join('');
+    const pick = picking ? `<div class="rx-pick">${REACTS.map(e => `<button data-rx="${e}" data-mid="${x.id}">${e}</button>`).join('')}</div>` : '';
+    return `<div class="rxs">${chips}<button class="rx add ${picking ? 'on' : ''}" data-rxadd="${x.id}" aria-label="Reakcija" title="Reakcija">${picking ? '✕' : '☺︎+'}</button></div>${pick}`;
+  }
+  const reKey = msgs => msgs.map(x => x.re ? JSON.stringify(x.re) : '').join('|');
+
   const DM_MAX = 500;
   const dm = { with: null, conv: {}, el: null, key: '' }; // conv[id] = { msgs, seen }
   const friendById = id => acc.friends.find(f => f.id === id);
@@ -537,6 +549,7 @@
     if (m.type === 'dm') { cv.msgs = m.msgs || []; cv.seen = m.seen || 0; cv.loaded = true; }
     else if (m.type === 'dmSeen') cv.seen = Math.max(cv.seen, m.seen || 0);
     else if (m.type === 'dmRead') { if (f) f.unread = 0; }
+    else if (m.type === 'dmReact') { const x = cv.msgs.find(y => y.id === m.mid); if (x) { if (Object.keys(m.re).length) x.re = m.re; else delete x.re; } return renderDm(); }
     else if (m.type === 'dmMsg') {
       const x = m.msg;
       if (!cv.msgs.some(y => y.id === x.id)) cv.msgs.push(x);
@@ -593,6 +606,11 @@
       document.body.appendChild(el);
       el.querySelector('#dmClose').onclick = closeDm;
       el.querySelector('#dmBack').onclick = () => { dm.with = null; modal = 'friends'; render(); };
+      el.querySelector('#dmList').onclick = e => {
+        const b = e.target.closest('[data-rx],[data-rxadd]'); if (!b || !dm.with) return;
+        if (b.dataset.rxadd) { dm.rpick = dm.rpick === +b.dataset.rxadd ? null : +b.dataset.rxadd; renderDm(); return; }
+        net.send({ type: 'dmReact', id: dm.with, mid: +b.dataset.mid, e: b.dataset.rx }); dm.rpick = null; renderDm();
+      };
       el.querySelector('#dmForm').onsubmit = e => {
         e.preventDefault();
         const inp = el.querySelector('#dmIn');
@@ -614,7 +632,7 @@
     const me = acc.user.id;
     const lastMine = cv.msgs.filter(x => x.f === me).pop();
     const seenId = lastMine && cv.seen >= lastMine.id ? lastMine.id : 0;
-    const key = f.id + ':' + cv.msgs.map(x => x.id).join(',') + ':' + seenId + ':' + !!cv.loaded;
+    const key = f.id + ':' + cv.msgs.map(x => x.id).join(',') + ':' + seenId + ':' + !!cv.loaded + ':' + reKey(cv.msgs) + ':' + dm.rpick;
     if (key === dm.key) return;
     const switched = !dm.key.startsWith(f.id + ':');
     dm.key = key;
@@ -622,7 +640,7 @@
     const atBottom = switched || list.scrollHeight - list.scrollTop - list.clientHeight < 40;
     list.innerHTML = cv.msgs.length ? cv.msgs.map(x => {
       const mine = x.f === me;
-      return `<div class="msg ${mine ? 'mine' : ''}"><div class="who">${mine ? 'Ti' : esc(f.name)} <span class="t">${dmTime(x.at)}</span></div><div class="txt">${esc(x.t)}</div>${x.id === seenId ? '<div class="seen">Viđeno ✓</div>' : ''}</div>`;
+      return `<div class="msg ${mine ? 'mine' : ''}"><div class="who">${mine ? 'Ti' : esc(f.name)} <span class="t">${dmTime(x.at)}</span></div><div class="txt">${esc(x.t)}</div>${reactsHtml(x, me, dm.rpick === x.id)}${x.id === seenId ? '<div class="seen">Viđeno ✓</div>' : ''}</div>`;
     }).join('') : `<p class="muted chat-empty">${cv.loaded ? 'Još nema poruka. Napiši nešto ' + esc(f.name) + '!' : 'Učitavanje…'}</p>`;
     if (atBottom || (cv.msgs.length && cv.msgs[cv.msgs.length - 1].f === me)) list.scrollTop = list.scrollHeight;
   }
@@ -674,6 +692,7 @@
       if (lobbyShown() && document.visibilityState === 'visible') lobbyMarkRead();
     } else if (m.type === 'lobbyDel') lobby.msgs = lobby.msgs.filter(x => x.id !== m.id);
     else if (m.type === 'lobbyWho') { lobby.who = m.who || []; lobby.guests = m.guests || 0; }
+    else if (m.type === 'lobbyReact') { const x = lobby.msgs.find(y => y.id === m.id); if (x) { if (Object.keys(m.re).length) x.re = m.re; else delete x.re; } renderLobbyChat(); return; }
     if (lobbyShown()) lobbyMarkRead();
     renderLobbyChat(); lobbyBadges();
   }
@@ -745,8 +764,10 @@
         </form>`;
       document.body.appendChild(el);
       el.onclick = e => {
-        const b = e.target.closest('[data-lc],[data-lu]'); if (!b) return;
+        const b = e.target.closest('[data-lc],[data-lu],[data-rx],[data-rxadd]'); if (!b) return;
         if (b.dataset.lu) { lobby.pick = +b.dataset.lu; renderLobbyChat(); return; }
+        if (b.dataset.rxadd) { lobby.rpick = lobby.rpick === +b.dataset.rxadd ? null : +b.dataset.rxadd; renderLobbyChat(); return; }
+        if (b.dataset.rx) { net.send({ type: 'lobbyReact', id: +b.dataset.mid, e: b.dataset.rx }); lobby.rpick = null; renderLobbyChat(); return; }
         lobbyAct(b.dataset.lc, b);
       };
       el.querySelector('#lcForm').onsubmit = e => {
@@ -769,7 +790,7 @@
     const ukey = id => { const u = lobbyUser(id); return u.name + u.av; };
     const key = lobby.view + ':' + lobby.loaded + ':' + me + ':' + admin + ':' + (lobby.view === 'who'
       ? lobby.who.map(ukey).join(',') + ':' + lobby.guests + ':' + acc.friends.map(f => f.id + f.status).join(',')
-      : lobby.msgs.map(x => x.id + ukey(x.f)).join(','));
+      : lobby.msgs.map(x => x.id + ukey(x.f)).join(',') + ':' + reKey(lobby.msgs) + ':' + lobby.rpick);
     if (key === lobby.key) return;
     const switched = !lobby.key.startsWith(lobby.view + ':');
     lobby.key = key;
@@ -787,7 +808,7 @@
         const u = lobbyUser(x.f), mine = x.f === me;
         const del = mine || admin ? `<button class="lc-del" data-lc="del" data-id="${x.id}" aria-label="Obriši poruku" title="Obriši">✕</button>` : '';
         const join = x.code ? `<button class="small lc-join" data-lc="rjoin" data-code="${esc(x.code)}"${room && room.code === x.code ? ' disabled' : ''}>${room && room.code === x.code ? 'Tvoja soba ' : 'Uđi u sobu '}${esc(x.code)}</button>` : '';
-        return `<div class="msg ${mine ? 'mine' : ''}"><div class="who"><button class="lc-u" data-lu="${u.id}">${avatar({ av: u.av, name: u.name, cos: u.cos }, 'xs')}${mine ? 'Ti' : esc(u.name)}${tiHtml(u.cos)}</button> <span class="t">${dmTime(x.at)}</span>${del}</div><div class="txt">${esc(x.t)}${join}</div></div>`;
+        return `<div class="msg ${mine ? 'mine' : ''}"><div class="who"><button class="lc-u" data-lu="${u.id}">${avatar({ av: u.av, name: u.name, cos: u.cos }, 'xs')}${mine ? 'Ti' : esc(u.name)}${tiHtml(u.cos)}</button> <span class="t">${dmTime(x.at)}</span>${del}</div><div class="txt">${esc(x.t)}${join}</div>${reactsHtml(x, me, lobby.rpick === x.id)}</div>`;
       }).join('') : '<p class="muted chat-empty">Još nema poruka. Pozdravi sve koji su online!</p>';
     if (atBottom || (lobby.msgs.length && lobby.msgs[lobby.msgs.length - 1].f === me)) list.scrollTop = list.scrollHeight;
   }
@@ -1776,7 +1797,7 @@
         <div class="kv-rn">${esc(r.roomName || cat.name)} · krug ${g.krugNo}</div>
         <div class="kv-big">${cat.icon}</div>
         <div class="kv-rt">Novi krug</div>
-        <p class="muted">${g.total} pitanja${g.cat === 'mix' ? ' iz svih kategorija' : ''}, od toga dva na pisanje. Bodovi kreću od nule, a brži točan odgovor nosi više.</p>
+        <p class="muted">${g.total} pitanja${g.cat === 'mix' ? ' iz svih kategorija' : ''}, od toga dva na pisanje${KV.hasImgs && KV.hasImgs(g.cat) ? ' i dva sa slikama' : ''}. Bodovi kreću od nule, a brži točan odgovor nosi više.</p>
       </div>`;
     } else if (board) {
       const res = g.result || { place: [], scores: [], winners: [] };
@@ -1980,7 +2001,7 @@
         <li>Tko je što odgovorio i tko je pogodio vidi se tek kad svi odgovore ili istekne vrijeme.</li>
         <li>Pobjeđuje tko ima najviše bodova. Ako je izjednačeno, odlučuje broj točnih odgovora, pa brzina.</li>
         <li>Na računalu možeš odgovarati i tipkama 1–4 ili A–D.</li>
-        <li><b>Kviz sobe</b> (Online na početnom ekranu): stalne sobe <b>Miješano</b> i po jedna za svaku kategoriju. Uđeš kad hoćeš i izađeš kad hoćeš, pitanja se stalno vrte u krugovima po ${KV.KRUG} (dva na pisanje), a nakon svakog kruga je poredak i novi krug od nule.</li>
+        <li><b>Kviz sobe</b> (Online na početnom ekranu): stalne sobe <b>Miješano</b> i po jedna za svaku kategoriju. Uđeš kad hoćeš i izađeš kad hoćeš, pitanja se stalno vrte u krugovima po ${KV.KRUG} (šest s ponuđenim odgovorima, dva na pisanje i dva sa slikama gdje ih ima), a nakon svakog kruga je poredak i novi krug od nule.</li>
       </ul>
       <button id="close" style="width:100%">Zatvori</button></div>`;
   }
@@ -2553,7 +2574,9 @@
   }
 
   // ---------- kutija za prijedloge: pišu prijavljeni, popis vidi samo admin ----------
-  const sug = { list: null, sent: false, busy: false, draft: '' };
+  const sug = { list: null, sent: false, busy: false, draft: '', kind: 'bolje' };
+  const SUG_KINDS = [['bug', '🐞 Greška'], ['igra', '🎮 Nova igra'], ['bolje', '✨ Poboljšanje'], ['ostalo', '💬 Ostalo']];
+  const sugKind = k => (SUG_KINDS.find(x => x[0] === k) || SUG_KINDS[3])[1];
   function sugLine() {
     const u = acc.user, n = u && u.admin ? u.sugN || 0 : 0;
     return `<p class="ver sugline"><button class="linkish" id="sugBtn">💡 ${u && u.admin ? 'Prijedlozi' + (n ? ` (${n})` : '') : 'Imaš prijedlog? Napiši nam'}</button></p>`;
@@ -2570,7 +2593,9 @@
     const form = sug.sent
       ? `<p class="okbox">Hvala! Prijedlog je poslan. Pročitat ćemo ga.</p><div class="row"><button class="ghost" id="sugMore">Pošalji još jedan</button><button id="close">Zatvori</button></div>`
       : `<form id="sugForm" class="stack">
-          <textarea id="sugText" maxlength="1000" rows="5" placeholder="Npr. dodajte igru Belot, ili da se u sobi može…">${esc(sug.draft)}</textarea>
+          <div class="seg sug-kinds">${SUG_KINDS.map(([k, t]) => `<button type="button" data-skind="${k}" class="${sug.kind === k ? 'on' : ''}">${t}</button>`).join('')}</div>
+          <input id="sugTitle" maxlength="80" placeholder="${sug.kind === 'bug' ? 'Kratko: što ne radi?' : 'Naslov, npr. Emoji reakcije u chatu'}" autocomplete="off">
+          <textarea id="sugText" maxlength="1000" rows="5" placeholder="${sug.kind === 'bug' ? 'Gdje se to dogodi i što si očekivao/la? (igra, mobitel ili računalo…)' : 'Opiši ideju: što, gdje i zašto bi bilo bolje…'}">${esc(sug.draft)}</textarea>
           <p class="muted" style="margin:0">Prijedlog vidi samo admin. Do 1000 znakova.</p>
           <div class="row"><button type="submit" ${sug.busy ? 'disabled' : ''}>Pošalji</button><button type="button" class="ghost" id="close">Zatvori</button></div>
         </form>`;
@@ -2580,7 +2605,8 @@
       const dt = t => new Date(t).toLocaleString('hr-HR', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' });
       adm = `<h3 style="margin:18px 0 6px">Primljeni prijedlozi</h3>
         ${!L ? '<p class="muted">Učitavam…</p>' : !L.length ? '<p class="muted">Još nema prijedloga.</p>' : `<ul class="sug-list">${L.map(x => `<li class="${x.done ? 'done' : ''}">
-          <div class="muted"><b>${esc(x.uname)}</b> · ${dt(x.at)} · #${x.id}</div>
+          <div class="muted"><span class="tag">${sugKind(x.kind)}</span> <b>${esc(x.uname)}</b> · ${dt(x.at)} · #${x.id}</div>
+          ${x.title ? `<div class="sug-h">${esc(x.title)}</div>` : ''}
           <div class="sug-t">${esc(x.text)}</div>
           <div class="row"><button class="ghost small" data-sdone="${x.id}" data-v="${x.done ? 0 : 1}">${x.done ? '↩ Vrati' : '✓ Riješeno'}</button><button class="ghost small" data-sdel="${x.id}">🗑 Obriši</button></div>
         </li>`).join('')}</ul>`}`;
@@ -2592,12 +2618,14 @@
   function bindSug(el) {
     const f = el.querySelector('#sugForm'), ta = el.querySelector('#sugText');
     if (ta) ta.oninput = () => { sug.draft = ta.value; };
+    el.querySelectorAll('[data-skind]').forEach(b => b.onclick = () => { sug.kind = b.dataset.skind; render(); });
     if (f) f.onsubmit = e => {
       e.preventDefault();
-      const t = ta.value.trim();
+      const t = ta.value.trim(), h = el.querySelector('#sugTitle').value.trim();
+      if (h.length < 3) return toast('Napiši kratak naslov.');
       if (t.length < 5) return toast('Napiši malo više.');
       if (!net) return toast('Nema veze sa serverom.');
-      sug.busy = true; net.send({ type: 'sugSend', text: t }); render();
+      sug.busy = true; net.send({ type: 'sugSend', kind: sug.kind, title: h, text: t }); render();
     };
     const more = el.querySelector('#sugMore'); if (more) more.onclick = () => { sug.sent = false; render(); };
     const lg = el.querySelector('#sugLogin'); if (lg) lg.onclick = () => { acc.err = ''; modal = 'account'; render(); };

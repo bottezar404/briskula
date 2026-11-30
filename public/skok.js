@@ -54,9 +54,6 @@
       const r4 = hash(g.seed * 4241 + i * 19 + 11);
       if (i >= 15 && r4 < 0.05) p.item = { t: 'spring', f: 0.2 + hash(i * 7 + 1) * 0.6 };
       else if (i >= 6 && r4 < 0.24) p.item = { t: 'star', f: 0.15 + hash(i * 5 + 2) * 0.7 };
-      // neprijatelji: ose lete lijevo-desno između katova (od 25. kata, sve češće)
-      const r5 = hash(g.seed * 977 + i * 23 + 5);
-      if (i >= 25 && r5 < Math.min(0.3, 0.06 + i * 0.0012)) p.wasp = { ph: r5 * 80, sp: 0.018 + hash(i * 11 + 4) * 0.02 };
     }
     p.y = -i * FH;
     g.plats.set(i, p);
@@ -72,11 +69,6 @@
     }
     return p;
   }
-  /** položaj ose na katu i (između kata i i i+1) */
-  function waspPos(g, p) {
-    const L = WALL + 18, R = W - WALL - 18;
-    return { x: L + (R - L) * (0.5 + 0.5 * Math.sin(g.t * p.wasp.sp + p.wasp.ph)), y: p.y - FH * 0.55, dir: Math.cos(g.t * p.wasp.sp + p.wasp.ph) >= 0 ? 1 : -1 };
-  }
   const itemX = p => p.x0 + (p.x1 - p.x0) * p.item.f;
   const SPRING_V = 30;
 
@@ -87,7 +79,7 @@
       cam: -(viewH || 760) + 90, // vrh pogleda (y prema gore je negativan)
       t: 0, startT: -1, level: 0, maxFloor: 0, bonus: 0,
       combo: { jumps: 0, floors: 0, timer: 0 }, bestCombo: 0, combos: 0,
-      over: false, events: [], prevJ: false, stars: 0, inv: 0, hits: 0, springs: 0,
+      over: false, events: [], prevJ: false, stars: 0, springs: 0,
     };
   }
   const score = g => g.maxFloor * 10 + g.bonus;
@@ -151,24 +143,13 @@
       const p = plat(g, i);
       if (p.crumbleAt != null && !p.gone && g.t - p.crumbleAt > 42) { p.gone = true; g.events.push({ e: 'crumble', i }); }
     }
-    // zvjezdice i ose u blizini
-    if (g.inv > 0) g.inv--;
+    // zvjezdice u blizini
     const f0 = Math.max(0, Math.floor(-g.y / FH) - 2), f1 = f0 + 6;
     for (let i = f0; i <= f1; i++) {
       const p = plat(g, i);
       if (p.item && p.item.t === 'star' && !p.item.got) {
         const sx = itemX(p), sy = p.y - 24;
         if (Math.abs(sx - g.x) < 22 && sy > g.y - PH - 14 && sy < g.y + 10) { p.item.got = true; g.stars++; g.bonus += 25; g.events.push({ e: 'star', x: sx, y: sy }); }
-      }
-      if (p.wasp && !g.inv) {
-        const w = waspPos(g, p);
-        if (Math.abs(w.x - g.x) < PW * 0.5 + 10 && w.y > g.y - PH - 10 && w.y < g.y + 8) {
-          // ubod: skakavca odbaci dolje i u stranu, kombo propada
-          g.inv = 70; g.hits++;
-          g.vx = (g.x < w.x ? -1 : 1) * 5; if (!g.ground) g.vy = Math.max(g.vy, 4);
-          if (g.combo.jumps) { g.combo.jumps = 0; g.combo.floors = 0; g.combo.timer = 0; g.events.push({ e: 'comboLost' }); }
-          g.events.push({ e: 'hit', x: w.x, y: w.y });
-        }
       }
     }
     // kombo istječe
@@ -208,7 +189,7 @@
     }
   }
 
-  const Engine = { waspPos, itemX, SPRING_V, W, WALL, FH, PW, PH, COMBO_T, START_FLOOR, LEVEL_T, MAX_LEVEL, ZONES, zoneOf, speedOf, newGame, step, plat, score };
+  const Engine = { itemX, SPRING_V, W, WALL, FH, PW, PH, COMBO_T, START_FLOOR, LEVEL_T, MAX_LEVEL, ZONES, zoneOf, speedOf, newGame, step, plat, score };
 
   // ================= crtanje i upravljanje (samo u pregledniku) =================
   function lerpHex(a, b, t) {
@@ -305,23 +286,6 @@
     ctx.fillStyle = '#fff'; for (const [a, b, r2] of [[-8, -4, 2.6], [3, -7, 2.2], [10, -2, 2]]) { ctx.beginPath(); ctx.arc(a, b * sq, r2, 0, 7); ctx.fill(); }
     ctx.restore();
   }
-  function drawWasp(ctx, x, y, dir, t) {
-    ctx.save(); ctx.translate(x, y + Math.sin(t / 6) * 3); ctx.scale(dir, 1);
-    // krila (mašu)
-    ctx.fillStyle = 'rgba(220,240,255,.8)';
-    const fl = Math.sin(t * 0.9) * 0.5;
-    ctx.beginPath(); ctx.ellipse(-2, -9, 6, 10, -0.6 + fl, 0, 7); ctx.fill();
-    ctx.beginPath(); ctx.ellipse(4, -9, 5, 9, 0.5 - fl, 0, 7); ctx.fill();
-    // tijelo s prugama
-    ctx.fillStyle = '#ffc61a'; ctx.beginPath(); ctx.ellipse(0, 0, 13, 8, 0, 0, 7); ctx.fill();
-    ctx.fillStyle = '#222'; ctx.fillRect(-6, -7, 3.5, 14); ctx.fillRect(0, -8, 3.5, 16);
-    ctx.beginPath(); ctx.moveTo(-13, 0); ctx.lineTo(-19, 2); ctx.lineTo(-12, 3); ctx.fill(); // žalac
-    ctx.beginPath(); ctx.arc(11, -1, 5.5, 0, 7); ctx.fill();
-    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(13, -2.5, 2, 0, 7); ctx.fill();
-    ctx.strokeStyle = '#222'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(13, -6); ctx.lineTo(17, -11); ctx.stroke();
-    ctx.restore();
-  }
-
   function drawHopper(ctx, g, sx, sy) {
     ctx.save();
     ctx.translate(sx, sy - PH / 2);
@@ -419,7 +383,6 @@
       else if (ev.e === 'faster') { say(ev.level >= MAX_LEVEL ? 'Najveća brzina!' : 'Brže!', '#ff8b6b', 34, 100); flash = 20; beep(330, 0.12, 'sawtooth'); setTimeout(() => beep(440, 0.12, 'sawtooth'), 130); }
       else if (ev.e === 'star') { beep(1200, 0.06, 'sine'); for (let k = 0; k < 8; k++) fx.push({ x: ev.x, y: ev.y, vx: (Math.random() - 0.5) * 5, vy: -Math.random() * 4, life: 25, c: '#ffd23f', star: 1 }); }
       else if (ev.e === 'spring') { const p = plat(g, g.floor); p.boing = 30; beep(300, 0.25, 'sine'); setTimeout(() => beep(700, 0.15, 'sine'), 80); say('Boing!', '#ff8bd0', 26, 60); }
-      else if (ev.e === 'hit') { shake = 8; flash = 12; beep(160, 0.2, 'sawtooth'); say('Au! Osa!', '#ff6b4a', 26, 70); }
       else if (ev.e === 'comboLost') say('Kombo izgubljen', '#ffb199', 18, 70);
       else if (ev.e === 'crumble') beep(140, 0.12, 'triangle');
       else if (ev.e === 'over') { shake = 14; beep(200, 0.3, 'sawtooth'); }
@@ -469,7 +432,6 @@
           else if (p.item.t === 'spring') drawSpring(ctx, Engine.itemX(p), p.y - cam, g.t, p.boing ? p.boing-- : 0);
         }
       }
-      for (let i = i0; i <= i1 + 1; i++) { const p = plat(g, i); if (p.wasp) { const w = Engine.waspPos(g, p); drawWasp(ctx, w.x, w.y - cam, w.dir, g.t); } }
       // stabljike sa strane
       for (const sx of [0, W - WALL]) {
         ctx.fillStyle = '#3f8f2c'; ctx.fillRect(sx, 0, WALL, H);
@@ -487,7 +449,7 @@
         else { ctx.beginPath(); ctx.arc(p.x, p.y - cam, 2.5, 0, 7); ctx.fill(); }
       }
       ctx.globalAlpha = 1; fx = fx.filter(p => p.life > 0);
-      if (!(g.inv && Math.floor(g.inv / 5) % 2)) drawHopper(ctx, g, g.x, g.y - cam);
+      drawHopper(ctx, g, g.x, g.y - cam);
       ctx.restore();
       if (flash > 0) { ctx.fillStyle = `rgba(255,120,90,${flash / 60})`; ctx.fillRect(0, 0, W, H); flash--; }
       hud();

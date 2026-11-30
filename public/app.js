@@ -1674,7 +1674,7 @@
         ${seg('skAuto', [[1, 'Skače sam'], [0, touch ? (S.skCtrl === 'gumbi' ? 'Skok gumbom' : 'Skok dodirom') : 'Skok tipkom']], S.skAuto ? 1 : 0)}
         <button id="playSkok" style="width:100%">Igraj</button>
         <p class="muted sk-how">${touch ? (S.skCtrl === 'gumbi' ? 'Gumbi ◀ ▶ za trčanje' + (S.skAuto ? '.' : ', SKOK za skok.') : 'Povuci prst lijevo ili desno bilo gdje po ekranu: što dalje povučeš, brže trči.' + (S.skAuto ? '' : ' Kratki dodir ili drugi prst = skok.')) : 'Strelice ← → (ili A/D) za trčanje' + (S.skAuto ? '' : ', razmak ili ↑ za skok') + ', P za pauzu.'} Zaleti se: što brže trčiš, to više skočiš. Odbij se od stabljike sa strane! Skokovi preko 2 i više katova zaredom slažu <b>kombo</b>: na kraju dobiješ katovi² bodova.</p>
-        <p class="muted sk-how">⭐ zvjezdica +25 · 🍄 gljiva-opruga baci te visoko · 🐝 ose (od 25. kata) ruše kombo i odbace te · od 40. kata neke grančice se slome, od 60. se neke pomiču.</p>
+        <p class="muted sk-how">⭐ zvjezdica +25 · 🍄 gljiva-opruga baci te visoko · od 40. kata neke grančice se slome, od 60. se neke pomiču.</p>
         ${window.BRK_OFFLINE ? '' : `<div class="kv-top" id="skTop">${skTopHtml()}</div>`}
       </div>`;
   }

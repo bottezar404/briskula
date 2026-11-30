@@ -44,6 +44,9 @@
     get(k, d) { try { const v = localStorage.getItem('brk_' + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
     set(k, v) { try { localStorage.setItem('brk_' + k, JSON.stringify(v)); } catch { } },
   };
+  // je li igrač već bio ovdje prije (za skočni prozor "Što je novo" nakon updatea)
+  const HAD_DATA = (() => { try { return Object.keys(localStorage).some(k => k.startsWith('brk_')); } catch { return false; } })();
+
   const S = {
     name: store.get('name', ''),
     showPoints: store.get('showPoints', true),
@@ -877,7 +880,7 @@
   // ---------- prikaz ----------
   function render() {
     if (skokRun) { /* Skakavac crta sam na canvas */ }
-    else if (!room) renderMenu();
+    else if (!room) { maybeWhatsNew(); renderMenu(); }
     else if (!room.game) renderLobby();
     else renderGame();
     renderModal();
@@ -2741,7 +2744,38 @@
       <button id="close" style="width:100%">Zatvori</button>`;
   }
 
+  // skočni prozor nakon updatea: tko se vrati u aplikaciju nakon nove verzije, vidi što je novo
+  const verCmp = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) - (y[i] || 0); return 0; };
+  let seenVer = store.get('seenVer', null);
+  if (seenVer == null && VER.VERSION) {
+    // prvi put s ovom značajkom: tko je već igrao (ima spremljene postavke), vidi barem zadnju promjenu;
+    // potpuno novi igrač ne dobiva popis promjena odmah na ulazu
+    seenVer = HAD_DATA ? (VER.NOTES[1] ? VER.NOTES[1].v : '0.0.0') : VER.VERSION;
+    store.set('seenVer', seenVer);
+  }
+  function newNotes() { return VER.VERSION && seenVer && verCmp(VER.VERSION, seenVer) > 0 ? VER.NOTES.filter(n => verCmp(n.v, seenVer) > 0) : []; }
+  // ulaz preko linka sobe ili povratak u partiju: pričekaj da se vidi hoće li igrač ući u sobu
+  let wnHold = false;
+  function markSeen() { seenVer = VER.VERSION; store.set('seenVer', seenVer); }
+  // prozor se pokaže tek u izborniku (ne usred partije ni preko drugog prozora)
+  function maybeWhatsNew() {
+    if (room) { wnHold = false; return; }
+    if (wnHold || modal || skokRun || !newNotes().length) return;
+    modal = 'whatsnew';
+  }
+  function whatsNewHtml() {
+    const dt = d => { const [y, m, dd] = d.split('-'); return `${+dd}. ${+m}. ${y}.`; };
+    const list = newNotes(), MAX = 8, shown = list.slice(0, MAX);
+    return `<div class="whatsnew"><div class="wn-badge">🎉 Nova verzija</div>
+      <h2>v${VER.VERSION}</h2>
+      <p class="muted" style="text-align:center;margin:-4px 0 12px">${list.length > 1 ? `Od tvog zadnjeg posjeta ${(n => n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? `stigle su ${n} promjene` : `stiglo je ${n} promjena`)(list.length)}:` : 'Što je novo u ovoj verziji:'}</p>
+      <ul class="notes">${shown.map(n => `<li><b>v${n.v}</b> <span class="muted">${dt(n.d)}</span><div>${esc(n.t)}</div></li>`).join('')}</ul>
+      ${list.length > MAX ? `<p class="muted" style="text-align:center;margin:-6px 0 12px">…i još ${list.length - MAX} starijih promjena.</p>` : ''}
+      <div class="row"><button class="ghost" id="wnAll">Sve promjene</button><button id="close">Super!</button></div></div>`;
+  }
+
   function renderModal() {
+    if (modal === 'whatsnew' && !newNotes().length) modal = null;
     let el = document.getElementById('overlay');
     let html = '';
     const g = room && room.game;
@@ -2754,6 +2788,7 @@
       <div class="row" style="margin-top:12px"><button class="ghost" id="rulesB">Pravila</button><button id="close">Zatvori</button></div>
       ${verLine()}`;
     else if (modal === 'notes') html = notesHtml();
+    else if (modal === 'whatsnew') html = whatsNewHtml();
     else if (modal === 'sug') html = sugHtml();
     else if (modal === 'account') html = accountHtml();
     else if (modal === 'stats') html = statsHtml();
@@ -2797,7 +2832,10 @@
     if (modal === 'sug') bindSug(el);
     if (modal === 'live') bindLive(el);
     if (focus) { const f = el.querySelector('#' + focus); if (f) f.focus(); }
-    const c = el.querySelector('#close'); if (c) c.onclick = () => { modal = null; render(); };
+    if (modal === 'whatsnew') {
+      const wa = el.querySelector('#wnAll'); if (wa) wa.onclick = () => { markSeen(); modal = 'notes'; render(); };
+    }
+    const c = el.querySelector('#close'); if (c) c.onclick = () => { if (modal === 'whatsnew') markSeen(); modal = null; render(); };
     const sp = el.querySelector('#sp'); if (sp) sp.onchange = () => { S.showPoints = sp.checked; save(); render(); };
     const scm = el.querySelector('#scm'); if (scm) scm.onchange = () => { S.showSt = scm.checked; save(); render(); };
     const snd = el.querySelector('#snd'); if (snd) snd.onchange = () => { S.sound = snd.checked; save(); };
@@ -2818,7 +2856,7 @@
     const again = el.querySelector('#again'); if (again) again.onclick = () => { ctrl.rematch(); };
     const lobby = el.querySelector('#lobby'); if (lobby) lobby.onclick = () => ctrl.send({ type: 'toLobby' });
     const out = el.querySelector('#out'); if (out) out.onclick = leave;
-    el.onclick = e => { if (e.target === el && modal) { modal = null; render(); } };
+    el.onclick = e => { if (e.target === el && modal) { if (modal === 'whatsnew') markSeen(); modal = null; render(); } };
   }
 
   const isWinRow = (res, s) => !res.draw && s.players.every(p => res.winners.includes(p));
@@ -2936,9 +2974,30 @@
   window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; if (!room) render(); });
   if (!window.BRK_OFFLINE && 'serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => { });
   window.addEventListener('resize', () => { if (room && room.game) render(); });
+  // aplikacija na mobitelu zna ostati otvorena danima: kad se vratiš u nju, provjeri ima li nova verzija.
+  // Ako ima i nisi usred igre, osvježi stranicu (pa se pokaže skočni prozor "Što je novo").
+  let verCheckAt = Date.now();
+  async function checkNewVersion() {
+    if (window.BRK_OFFLINE || location.protocol === 'file:' || Date.now() - verCheckAt < 60000) return;
+    verCheckAt = Date.now();
+    try {
+      const txt = await (await fetch('version.js', { cache: 'no-store' })).text();
+      const m = txt.match(/v:\s*'(\d+\.\d+\.\d+)'/);
+      if (!m || verCmp(m[1], VER.VERSION) <= 0) return;
+      const a = document.activeElement;
+      if (room || modal || skokRun || (a && /^(INPUT|TEXTAREA)$/.test(a.tagName))) return; // kasnije, kad bude mirno
+      try { if (sessionStorage.getItem('brk_reloadFor') === m[1]) return; sessionStorage.setItem('brk_reloadFor', m[1]); } catch { }
+      // osvježi spremljene datoteke da se ne učita stara verzija iz predmemorije preglednika
+      const files = [...document.scripts].map(x => x.getAttribute('src')).filter(Boolean).concat(['style.css', './']);
+      await Promise.all(files.map(f => fetch(f, { cache: 'reload' }).catch(() => { })));
+      location.reload();
+    } catch { }
+  }
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkNewVersion(); });
 
   const params = new URLSearchParams(location.search);
   const joinCode = params.get('soba');
+  if (!window.BRK_OFFLINE && (joinCode || store.get('token', null))) { wnHold = true; setTimeout(() => { if (wnHold) { wnHold = false; render(); } }, joinCode ? 4000 : 1500); }
   render();
   if (window.BRK_OFFLINE) { /* samo botovi */ }
   else if (joinCode) {

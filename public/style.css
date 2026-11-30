@@ -1158,3 +1158,8 @@ body.sk-on #app { padding: 0; }
   .spec-bar { margin: 0 6px 2px; padding: 3px 4px 3px 10px; font-size: 13px; }
   .spec-bar button.small { padding: 5px 9px; font-size: 13px; }
 }
+
+/* skočni prozor "Što je novo" nakon updatea */
+.whatsnew h2 { text-align: center; margin: 4px 0 8px; font-size: 26px; }
+.whatsnew .wn-badge { display: block; width: max-content; margin: 0 auto; padding: 4px 12px; border-radius: 999px; background: linear-gradient(90deg, #f6c453, #f08a3c); color: #2a1600; font-weight: 700; font-size: 13px; }
+.whatsnew ul.notes { max-height: 45vh; }

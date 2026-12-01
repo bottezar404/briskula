@@ -33,7 +33,12 @@ const KP = require('../public/kviz-pitanja.js');
       assert.strictEqual(im.length, 4, 'sve četiri opcije su slike: ' + q.text);
       for (const o of im) { assert(KS.isImg(o), 'nema slike ' + o + ': ' + q.text); assert(/^<svg viewBox/.test(KS.svg(o.slice(1)))); assert(KS.label(o) && KS.label(o) !== o, 'ime slike ' + o); }
     }
-    assert(n >= 60, 'barem 60 pitanja sa slikama, ima ' + n);
+    assert(n >= 120, 'barem 120 pitanja sa slikama, ima ' + n);
+    for (const c of KP.CATS) if (c.id !== 'sti') assert(K.hasImgs(c.id), 'slike u kategoriji ' + c.name);
+    for (let i = 0; i < 40; i++) { // kviz s prijateljima: točno 3 pitanja sa slikama, nikad prvo u rundi
+      const g = K.newGame(2, {}); const im = g.qs.filter(q => q.opts && String(q.opts[0]).startsWith('#'));
+      assert.strictEqual(im.length, 3, 'tri slike u partiji'); assert(im.every(q => q.k > 0), 'slika nije prvo pitanje runde');
+    }
     for (const id of Object.keys(KS.ALL)) assert(!/<script|on\w+=|href=/i.test(KS.svg(id)), 'čist SVG: ' + id);
   }
   const texts = new Set(); for (const q of KP.ALL) { assert(!texts.has(q.text), 'isto pitanje dvaput: ' + q.text); texts.add(q.text); }

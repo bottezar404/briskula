@@ -7386,6 +7386,90 @@
     ],
   };
 
+  // pitanja sa slikama za ostale kategorije (slike su u kviz-slike.js, ITEMS);
+  // dodaju se na kraj popisa da postojeća pitanja zadrže svoj id
+  Q.spo.push(
+    'Kojom se loptom igra košarka?|#kosarka|#nogomet|#odbojka|#ragbi',
+    'Kojom se loptom igra nogomet?|#nogomet|#odbojka|#kosarka|#golf',
+    'Kojom se lopticom igra tenis?|#tenis|#golf|#bejzbol|#kosarka',
+    'Kojom se loptom igra ragbi?|#ragbi|#nogomet|#kosarka|#odbojka',
+    'Kojom se loptom igra odbojka?|#odbojka|#nogomet|#kosarka|#tenis',
+    'Kojom se lopticom igra golf?|#golf|#bejzbol|#tenis|#pak',
+    'Kojom se lopticom igra bejzbol?|#bejzbol|#golf|#tenis|#nogomet',
+    'Što igrači hokeja na ledu udaraju palicom?|#pak|#golf|#badminton|#cunj',
+    'Što se prebacuje preko mreže u badmintonu?|#badminton|#tenis|#stolni|#pak',
+    'Što treba srušiti u kuglanju?|#cunj|#pak|#badminton|#golf',
+    'Čime se igra stolni tenis?|#stolni|#badminton|#tenis|#pak',
+  );
+  Q.glz.push(
+    'Koja je od ovih nota cijela nota?|#cijela|#polovinka|#cetvrtinka|#osminka',
+    'Koja je od ovih nota polovinka?|#polovinka|#cijela|#cetvrtinka|#osminka',
+    'Koja je od ovih nota četvrtinka?|#cetvrtinka|#polovinka|#osminka|#sesnaestinka',
+    'Koja je od ovih nota osminka?|#osminka|#cetvrtinka|#sesnaestinka|#polovinka',
+    'Koja je od ovih nota šesnaestinka?|#sesnaestinka|#osminka|#cetvrtinka|#cijela',
+    'Koji znak povisuje notu za pola stepena (povisilica)?|#povisilica|#snizilica|#razrjesilica|#osminka',
+    'Koji znak snizuje notu za pola stepena (snizilica)?|#snizilica|#povisilica|#razrjesilica|#polovinka',
+    'Koji znak poništava povisilicu ili snizilicu (razrješilica)?|#razrjesilica|#povisilica|#snizilica|#cetvrtinka',
+    'Koji je od ovih instrumenata žičani?|#gitara|#truba|#flauta|#bubanj',
+    'Koji je od ovih instrumenata udaraljka?|#bubanj|#gitara|#truba|#flauta',
+    'Koji je od ovih instrumenata limeni puhački?|#truba|#flauta|#gitara|#klavir',
+    'Koji instrument ima klavijaturu s bijelim i crnim tipkama?|#klavir|#gitara|#bubanj|#truba',
+    'Koji se od ovih instrumenata ubraja u drvene puhačke, iako je danas najčešće od metala?|#flauta|#truba|#bubanj|#gitara',
+  );
+  Q.fil.push(
+    'Čime se označava početak snimanja kadra (s brojem scene i snimke)?|#klapa|#vrpca|#kamera|#daljinski',
+    'Što se tradicionalno gricka u kinu?|#kokice|#klapa|#vrpca|#oskar',
+    'Na što su se snimali filmovi prije digitalne tehnike?|#vrpca|#klapa|#naocale3d|#daljinski',
+    'Što gledatelji nose u kinu za 3D film?|#naocale3d|#klapa|#vrpca|#oskar',
+    'Koji kipić dobivaju dobitnici Oscara?|#oskar|#klapa|#kamera|#kokice',
+    'Čime se kod kuće mijenjaju programi na televizoru?|#daljinski|#klapa|#vrpca|#kamera',
+    'Čime se snimao film na vrpcu?|#kamera|#televizor|#daljinski|#naocale3d',
+    'Na čemu se gledao program uz sobnu antenu?|#televizor|#kamera|#klapa|#oskar',
+    'Čime se pred kamerom pljesne da bi se poklopili slika i zvuk?|#klapa|#kamera|#daljinski|#vrpca',
+    'Koji kipić prikazuje viteza koji stoji na koluti filmske vrpce?|#oskar|#televizor|#klapa|#kokice',
+    'Na koji se uređaj spajao videorekorder za gledanje VHS kazeta?|#televizor|#kamera|#oskar|#klapa',
+    'Što se u kinu kupuje u kartonskoj kanti?|#kokice|#naocale3d|#vrpca|#daljinski',
+  );
+  Q.pov.push(
+    'Koja je građevina sagrađena u starom Egiptu?|#piramida|#partenon|#koloseum|#stonehenge',
+    'Koji je hram sagrađen na atenskoj Akropoli?|#partenon|#koloseum|#piramida|#bigben',
+    'U kojem su se rimskom amfiteatru borili gladijatori?|#koloseum|#partenon|#piramida|#stonehenge',
+    'Koja je građevina podignuta za Svjetsku izložbu u Parizu 1889.?|#eiffel|#bigben|#pisa|#koloseum',
+    'Koji se zvonik nagnuo zbog mekog tla već za vrijeme gradnje?|#pisa|#bigben|#eiffel|#partenon',
+    'Koji je toranj sa satom uz zgradu britanskog parlamenta?|#bigben|#pisa|#eiffel|#partenon',
+    'Koje je prapovijesno svetište od golemog kamenja u Engleskoj?|#stonehenge|#piramida|#partenon|#kineskizid',
+    'Koja je građevina štitila Kinu od napada sa sjevera?|#kineskizid|#stonehenge|#koloseum|#piramida',
+    'Koja se od ovih građevina nalazi u Rimu?|#koloseum|#partenon|#eiffel|#pisa',
+    'Koja se od ovih građevina nalazi u Ateni?|#partenon|#koloseum|#piramida|#bigben',
+    'Koja se od ovih građevina nalazi u Londonu?|#bigben|#eiffel|#pisa|#koloseum',
+    'Koja je od ovih građevina u Italiji, ali nije u Rimu?|#pisa|#koloseum|#partenon|#eiffel',
+  );
+  Q.hrv.push(
+    'Koji je modni dodatak dobio ime po hrvatskim vojnicima?|#kravata|#olovka|#padobran|#licitar',
+    'Što je izumio Slavoljub Penkala (patent 1906.)?|#olovka|#kravata|#torpedo|#padobran',
+    'Koju je napravu Faust Vrančić opisao u knjizi „Machinae novae”?|#padobran|#torpedo|#olovka|#kravata',
+    'Koje je oružje razvio riječki časnik Ivan Lupis?|#torpedo|#padobran|#olovka|#kravata',
+    'Koji je ukras iz sjeverne Hrvatske na UNESCO-ovu popisu nematerijalne baštine?|#licitar|#kravata|#sahovnica|#olovka',
+    'Koji je simbol na hrvatskom grbu?|#sahovnica|#licitar|#kravata|#dalmatinac',
+    'Koja je pasmina psa dobila ime po hrvatskoj pokrajini?|#dalmatinac|#licitar|#kravata|#padobran',
+    'Što se nosi uz košulju, a slavi se 18. listopada kao Dan kravate?|#kravata|#licitar|#olovka|#padobran',
+    'Koji je motiv crveno-bijelih kvadrata na dresu hrvatske reprezentacije?|#sahovnica|#licitar|#kravata|#dalmatinac',
+    'Koji se slatki ukras tradicionalno kupuje na sajmovima i proštenjima u Zagorju?|#licitar|#kravata|#sahovnica|#torpedo',
+    'Što je Faust Vrančić prema predaji isprobao skokom s tornja u Veneciji?|#padobran|#torpedo|#olovka|#kravata',
+  );
+  Q.opc.push(
+    'Koji je simbol za pokretanje reprodukcije (play)?|#play|#pauza|#stoptipka|#naprijed',
+    'Koji je simbol za pauzu?|#pauza|#play|#stoptipka|#snimanje',
+    'Koji je simbol za zaustavljanje (stop)?|#stoptipka|#pauza|#play|#snimanje',
+    'Koji je simbol za snimanje?|#snimanje|#stoptipka|#play|#pauza',
+    'Koji je simbol za premotavanje naprijed?|#naprijed|#play|#pauza|#stoptipka',
+    'Koji je simbol za uključivanje i isključivanje uređaja?|#power|#wifi|#bluetooth|#baterija',
+    'Koji je simbol bežične mreže (Wi-Fi)?|#wifi|#bluetooth|#power|#zvucnik',
+    'Koji je simbol za Bluetooth?|#bluetooth|#wifi|#power|#baterija',
+    'Koji simbol pokazuje stanje baterije?|#baterija|#power|#wifi|#zvucnik',
+    'Koji je simbol za glasnoću zvuka?|#zvucnik|#wifi|#power|#play',
+  );
+
   // pitanja na pisanje: 'Pitanje|odgovor (kako se prikazuje)|drugi prihvaćeni odgovori…'
   // (velika/mala slova, kvačice i sitne tipfelere provjera ionako prašta)
   const W = {

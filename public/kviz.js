@@ -90,12 +90,15 @@
   }
   const isW = q => q.type === 'w';
   const isI = q => !isW(q) && q.opts && String(q.opts[0]).startsWith('#'); // odgovori su slike
+  const IMG_MIN = 6, GAME_IMG = 3; // slike u kategoriji tek kad ih ima barem IMG_MIN; u kvizu s prijateljima GAME_IMG po partiji
   // pitanja jedne skupine: n ukupno, od toga w na pisanje (na nasumičnom mjestu, ne na prvom)
-  function mixRound(take, pool, n, w, rng) {
+  // i (najviše) im pitanja sa slikama, ako ih u skupini ima dovoljno
+  function mixRound(take, pool, n, w, rng, im) {
     const ws = take(pool.filter(isW), w);
-    const mc = take(pool.filter(q => !isW(q)), n - ws.length);
+    const pics = im && pool.filter(isI).length >= IMG_MIN ? take(pool.filter(isI), im) : [];
+    const mc = take(pool.filter(q => !isW(q) && !isI(q)), n - ws.length - pics.length);
     const out = mc.slice();
-    for (const q of ws) out.splice(1 + Math.floor(rng() * out.length), 0, q);
+    for (const q of ws.concat(pics)) out.splice(1 + Math.floor(rng() * out.length), 0, q);
     return out;
   }
 
@@ -105,12 +108,16 @@
     const take = taker(rng, exclude);
     const cats = shuffle(CATS.map(c => c.id).filter(c => bank.some(q => q.cat === c)), rng);
     const rounds = [];
-    for (let r = 0; r < ROUNDS - 1; r++) rounds.push({ cat: cats[r], mult: 1, qs: mixRound(take, bank.filter(q => q.cat === cats[r]), PER_ROUND, WRITE_PER_ROUND, rng) });
+    // u cijeloj partiji GAME_IMG pitanja sa slikama: po jedno u rundi (ako kategorija ima slika), ostatak u finalu
+    for (let r = 0; r < ROUNDS - 1; r++) rounds.push({ cat: cats[r], mult: 1, qs: mixRound(take, bank.filter(q => q.cat === cats[r]), PER_ROUND, WRITE_PER_ROUND, rng, 1) });
+    const picsLeft = Math.max(0, GAME_IMG - rounds.reduce((s, r) => s + r.qs.filter(isI).length, 0));
     // finale: po jedno pitanje iz različitih ostalih kategorija (jedno od njih na pisanje)
     const rest = shuffle(cats.slice(ROUNDS - 1), rng);
+    const picPool = bank.filter(q => isI(q) && rest.includes(q.cat));
+    const pics = take(picPool.length >= picsLeft ? picPool : bank.filter(isI), picsLeft);
     const fin = [];
-    for (let k = 0; fin.length < PER_ROUND - WRITE_PER_ROUND && k < rest.length * PER_ROUND; k++) fin.push(...take(bank.filter(q => q.cat === rest[k % rest.length] && !isW(q)), 1));
-    for (const q of take(bank.filter(q => isW(q) && rest.includes(q.cat)), WRITE_PER_ROUND)) fin.splice(1 + Math.floor(rng() * fin.length), 0, q);
+    for (let k = 0; fin.length < PER_ROUND - WRITE_PER_ROUND - pics.length && k < rest.length * PER_ROUND; k++) fin.push(...take(bank.filter(q => q.cat === rest[k % rest.length] && !isW(q) && !isI(q)), 1));
+    for (const q of take(bank.filter(q => isW(q) && rest.includes(q.cat)), WRITE_PER_ROUND).concat(pics)) fin.splice(1 + Math.floor(rng() * fin.length), 0, q);
     rounds.push({ cat: 'mix', mult: 2, qs: fin });
     return rounds;
   }
@@ -273,7 +280,6 @@
     return out;
   }
   // pitanja sa slikama idu u krug samo ako ih u kategoriji ima dovoljno (da se ne ponavljaju svaki krug)
-  const IMG_MIN = 6;
   const hasImgs = cat => BANK.filter(q => isI(q) && (cat === 'mix' || q.cat === cat)).length >= IMG_MIN;
   /** novi krug: bodovi od nule, nova pitanja (cat 'mix' = sve kategorije) */
   function newKrug(g) {

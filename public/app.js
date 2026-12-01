@@ -2374,6 +2374,7 @@
         <li>Zadnja runda je <b>finale</b>: pitanja iz ostalih kategorija i <b>dvostruki bodovi</b>.</li>
         <li>Na svako pitanje imaš <b>${KV.QTIME / 1000} sekundi</b>. Odgovor se ne može promijeniti.</li>
         <li>U svakoj rundi jedno je pitanje <b>na pisanje</b> (${KV.WTIME / 1000} s): odgovor upišeš sam/a. Velika i mala slova, kvačice (č, ć, š, ž, đ) i sitni tipfeleri ne smetaju, ali brojevi i godine moraju biti točni.</li>
+        <li>U partiji su i <b>tri pitanja sa slikama</b> (zastave, lopte, note, instrumenti, građevine, simboli…): odabereš točnu sliku.</li>
         <li>Točan odgovor nosi <b>500 do 1000 bodova</b>: što brže odgovoriš, to više. Krivi odgovor ili bez odgovora: 0.</li>
         <li>Tko je što odgovorio i tko je pogodio vidi se tek kad svi odgovore ili istekne vrijeme.</li>
         <li>Pobjeđuje tko ima najviše bodova. Ako je izjednačeno, odlučuje broj točnih odgovora, pa brzina.</li>

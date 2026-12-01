@@ -7,6 +7,7 @@
 // test/version.js provjerava da se broj slaže s package.json.
 (function () {
   const NOTES = [
+    { v: '1.37.0', d: '2026-12-01', t: 'Kviz: nove slike (lopte, note, instrumenti, građevine, film, hrvatski izumi, simboli) i 3 pitanja sa slikama u kvizu s prijateljima.' },
     { v: '1.36.0', d: '2026-12-01', t: 'Kviz: 800+ novih pitanja, a u 🎤 Nastavi stihove istarski izvođači – Gina Picinić, Vitasović, Gustafi, Cetinski, Massimo…' },
     { v: '1.35.0', d: '2026-12-01', t: 'Kviz: nova kategorija 🎤 Nastavi stihove – dovrši stih poznate domaće ili strane pjesme, s vlastitom sobom i ljestvicom.' },
     { v: '1.34.0', d: '2026-12-01', t: 'Kviz: preko 500 novih pitanja u svim kategorijama (sad ih je oko 7500), s ponuđenim odgovorima i na pisanje.' },

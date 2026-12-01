@@ -330,6 +330,8 @@
     crvena: ['#7d1620', '#b3303a', null, null],
     zelena: ['#144a2c', '#2a7a4a', null, null],
     crna: ['#141414', '#2b2b2b', '#e5c77a', '#8a6d1f'],
+    ljubicasta: ['#3d1a5e', '#6a3a99', null, null],
+    zlatna: ['#5a4310', '#9a7a22', '#fff3c0', '#f0d27a'],
   };
   function back(v) {
     const [bg, pat, y0, r0] = BACKS[v] || BACKS[''];

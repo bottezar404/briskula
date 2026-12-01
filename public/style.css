@@ -915,6 +915,7 @@ ul.notes li div { margin-top: 2px; }
 .kv-room.mix { grid-column: 1 / -1; background: rgba(229,199,122,.22); }
 .kv-ri { font-size: 18px; } .kv-rn2 { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .kv-rc { font-size: 12px; opacity: .6; white-space: nowrap; } .kv-rc.on { opacity: 1; color: var(--gold); font-weight: 800; }
+.kv-hard { background: #c0392b; color: #fff; border-radius: 6px; padding: 1px 6px; font-size: 12px; white-space: nowrap; margin-left: 4px; }
 .kv-w { background: #2f78d0; color: #fff; border-radius: 6px; padding: 1px 6px; font-size: 12px; white-space: nowrap; }
 .kv-form { display: flex; gap: 8px; }
 .kv-form input { flex: 1; min-width: 0; font-size: 18px; background: var(--cream); color: var(--ink); border: 0; border-radius: 12px; padding: 12px 14px; user-select: text; -webkit-user-select: text; }
@@ -1021,6 +1022,12 @@ button .duk { font-weight: inherit; }
 .av.fr-dijamant { --frg: conic-gradient(#ffffff, #a8f0ff, #ffffff, #c9d8ff, #ffffff, #b0fff0, #ffffff); }
 .av.fr-dijamant::after { animation: fr-spin 6s linear infinite; }
 .av.fr-dijamant:not(.turn) { box-shadow: 0 0 9px 3px rgba(190,240,255,.7); }
+.av.fr-galaksija { --frg: conic-gradient(#1a0b3d, #6a3aff, #e04dff, #4dc3ff, #1a0b3d, #9b6bff, #1a0b3d); --frw: 4px; }
+.av.fr-galaksija::after { animation: fr-spin 3s linear infinite; }
+.av.fr-galaksija:not(.turn) { box-shadow: 0 0 11px 3px rgba(140,90,255,.75); }
+.av.fr-sampion { --frg: conic-gradient(#fff6c8, #e5b322, #fff6c8, #c8102e, #fff6c8, #e5b322, #fff6c8); --frw: 5px; }
+.av.fr-sampion::after { animation: fr-spin 2.5s linear infinite; }
+.av.fr-sampion:not(.turn) { box-shadow: 0 0 12px 4px rgba(255,210,80,.85); }
 @keyframes fr-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .av.fr::after { animation: none !important; } }
 
@@ -1048,6 +1055,8 @@ button .duk { font-weight: inherit; }
 .sh-tb.tb-drvo, body.tb-drvo { --felt: #6a4524; --felt2: #3f2814; --c1: #8b5e34; }
 .sh-tb.tb-ljubicasti, body.tb-ljubicasti { --felt: #4a2a6e; --felt2: #2b1744; --c1: #64408f; }
 .sh-tb.tb-noc, body.tb-noc { --felt: #1b2330; --felt2: #0d1118; --c1: #2a3546; }
+.sh-tb.tb-smaragd, body.tb-smaragd { --felt: #0f6b55; --felt2: #08402f; --c1: #18a07c; }
+.sh-tb.tb-zlatni, body.tb-zlatni { --felt: #6e5416; --felt2: #3f2f0a; --c1: #a8862e; }
 .sh-tb { background: radial-gradient(ellipse at 50% 40%, var(--c1, #2a7a4d) 0%, var(--felt, #1d5c3a) 45%, var(--felt2, #14432b) 100%); }
 .sh-tb:not([class*="tb-"]) { --c1: #2a7a4d; }
 body[class*="tb-"] { background: radial-gradient(ellipse at 50% 40%, var(--c1) 0%, var(--felt) 45%, var(--felt2) 100%); }
@@ -1192,6 +1201,8 @@ body.sk-on #app { padding: 0; }
 .sah-board .sq.sel { background: #7fb46a !important; }
 .sah-board .sq.chk { background: radial-gradient(circle, #ff4a3d 0%, #e0352b 35%, rgba(200,40,30,.0) 75%), #c99a6a; }
 .sah-board.my .sq.mv { cursor: pointer; }
+.sah-board.my { touch-action: none; } /* povlačenje figura prstom (bez pomicanja stranice) */
+.sah-ghost { position: fixed; z-index: 60; pointer-events: none; transform: translate(-50%, -62%); filter: drop-shadow(0 4px 6px rgba(0,0,0,.45)); }
 .sah-board .sq.tg { cursor: pointer; }
 .sah-board .sq.tg::after { content: ''; position: absolute; width: 30%; height: 30%; border-radius: 50%; background: rgba(30,50,20,.38); }
 .sah-board .sq.tgc { cursor: pointer; }

@@ -40,6 +40,9 @@
     be: ['Belgija', vs(['#000', '#FDDA24', '#EF3340'])],
     ro: ['Rumunjska', vs(['#002B7F', '#FCD116', '#CE1126'])],
     ml: ['Mali', vs(['#14B53A', '#FCD116', '#CE1126'])],
+    td: ['Čad', vs(['#002664', '#FECB00', '#C60C30'])],
+    mc: ['Monako', hs(['#CE1126', WHITE])],
+    sn: ['Senegal', vs(['#00853F', '#FDEF42', '#E31B23']) + star(15, 10, 3.2, '#00853F')],
     gn: ['Gvineja', vs(['#CE1126', '#FCD116', '#009460'])],
     ng: ['Nigerija', vs(['#008751', WHITE, '#008751'])],
     pe: ['Peru', vs(['#D91023', WHITE, '#D91023'])],
@@ -227,6 +230,20 @@
       `<circle cx="31" cy="13" r="5.2" fill="${WHITE}" stroke="${K}" stroke-width="0.8"/><ellipse cx="35.5" cy="15" rx="3" ry="2" fill="${WHITE}" stroke="${K}" stroke-width="0.6"/><circle cx="38" cy="14.5" r="0.9" fill="${K}"/>` +
       `<ellipse cx="28.5" cy="13" rx="1.8" ry="3.5" fill="${K}" transform="rotate(20 28.5 13)"/><circle cx="32.2" cy="11.5" r="0.8" fill="${K}"/>` +
       [[13, 19], [17, 24], [21, 19.5], [24.5, 24], [15, 22.5], [26.5, 20], [11.5, 24.5], [19.5, 26]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.2" fill="${K}"/>`).join('')],
+    // film: predmeti poznati iz filmova (v1.40.0)
+    prsten: ['Zlatni prsten', `<ellipse cx="20" cy="22" rx="13" ry="11" fill="none" stroke="#D4A62A" stroke-width="4.5"/><ellipse cx="20" cy="22" rx="13" ry="11" fill="none" stroke="#F3D774" stroke-width="1.2"/>`],
+    mac: ['Svjetlosni mač', `<g transform="rotate(-40 20 20)">${rect(18, 1, 4, 25, '#5FD3FF')}${rect(18.8, 1, 2.4, 25, '#E8FBFF')}${rect(17, 26, 6, 11, '#9aa0a8')}${rect(17, 28, 6, 1.2, '#333')}${rect(17, 31, 6, 1.2, '#333')}</g>`],
+    munja: ['Munja (ožiljak)', `<polygon points="23,2 9,22 18,22 14,38 31,15 21,15 27,2" fill="#C8102E"/>`],
+    cipele: ['Crvene cipele', `<path d="M3 30 Q4 21 11 21 Q15 25 24 26 L33 26 Q38 27 37 32 L36 34 H8 Q5 34 3 30 Z" fill="#C8102E" stroke="#7a0a12" stroke-width="0.8"/>` + rect(30, 34, 3, 4, '#7a0a12') + [[12, 26], [18, 28], [26, 29], [31, 30]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="0.9" fill="#ffd0d0"/>`).join('')],
+    peraja: ['Peraja morskog psa', `<path d="M8 30 Q18 22 24 4 Q27 18 34 30 Z" fill="#5B6B78"/>` + ln('M1 31 Q5 28 9 31 T17 31 T25 31 T33 31 T41 31', '#2E7FC1', 2.4) + ln('M1 36 Q5 33 9 36 T17 36 T25 36 T33 36 T41 36', '#2E7FC1', 2)],
+    sesir: ['Šešir (fedora)', `<ellipse cx="20" cy="27" rx="18" ry="5" fill="#7A5230"/><path d="M9 27 Q9 12 14 10 Q20 13 26 10 Q31 12 31 27 Z" fill="#8B5E36"/>` + rect(9.4, 21, 21.2, 3.4, '#3a2410')],
+    pero: ['Bijelo pero', `<path d="M33 4 Q14 8 9 31 Q24 26 33 4 Z" fill="${WHITE}" stroke="#999" stroke-width="0.8"/>` + ln('M33 4 Q20 16 6 36', '#999', 1)],
+    kovceg: ['Aktovka', `<rect x="3" y="12" width="34" height="23" rx="2" fill="#1a1a1a"/>` + ln('M15 12 V8 H25 V12', '#1a1a1a', 2.2) + rect(9, 21, 4, 3, '#D4A62A') + rect(27, 21, 4, 3, '#D4A62A') + ln('M3 18 H37', '#444', 0.6)],
+    tablete: ['Crvena i plava tableta', `<g transform="rotate(-30 12 20)"><rect x="4" y="15" width="16" height="9" rx="4.5" fill="#C8102E"/></g><g transform="rotate(-30 28 22)"><rect x="20" y="17" width="16" height="9" rx="4.5" fill="#1F6FE0"/></g>`],
+    kisobran: ['Kišobran', `<path d="M3 20 Q20 0 37 20 Q33 17 28.5 20 Q24 17 20 20 Q16 17 11.5 20 Q7 17 3 20 Z" fill="#1a1a1a"/>` + ln('M20 6 V33 Q20 37 16.5 37 Q13.5 37 13.5 34', '#5a3a1a', 2)],
+    rukavice: ['Boksačke rukavice', `<path d="M7 24 Q4 8 15 7 Q24 6 24 15 Q25 22 21 26 V32 H9 V27 Q7 26 7 24 Z" fill="#C8102E" stroke="#7a0a12" stroke-width="0.8"/>` + rect(9, 30, 12, 5, WHITE) + `<path d="M19 26 Q16 22 21 19" stroke="#7a0a12" stroke-width="0.8" fill="none"/>` +
+      `<path d="M20 28 Q17 12 27 11 Q35 10 35 19 Q36 25 33 29 V35 H22 V31 Q20 30 20 28 Z" fill="#E0303A" stroke="#7a0a12" stroke-width="0.8" opacity="0.92"/>`],
+    bicikl: ['Bicikl', `<circle cx="10" cy="27" r="7.5" fill="none" stroke="${K}" stroke-width="1.8"/><circle cx="30" cy="27" r="7.5" fill="none" stroke="${K}" stroke-width="1.8"/>` + ln('M10 27 L16 16 H27 L30 27 M16 16 L20 27 L27 16 M15 13 H19 M27 16 L25.5 11 H29', '#C8102E', 1.8)],
     // opće znanje: simboli
     play: ['Pokreni (play)', `<polygon points="12,8 32,20 12,32" fill="${K}"/>`],
     pauza: ['Pauza', rect(11, 8, 6, 24, K) + rect(23, 8, 6, 24, K)],

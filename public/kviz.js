@@ -126,6 +126,7 @@
   // pitanje za igru: ponuđeni odgovori izmiješani (ans = indeks točnog), ili na pisanje
   function makeQ(q, rng, round, k, mult) {
     const base = { id: q.id, cat: q.cat, text: q.text, round, k, mult, hard: q.org === 'ist' };
+    if (q.song) base.song = { a: q.song.a, s: q.song.s, y: q.song.y || '' };
     if (isW(q)) return Object.assign(base, { type: 'w', answer: q.answer, accept: q.accept.slice(), opts: null, ans: -1, time: WTIME });
     const order = shuffle([0, 1, 2, 3], rng);
     return Object.assign(base, { type: 'c', opts: order.map(i => q.opts[i]), ans: order.indexOf(0), time: QTIME });
@@ -350,7 +351,7 @@
       })),
       qi: g.qi, total: g.qs.length, perRound: PER_ROUND, rounds: g.rounds,
       round: q ? q.round : ROUNDS - 1, k: q ? q.k : 0, mult: q ? q.mult : 1, cat: rnd ? rnd.cat : null, qcat: q ? q.cat : null,
-      q: showQ ? { text: q.text, type: q.type || 'c', hard: !!q.hard, opts: q.opts ? q.opts.slice() : null, ans: open ? null : q.ans, answer: open ? null : q.answer || null, cat: q.cat } : null,
+      q: showQ ? { text: q.text, type: q.type || 'c', hard: !!q.hard, song: q.song || null, opts: q.opts ? q.opts.slice() : null, ans: open ? null : q.ans, answer: open ? null : q.answer || null, cat: q.cat } : null,
       endless: !!g.endless, krugNo: g.krugNo || 0, roomCat: g.endless ? g.cat : null,
       qTime: g.qTime, qLeft: open ? Math.max(0, g.qEnd - now) : 0,
       last: g.last && !open ? g.last : null,

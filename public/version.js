@@ -7,6 +7,7 @@
 // test/version.js provjerava da se broj slaže s package.json.
 (function () {
   const NOTES = [
+    { v: '1.39.0', d: '2026-12-02', t: 'Stihovi: iznad pitanja piše pjesma i izvođač, nema više dovršavanja naslova, više Olivera, Miše, Grdovića i stranih pjesama.' },
     { v: '1.38.0', d: '2026-12-02', t: 'Stihovi: 8 domaćih, 2 teže istarske i 5 stranih u krugu, 48 novih pitanja; šah povlačenjem figura; nove nagrade u trgovini.' },
     { v: '1.37.0', d: '2026-12-01', t: 'Kviz: nove slike (lopte, note, instrumenti, građevine, film, hrvatski izumi, simboli) i 3 pitanja sa slikama u kvizu s prijateljima.' },
     { v: '1.36.0', d: '2026-12-01', t: 'Kviz: 800+ novih pitanja, a u 🎤 Nastavi stihove istarski izvođači – Gina Picinić, Vitasović, Gustafi, Cetinski, Massimo…' },

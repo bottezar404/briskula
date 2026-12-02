@@ -191,6 +191,13 @@ const wrong = (q, k) => q.type === 'w' ? 't:krivo' + k : 'a:' + ((q.ans + k) % 4
     assert(r.qs.length === K.KRUG && !r.qs.some(q => last.has(q.id)) || cat === 'mix', cat + ': i nakon novog špila nema odmah ponavljanja');
   }
   assert(!KP.ALL.some(q => /prometni znak|znak opasnosti/i.test(q.text)), 'nema prometnih znakova');
+  { // prijedlog #15: teža pitanja sa slikom – bez očitih („Kojom se loptom igra košarka?”), dovoljno u svakoj kategoriji
+    const S = require('../public/kviz-slike.js');
+    const pics = KP.ALL.filter(q => q.opts && String(q.opts[0]).startsWith('#'));
+    assert(!pics.some(q => /^Kojom se loptom igra (košarka|nogomet)\?|gricka u kinu|Koji je simbol za pauzu/.test(q.text)), 'nema prelaganih slikovnih pitanja');
+    for (const c of KP.CATS) if (c.id !== 'sti') assert(pics.filter(q => q.cat === c.id).length >= 12, 'slikovna pitanja: ' + c.id);
+    for (const q of pics) assert(q.opts.every(o => S.has(o.slice(1))) && new Set(q.opts).size === 4, 'slike postoje: ' + q.text);
+  }
   { // Nastavi stihove: 8 domaćih, 2 teže istarske, 5 stranih; istarske označene kao teže
     const r = K.newEndless('sti'); K.addPlayer(r, 'S');
     const org = new Map(KP.ALL.map(q => [q.id, q.org]));

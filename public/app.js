@@ -2264,6 +2264,7 @@
         if (f != null && f >= 0 && g.players[f].ans) status += ` · ⚡ Najbrži: ${f === me ? 'ti' : esc(g.players[f].name)} (${kvSec(g.players[f].ans.t)})`;
       }
       card = `<div class="kv-card ${rev ? 'rev' : ''}">${head}${timer}
+        ${g.q.song ? `<div class="kv-song">🎵 ${esc(g.q.song.a)} – „${esc(g.q.song.s)}”${g.q.song.y ? ` (${esc(g.q.song.y)}.)` : ''}</div>` : ''}
         <div class="kv-q">${esc(g.q.text)}</div>
         ${isW ? wHtml : `<div class="kv-opts ${canAns ? 'can' : ''} ${KVS && g.q.opts.some(KVS.isImg) ? 'pics' : ''}">${opts}</div>`}
         <div class="kv-status">${sysMsg ? esc(sysMsg.text) : status}</div>

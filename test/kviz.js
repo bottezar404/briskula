@@ -201,7 +201,18 @@ const wrong = (q, k) => q.type === 'w' ? 't:krivo' + k : 'a:' + ((q.ans + k) % 4
       assert(r.qs.every(q => q.hard === (org.get(q.id) === 'ist')), 'istarske su teže');
     }
     const st = KP.ALL.filter(q => q.cat === 'sti');
-    for (const [t, o] of [['Lijepa naša domovino', 'dom'], ['Pljuni i zapjevaj', 'dom'], ['Hello darkness', 'str'], ['Volare', 'str'], ['Gušti su gušti', 'ist'], ['Celebrate good times', 'str']]) assert.strictEqual(st.find(q => q.text.includes(t)).org, o, 'podrijetlo: ' + t);
+    for (const [t, o] of [['Lijepa naša domovino', 'dom'], ['Svake noći prije zore', 'dom'], ['Hello darkness', 'str'], ['Volare', 'str'], ['Celebrate good times', 'str']]) assert.strictEqual(st.find(q => q.text.includes(t)).org, o, 'podrijetlo: ' + t);
+    assert(st.some(q => q.org === 'ist'), 'ima istarskih');
+    // prijedlog #14: uz svaki stih piše pjesma i izvođač, a odgovor nikad ne dovršava naziv pjesme
+    const words = t => K.norm(t).split(/[^a-z0-9]+/).filter(Boolean);
+    for (const q of st) {
+      assert(q.song && q.song.a && q.song.s, 'pjesma uz stih: ' + q.text);
+      const tw = new Set(words(q.song.s)), aw = words(q.type === 'w' ? q.answer : q.opts[0]);
+      assert(!aw.every(w => tw.has(w)), 'odgovor ne smije biti iz naziva pjesme: ' + q.song.s);
+    }
+    for (const a of ['Oliver Dragojević', 'Mišo Kovač', 'Mladen Grdović']) assert(st.filter(q => q.song.a.startsWith(a)).length >= 8, 'dovoljno pjesama: ' + a);
+    K.newKrug(r); assert(r.qs.every(q => q.song && q.song.s), 'pjesma ide u igru');
+    const v = K.viewFor(r, 0, Date.now()); assert(!v.q || v.q.song, 'pjesma u prikazu');
   }
   console.log('kviz pisanje i stalne sobe ok');
 }

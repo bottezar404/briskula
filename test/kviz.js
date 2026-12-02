@@ -177,7 +177,8 @@ const wrong = (q, k) => q.type === 'w' ? 't:krivo' + k : 'a:' + ((q.ans + k) % 4
     const isI = q => q.type !== 'w' && String(q.opts[0]).startsWith('#');
     const nW = pool.filter(q => q.type === 'w').length, nI = K.hasImgs(cat) ? pool.filter(isI).length : 0, nC = pool.length - nW - pool.filter(isI).length;
     const perC = K.KRUG - 3 - (nI ? 3 : 0);
-    const krugs = Math.floor(Math.min(nW / 3, nI ? nI / 3 : Infinity, cat === 'mix' ? Math.min(...KP.CATS.map(c => pool.filter(q => q.cat === c.id && q.type !== 'w' && !isI(q)).length)) : nC / perC));
+    const stiK = cat === 'sti' ? Math.min(...K.STI_KRUG.map(([o, c, w]) => Math.min(pool.filter(q => q.org === o && q.type !== 'w').length / c, w ? pool.filter(q => q.org === o && q.type === 'w').length / w : Infinity))) : Infinity;
+    const krugs = Math.floor(Math.min(stiK, nW / 3, nI ? nI / 3 : Infinity, cat === 'mix' ? Math.min(...KP.CATS.map(c => pool.filter(q => q.cat === c.id && q.type !== 'w' && !isI(q)).length)) : nC / perC));
     const seen = new Set();
     for (let k = 0; k < krugs; k++) {
       K.newKrug(r);
@@ -190,6 +191,18 @@ const wrong = (q, k) => q.type === 'w' ? 't:krivo' + k : 'a:' + ((q.ans + k) % 4
     assert(r.qs.length === K.KRUG && !r.qs.some(q => last.has(q.id)) || cat === 'mix', cat + ': i nakon novog špila nema odmah ponavljanja');
   }
   assert(!KP.ALL.some(q => /prometni znak|znak opasnosti/i.test(q.text)), 'nema prometnih znakova');
+  { // Nastavi stihove: 8 domaćih, 2 teže istarske, 5 stranih; istarske označene kao teže
+    const r = K.newEndless('sti'); K.addPlayer(r, 'S');
+    const org = new Map(KP.ALL.map(q => [q.id, q.org]));
+    for (let k = 0; k < 5; k++) {
+      K.newKrug(r);
+      const n = o => r.qs.filter(q => org.get(q.id) === o).length;
+      assert.deepStrictEqual([r.qs.length, n('dom'), n('ist'), n('str')], [15, 8, 2, 5], 'sastav kruga stihova');
+      assert(r.qs.every(q => q.hard === (org.get(q.id) === 'ist')), 'istarske su teže');
+    }
+    const st = KP.ALL.filter(q => q.cat === 'sti');
+    for (const [t, o] of [['Lijepa naša domovino', 'dom'], ['Pljuni i zapjevaj', 'dom'], ['Hello darkness', 'str'], ['Volare', 'str'], ['Gušti su gušti', 'ist'], ['Celebrate good times', 'str']]) assert.strictEqual(st.find(q => q.text.includes(t)).org, o, 'podrijetlo: ' + t);
+  }
   console.log('kviz pisanje i stalne sobe ok');
 }
 

@@ -1842,6 +1842,7 @@
     const top = spec ? (g.players[0].color === 'w' ? 1 : 0) : 1 - me, bot = 1 - top;
     // nova pozicija: poništi odabir
     const key = g.san.length + ':' + g.phase;
+    document.querySelectorAll('.sah-ghost').forEach(x => x.remove()); // ostatak prekinutog povlačenja
     if (sahUI.key !== key) { sahUI.key = key; sahUI.sel = -1; sahUI.promo = null; }
     if (g.phase !== 'over' && sahUI.hideRes) sahUI.hideRes = null;
     const L = g.legal || [];
@@ -1936,6 +1937,7 @@
     const send = m => { if (renderSah.busy) return; renderSah.busy = true; sahUI.sel = -1; sahUI.promo = null; ctrl.play(m); };
     renderSah.busy = false;
     if (myTurn) $app.querySelectorAll('.sah-board .sq').forEach(el => el.addEventListener('click', () => {
+      if (Date.now() - (renderSah.dragEnd || 0) < 400) return; // klik odmah nakon povlačenja
       const s = +el.dataset.sq;
       if (sahUI.sel >= 0 && targets.has(s)) {
         const ms = from[sahUI.sel].filter(m => SA.sqOf(m.slice(2, 4)) === s);
@@ -1945,6 +1947,51 @@
       sahUI.sel = from[s] && s !== sahUI.sel ? s : -1; sahUI.promo = null;
       render();
     }));
+    // povlačenje figure (miš ili prst); kratki dodir i dalje radi kao klik
+    const board = $app.querySelector('.sah-board');
+    if (myTurn && board && !sahUI.promo) {
+      let dg = null;
+      const sqAt = (x, y) => { const el = document.elementFromPoint(x, y), q = el && el.closest ? el.closest('.sah-board .sq') : null; return q ? +q.dataset.sq : -1; };
+      const tryMove = (f, t) => {
+        const ms = (from[f] || []).filter(m => SA.sqOf(m.slice(2, 4)) === t);
+        if (!ms.length) return false;
+        if (ms.length > 1) { sahUI.sel = f; sahUI.promo = { from: f, to: t }; render(); } else send(ms[0]);
+        return true;
+      };
+      board.addEventListener('pointerdown', e => {
+        if (e.button > 0 || dg) return;
+        const q = e.target.closest('.sq'), s = q ? +q.dataset.sq : -1, pc = q && q.querySelector('.sp');
+        if (s < 0 || !from[s] || !pc) return;
+        dg = { s, q, pc, id: e.pointerId, x: e.clientX, y: e.clientY, ghost: null };
+      });
+      board.addEventListener('pointermove', e => {
+        if (!dg || e.pointerId !== dg.id) return;
+        if (!dg.ghost) {
+          if (Math.hypot(e.clientX - dg.x, e.clientY - dg.y) < 6) return;
+          const w = dg.q.getBoundingClientRect().width * 1.15;
+          dg.ghost = dg.pc.cloneNode(true); dg.ghost.classList.add('sah-ghost');
+          dg.ghost.style.width = dg.ghost.style.height = w + 'px';
+          document.body.appendChild(dg.ghost);
+          dg.pc.style.opacity = '.3';
+          board.querySelectorAll('.sq').forEach(el => el.classList.remove('sel', 'tg', 'tgc'));
+          dg.q.classList.add('sel');
+          for (const m of from[dg.s]) { const t = SA.sqOf(m.slice(2, 4)), el = board.querySelector(`[data-sq="${t}"]`); if (el) el.classList.add(g.board[t] ? 'tgc' : 'tg'); }
+          try { board.setPointerCapture(e.pointerId); } catch (_) { /* stariji preglednici */ }
+        }
+        dg.ghost.style.left = e.clientX + 'px'; dg.ghost.style.top = e.clientY + 'px';
+        e.preventDefault();
+      });
+      const end = e => {
+        if (!dg || e.pointerId !== dg.id) return;
+        const d = dg; dg = null;
+        if (!d.ghost) return; // samo dodir: klik radi kao i prije
+        d.ghost.remove(); renderSah.dragEnd = Date.now();
+        const t = e.type === 'pointerup' ? sqAt(e.clientX, e.clientY) : -1;
+        if (t >= 0 && t !== d.s && tryMove(d.s, t)) return;
+        sahUI.sel = d.s; render(); // pušteno izvan dozvoljenog polja: figura ostaje odabrana
+      };
+      board.addEventListener('pointerup', end); board.addEventListener('pointercancel', end);
+    }
     $app.querySelectorAll('[data-promo]').forEach(b => b.onclick = () => {
       const x = b.dataset.promo, pr = sahUI.promo;
       if (!x || !pr) { sahUI.promo = null; return render(); }
@@ -2162,7 +2209,7 @@
     };
     const cat = endless && g.cat === 'mix' ? { name: r.roomName || 'Miješano', icon: r.roomIcon || '🎲' } : kvCat(g.cat), qc = g.qcat ? KV.catOf(g.qcat) : null;
     const showQc = qc && (g.mult > 1 || (endless && g.cat === 'mix'));
-    const head = `<div class="kv-head"><span class="kv-cat">${showQc ? `${qc.icon} ${esc(qc.name)}` : `${cat.icon} ${esc(cat.name)}`}</span>${g.mult > 1 ? '<span class="kv-x2">×2</span>' : ''}${isW ? '<span class="kv-w">✍️<span class="kv-wt"> na pisanje</span></span>' : ''}<span class="kv-no">${endless ? `Krug ${g.krugNo} · ` : ''}Pitanje ${Math.min(g.qi + 1, g.total)}/${g.total}</span></div>`;
+    const head = `<div class="kv-head"><span class="kv-cat">${showQc ? `${qc.icon} ${esc(qc.name)}` : `${cat.icon} ${esc(cat.name)}`}</span>${g.mult > 1 ? '<span class="kv-x2">×2</span>' : ''}${isW ? '<span class="kv-w">✍️<span class="kv-wt"> na pisanje</span></span>' : ''}${g.q && g.q.hard ? '<span class="kv-hard" title="Teže pitanje (istarski izvođači)">🌶️<span class="kv-wt"> teže</span></span>' : ''}<span class="kv-no">${endless ? `Krug ${g.krugNo} · ` : ''}Pitanje ${Math.min(g.qi + 1, g.total)}/${g.total}</span></div>`;
     let card = '';
     const miniList = (ps, sc) => `<ol class="kv-mini">${ps.map(p => `<li class="${p === me ? 'mine' : ''}"><span>${p === me ? 'Ti' : esc(g.players[p].name)}${endless && g.players[p] ? kvWins(g.players[p]) : ''}</span><b>${kvPts(sc(p))}</b></li>`).join('')}</ol>`;
     if (endless && intro) {

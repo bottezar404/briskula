@@ -7470,6 +7470,64 @@
     'Koji je simbol za glasnoću zvuka?|#zvucnik|#wifi|#power|#play',
   );
 
+  // Nastavi stihove: nova domaća i strana pitanja (v1.38.0). Podrijetlo se za njih zna izravno,
+  // a za starija pitanja određuje se iz teksta (stiOrg niže).
+  const STI_DOM = [
+    'Nastavi stih (Bijelo dugme): „Lipe cvatu, sve je isto k’o i …”|lani|prije|uvijek|nekad',
+    'Nastavi stih (Bijelo dugme): „Ružica si bila, sada više …”|nisi|nećeš|nemaš|ništa',
+    'Nastavi stih (Bijelo dugme): „Kad bi bio bijelo …”|dugme|cvijeće|jutro|more',
+    'Nastavi stih (Parni valjak): „Sve još miriše na …”|nju|more|tebe|ljeto',
+    'Nastavi stih (Prljavo kazalište): „Ne zovi, mama, …”|doktora|policiju|tatu|nikoga',
+    'Nastavi stih (Tereza Kesovija): „Moja posljednja i prva …”|ljubavi|nado|tugo|pjesmo',
+    'Nastavi stih (Oliver Dragojević): „Oprosti mi, …”|pape|mati|bože|dušo',
+    'Nastavi stih (Oliver Dragojević): „Infiša san u …”|te|more|nju|zoru',
+    'Nastavi stih (Hladno pivo): „Pjevajte nešto …”|ljubavno|veselo|staro|tiho',
+    'Nastavi stih (Azra): „Užas je moja …”|furka|ljubav|sudbina|ulica',
+    'Nastavi stih (Dino Dvornik): „Jače, …”|manijače|brže|više|jače',
+    'Nastavi stih (Colonia): „Za tvoje snene …”|oči|usne|ruke|snove',
+    'Nastavi stih (Đorđe Balašević): „Lepa protina …”|kći|žena|sestra|snaha',
+    'Nastavi stih: „Sve bi seke ljubile …”|mornare|vojnike|pjevače|ribare',
+    'Nastavi stih: „Ne dirajte mi …”|ravnicu|planinu|livadu|rijeku',
+    'Nastavi stih (dječja): „Pliva patka preko Save, nosi pismo navrh …”|glave|vode|kose|trave',
+    'Nastavi stih (dječja): „Bratec Martin, bratec Martin, kaj još …”|spiš|ješ|piješ|čekaš',
+    'Nastavi stih (božićna): „Zvončići, zvončići, zvone sa svih …”|strana|krova|brda|zvona',
+    'Nastavi stih (božićna): „Radujte se, …”|narodi|ljudi|djeco|vjernici',
+    'Nastavi stih (božićna): „Tiha noć, …”|sveta noć|mirna noć|zimska noć|sretna noć',
+    'Nastavi stih (Novi fosili): „Za dobra stara …”|vremena|prijatelje|dane|ljubavi',
+    'Nastavi stih (Psihomodo pop): „Ja volim samo …”|sebe|tebe|nju|more',
+  ];
+  const STI_DOM_W = [
+    'Upiši što nedostaje (Parni valjak): „Jesen u …”|meni',
+    'Upiši što nedostaje (Oliver Dragojević): „Galeb i …”|ja',
+    'Upiši što nedostaje (Mišo Kovač): „Ostala si uvijek …”|ista',
+    'Upiši što nedostaje (Zdravko Čolić): „Glavo …”|luda',
+    'Upiši što nedostaje (Zdravko Čolić): „Jedna zima s …”|Kristinom',
+    'Upiši što nedostaje (Hladno pivo): „Teško je biti …”|fin',
+  ];
+  const STI_STR = [
+    'Nastavi stih (The Beatles): „Let it be, let it be, let it be, let it be, whisper words of …”|wisdom|love|hope|peace',
+    'Nastavi stih (Wham!): „Wake me up before you …”|go-go|leave|sleep|cry',
+    'Nastavi stih (Madonna): „Like a virgin, touched for the very first …”|time|night|day|kiss',
+    'Nastavi stih (Michael Jackson): „’Cause this is thriller, thriller …”|night|time|life|dance',
+    'Nastavi stih (a-ha): „Take on me, take me …”|on|home|away|back',
+    'Nastavi stih (Guns N’ Roses): „Sweet child o’ …”|mine|time|gold|love',
+    'Nastavi stih (R.E.M.): „That’s me in the corner, that’s me in the …”|spotlight|mirror|kitchen|dark',
+    'Nastavi stih (Oasis): „And after all, you’re my …”|wonderwall|best friend|only one|lady',
+    'Nastavi stih (Adele): „We could have had it …”|all|now|right|back',
+    'Nastavi stih (Céline Dion): „My heart will go on and …”|on|ever|now|beyond',
+    'Nastavi stih: „Una mattina mi son …”|svegliato|alzato|innamorato|perduto',
+    'Nastavi stih (Al Bano i Romina Power): „Felicità, è tenersi per mano, andare …”|lontano|al mare|via|a casa',
+    'Nastavi stih (The Clash): „Should I stay or should I …”|go|cry|run|wait',
+    'Nastavi stih (Aqua): „I’m a Barbie girl, in a Barbie …”|world|house|car|dream',
+    'Nastavi stih (Los del Río): „Dale a tu cuerpo alegría, …”|Macarena|Maria|Carmen|chica',
+    'Nastavi stih: „Para bailar la …”|bamba|salsa|rumba|cumbia',
+    'Nastavi stih (Snježno kraljevstvo): „Let it go, let it go, can’t hold it back …”|anymore|tonight|forever|again',
+    'Nastavi stih (Kralj lavova): „Hakuna matata, what a wonderful …”|phrase|day|world|life',
+    'Nastavi stih (Amy Winehouse): „They tried to make me go to rehab, but I said …”|no, no, no|yes, yes, yes|maybe|never',
+    'Nastavi stih (Evita): „Don’t cry for me, …”|Argentina|my love|tonight|Evita',
+  ];
+  Q.sti.push(...STI_DOM, ...STI_STR);
+
   // pitanja na pisanje: 'Pitanje|odgovor (kako se prikazuje)|drugi prihvaćeni odgovori…'
   // (velika/mala slova, kvačice i sitne tipfelere provjera ionako prašta)
   const W = {
@@ -8689,6 +8747,7 @@
       'Upiši što nedostaje (Gustafi): „Ki mi je vrag …”|Ana',
     ],
   };
+  W.sti.push(...STI_DOM_W);
   // [{ id, cat, text, opts: [točan, krivi, krivi, krivi] }]
   // pitanja na pisanje: { id, cat, type: 'w', text, answer, accept: [...] }
   const ALL = [];
@@ -8700,5 +8759,16 @@
     const [text, ...acc] = s.split('|');
     ALL.push({ id: c.id + ':w' + i, cat: c.id, type: 'w', text, answer: acc[0], accept: acc });
   });
+  // Nastavi stihove: podrijetlo pjesme (org) – 'ist' istarski izvođači (teže), 'str' strane, 'dom' domaće
+  const IST = /\((Alen Vitasović|Gustafi|Tony Cetinski|Gina Picinić|Šajeta|Massimo|KUD Idijoti|Lidija Percan|Bruno Krajcar|Tamara Obrovac|Livio Morosin)/;
+  const FOREIGN = /\b(the|you|you’re|your|my|is|and|love|it|it’s|of|to|in|for|baby|oh|we|we’re|all|be|this|that|what|don’t|can’t|i’m|i’ll|was|are|here|just|with|good|times|come|near|far|wherever|who|why|woman|ain’t|che|di|il|con|sole|mio|cantare|volare|mamma|mia|feliz|vida|loca|año|waka|ob|la|ella)\b/i;
+  const known = new Map(STI_DOM.concat(STI_DOM_W).map(s => [s.split('|')[0], 'dom']).concat(STI_STR.map(s => [s.split('|')[0], 'str'])));
+  const stiOrg = text => {
+    if (known.has(text)) return known.get(text);
+    if (IST.test(text)) return 'ist';
+    const m = text.match(/„(.*)”/), f = m ? m[1] : text;
+    return FOREIGN.test(f) && !/[čćšžđ]/i.test(f) ? 'str' : 'dom';
+  };
+  for (const q of ALL) if (q.cat === 'sti') q.org = stiOrg(q.text);
   return { CATS, ALL };
 });

@@ -24,6 +24,7 @@ const Store = require('./store.js');
 const Accounts = require('./accounts.js');
 const Shop = require('../public/shop.js');
 const History = require('./history.js');
+const Telegram = require('./telegram.js');
 History.instrument([E, T, P, CJ, KV, SA]); // povijest online partija (bilježi samo partije prijavljene s History.begin)
 const ACC = Accounts.create(Store.open());
 // igra: briškula ili trešeta; low = "Chi fa meno" (na manje) za obje
@@ -79,6 +80,7 @@ const server = http.createServer((req, res) => {
   try { p = decodeURIComponent(req.url.split('?')[0]); } catch { res.writeHead(400); return res.end(); }
   if (p === '/health') { res.writeHead(200); return res.end('ok'); }
   if (p.startsWith('/api/prijedlozi')) return sugApi(req, res, p);
+  if (p === '/api/telegram') return TG.handle(req, res);
   if (p === '/') p = '/index.html';
   const file = path.normalize(path.join(PUB, p));
   if (!file.startsWith(PUB)) { res.writeHead(403); return res.end(); }
@@ -924,7 +926,7 @@ function friendsView(u, c) {
     const av = f.av === 'img' && f.img ? 'i:' + storeImg(f.img) : f.av || AV.forName(f.name || f.uname);
     const ok = u.friends[fid] === 'ok';
     const dm = ok ? ACC.dmInfo(u.id, f.id) : null;
-    list.push({ id: f.id, uname: f.uname, name: f.name || f.uname, av, cos: ACC.cosOf(f), st: statOf(f), status: u.friends[fid], at: ok ? presenceOf(f.id) : null, seen: ok ? f.seen : null, unread: dm ? dm.unread : 0, last: dm ? dm.last : 0 });
+    list.push({ id: f.id, uname: f.uname, name: f.name || f.uname, av, cos: ACC.cosOf(f), st: statOf(f), status: u.friends[fid], at: ok ? presenceOf(f.id) : null, seen: ok ? f.seen : null, unread: dm ? dm.unread : 0, last: dm ? dm.last : 0, tg: ok && TG.canInvite(f) && f.friends[u.id] === 'ok' });
   }
   return { list, imgs: newImgs(c, list.map(f => f.av)) };
 }
@@ -933,7 +935,7 @@ function accountMsg(u, c, withImg) {
   return {
     type: 'account', storage: ACC.kind,
     user: Object.assign({ id: u.id, uname: u.uname, name: u.name, av: u.av, stats: u.stats, chips: ACC.chipsOf(u), refills: u.refills || 0, chipsLast: u.chipsLast || null, lobbyAdmin: isAdmin(u), admin: isAppAdmin(u), sugN: isAppAdmin(u) ? ACC.sugGet().m.filter(s => !s.done).length : 0, sugRes: ACC.sugNews(u.id), tempPass: !!u.tempPass, kviz: ACC.kvizOf(u), skok: ACC.skokOf(u), duk: ACC.dukOf(u), dukLast: u.dukLast || null, kvWin: u.kvWin || null, inv: ACC.invOf(u), eq: ACC.eqOf(u) }, withImg ? { img: u.img } : {}),
-    friends: fv.list, imgs: fv.imgs,
+    friends: fv.list, imgs: fv.imgs, tg: TG.view(u),
   };
 }
 function pushAccount(uid, withImg) {
@@ -1018,11 +1020,9 @@ function dmMessage(m, c, ws, u) {
       if (now - (c.lastDm || 0) < DM_GAP) return err('Polako, malo pričekaj.');
       const text = cleanChat(m.text, DM_LEN);
       if (!text) return;
-      const res = ACC.dmSend(u, fid, text);
+      const res = deliverDm(u, fid, text, m.nonce);
       if (res.error) return err(res.error);
       c.lastDm = now;
-      toUser(u.id, { type: 'dmMsg', with: fid, msg: res.msg, nonce: m.nonce });
-      toUser(fid, { type: 'dmMsg', with: u.id, msg: res.msg, from: u.name || u.uname, uname: u.uname });
       return;
     }
     case 'dmReact': {
@@ -1035,6 +1035,31 @@ function dmMessage(m, c, ws, u) {
     }
   }
 }
+/** pošalji direktnu poruku (sa stranice ili odgovor iz Telegrama); primatelju koji nije na stranici javi je i u Telegram */
+function deliverDm(u, fid, text, nonce) {
+  const res = ACC.dmSend(u, fid, text);
+  if (res.error) return res;
+  toUser(u.id, { type: 'dmMsg', with: fid, msg: res.msg, nonce });
+  toUser(fid, { type: 'dmMsg', with: u.id, msg: res.msg, from: u.name || u.uname, uname: u.uname });
+  if (!activeOnSite(fid)) TG.notifyDm(res.friend, u, res.msg.t);
+  return res;
+}
+// je li korisnik trenutno na stranici (otvorena veza i stranica nije u pozadini)
+const activeOnSite = uid => [...tokensOf(uid)].some(t => { const c = clients.get(t); return c && c.ws && !c.hidden; });
+// naziv igre za Telegram poziv, npr. "Trešeta · Chi fa meno · Parovi"
+const KIND_TITLES = { briskula: 'Briškula', treseta: 'Trešeta', poker: 'Poker', turnir: 'Turnir', covjece: 'Čovječe ne ljuti se', kviz: 'Kviz', sah: 'Šah' };
+function roomTitle(r) {
+  const k = r.tour ? 'turnir' : r.kind;
+  const lowOk = k === 'briskula' || k === 'treseta';
+  const mode = r.mode === 4 ? (solo(r) || r.tour ? 'Četvero' : 'Parovi') : r.mode === 3 ? 'Troje' : 'Dvoje';
+  return (KIND_TITLES[k] || 'Briškula') + (r.low && lowOk ? ' · Chi fa meno' : '') + ' · ' + mode;
+}
+// Telegram (uključen samo ako postoji TELEGRAM_BOT_TOKEN)
+const TG = Telegram.create({
+  acc: ACC,
+  sendDm: (u, fid, text) => { const t = cleanChat(text, DM_LEN); return t ? deliverDm(u, +fid, t) : { error: 'Prazna poruka.' }; },
+  changed: uid => pushAccount(uid),
+});
 // reakcije: najviše 5 u sekundi po vezi
 function reactOk(c) { const now = Date.now(); c.reactT = (c.reactT || []).filter(t => now - t < 1000); if (c.reactT.length >= 5) return false; c.reactT.push(now); return true; }
 const DM_MSGS = new Set(['dmOpen', 'dmRead', 'dmSend', 'dmReact']);
@@ -1355,13 +1380,37 @@ function accountMessage(m, token, c, ws, ip) {
       const r = c.room && rooms.get(c.room);
       if (!f || u.friends[f.id] !== 'ok') return err('Možeš pozvati samo prijatelje.');
       if (!r) return err('Prvo napravi sobu.');
-      if (!isOnline(f.id)) return err((f.name || f.uname) + ' nije online.');
+      const viaTg = TG.canInvite(f) && f.friends[u.id] === 'ok';
+      if (!isOnline(f.id) && !viaTg) return err((f.name || f.uname) + ' nije online.');
       const now = Date.now();
       if (now - (c.lastInvite || 0) < 1500) return;
       c.lastInvite = now;
       const inv = { type: 'invite', from: u.name || u.uname, uname: u.uname, code: r.code, kind: r.tour ? 'turnir' : r.kind, low: r.low, mode: r.mode };
       for (const t of tokensOf(f.id)) { const fc = clients.get(t); if (fc && fc.ws && fc.room !== r.code) send(fc.ws, inv); }
-      send(ws, { type: 'info', msg: 'Poziv poslan: ' + (f.name || f.uname) });
+      // tko nije na stranici (ili ju je ostavio u pozadini), dobije poziv i u Telegram
+      const tg = viaTg && !activeOnSite(f.id);
+      if (tg) TG.notifyInvite(f, u, r.code, roomTitle(r));
+      send(ws, { type: 'info', msg: (tg && !isOnline(f.id) ? 'Poziv poslan preko Telegrama: ' : 'Poziv poslan: ') + (f.name || f.uname) });
+      return;
+    }
+    case 'tgLink': {
+      if (!u) return;
+      const l = TG.linkFor(u);
+      if (!l) return err('Telegram trenutno nije uključen.');
+      return send(ws, { type: 'tgLink', url: l.url, bot: l.bot });
+    }
+    case 'tgOff': {
+      if (!u) return;
+      TG.unlink(u, 'Telegram je odspojen od računa <b>' + u.uname.replace(/[<>&]/g, '') + '</b> na stranici. Više ti ovdje neće stizati obavijesti.');
+      return pushAccount(u.id);
+    }
+    case 'tgSet': {
+      if (!u) return;
+      const o = {};
+      if ('dm' in m) o.dm = !!m.dm;
+      if ('inv' in m) o.inv = !!m.inv;
+      TG.settings(u, o);
+      for (const fid in u.friends) if (u.friends[fid] === 'ok' && online.has(+fid)) pushAccount(+fid); // prijatelji vide može li ih se pozvati
       return;
     }
     case 'shopBuy': case 'shopEquip': {
@@ -1413,7 +1462,7 @@ function accountMessage(m, token, c, ws, ip) {
     }
   }
 }
-const ACCOUNT_MSGS = new Set(['skokEnd', 'register', 'login', 'logout', 'account', 'password', 'friendAdd', 'friendAccept', 'friendRemove', 'invite', 'stat', 'adminReset', 'history', 'game', 'userInfo', 'shopBuy', 'shopEquip', ...DM_MSGS, ...SUG_MSGS]);
+const ACCOUNT_MSGS = new Set(['tgLink', 'tgOff', 'tgSet', 'skokEnd', 'register', 'login', 'logout', 'account', 'password', 'friendAdd', 'friendAccept', 'friendRemove', 'invite', 'stat', 'adminReset', 'history', 'game', 'userInfo', 'shopBuy', 'shopEquip', ...DM_MSGS, ...SUG_MSGS]);
 
 const GUEST_MSGS = new Set(['register', 'login', 'logout', 'profile', 'setName']);
 
@@ -1430,6 +1479,7 @@ wss.on('connection', (ws, req) => {
       c.ws = ws; c.name = clean(m.name) || c.name || 'Igrač';
       c.sentImgs = new Set(); // nova veza: slike treba poslati ponovno
       c.lobby = false;        // grupni chat: klijent se ponovno pretplati (lobbyOpen)
+      c.hidden = !!m.hidden;  // stranica u pozadini (tada poruke stižu i u Telegram)
       setProfile(c, { av: m.av, img: m.img });
       clients.set(token, c);
       send(ws, { type: 'welcome', token });
@@ -1464,6 +1514,7 @@ wss.on('connection', (ws, req) => {
     const c = clients.get(token);
     const r = c.room ? rooms.get(c.room) : null;
     const err = msg => send(ws, { type: 'error', msg });
+    if (m.type === 'vis') { c.hidden = !!m.hidden; return; }
     // bez prijave se ne smije ništa osim prijave/registracije (i imena/avatara za novi račun)
     if (!c.uid && !GUEST_MSGS.has(m.type)) return send(ws, { type: 'needLogin' });
     if (LOBBY_MSGS.has(m.type)) return lobbyMessage(m, c, ws);
@@ -1621,7 +1672,8 @@ setInterval(() => {
 // Render (i ostali) šalju SIGTERM prije gašenja: zapiši sve u bazu
 process.once('SIGTERM', () => { ACC.flush().finally(() => process.exit(0)); setTimeout(() => process.exit(0), 4000).unref(); });
 
-server.listen(PORT, () => console.log('Briškula server na http://localhost:' + PORT));
+server.listen(PORT, () => { console.log('Briškula server na http://localhost:' + PORT); TG.init(); });
 server.accounts = ACC;
+server.telegram = TG;
 server.kvRooms = KV_ROOMS;
 module.exports = server;

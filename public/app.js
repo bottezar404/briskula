@@ -3263,13 +3263,17 @@
     store.set('seenVer', seenVer);
   }
   function newNotes() { return VER.VERSION && seenVer && verCmp(VER.VERSION, seenVer) > 0 ? VER.NOTES.filter(n => verCmp(n.v, seenVer) > 0) : []; }
+  // skočni prozor samo za veće verzije (x.Y.0 ili X.0.0): popravci (x.y.Z) se vide u "Što je novo", ali ne iskaču.
+  // seenVer se tada ne mijenja, pa kad stigne veća verzija, prozor pokaže i sitne promjene od zadnjeg posjeta.
+  const minorOf = v => String(v).split('.').slice(0, 2).join('.');
+  function popupDue() { return !!(VER.VERSION && seenVer && verCmp(minorOf(VER.VERSION), minorOf(seenVer)) > 0 && newNotes().length); }
   // ulaz preko linka sobe ili povratak u partiju: pričekaj da se vidi hoće li igrač ući u sobu
   let wnHold = false;
   function markSeen() { seenVer = VER.VERSION; store.set('seenVer', seenVer); }
   // prozor se pokaže tek u izborniku (ne usred partije ni preko drugog prozora)
   function maybeWhatsNew() {
     if (room) { wnHold = false; return; }
-    if (wnHold || modal || skokRun || krizRun || !newNotes().length) return;
+    if (wnHold || modal || skokRun || krizRun || !popupDue()) return;
     modal = 'whatsnew';
   }
   function whatsNewHtml() {
@@ -3284,7 +3288,7 @@
   }
 
   function renderModal() {
-    if (modal === 'whatsnew' && !newNotes().length) modal = null;
+    if (modal === 'whatsnew' && !popupDue()) modal = null;
     let el = document.getElementById('overlay');
     let html = '';
     const g = room && room.game;
@@ -3486,7 +3490,7 @@
   if (!window.BRK_OFFLINE && 'serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => { });
   window.addEventListener('resize', () => { if (room && room.game) render(); });
   // aplikacija na mobitelu zna ostati otvorena danima: kad se vratiš u nju, provjeri ima li nova verzija.
-  // Ako ima i nisi usred igre, osvježi stranicu (pa se pokaže skočni prozor "Što je novo").
+  // Ako ima i nisi usred igre, osvježi stranicu (pa se kod veće verzije pokaže skočni prozor "Što je novo").
   let verCheckAt = Date.now();
   async function checkNewVersion() {
     if (window.BRK_OFFLINE || location.protocol === 'file:' || Date.now() - verCheckAt < 60000) return;

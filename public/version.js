@@ -2,11 +2,12 @@
 // Svaki PR koji mijenja igru: podigni verziju ovdje I u package.json (isti broj)
 // i dodaj NOVI unos NA VRH popisa: { v, d (datum), t (kratko, jedna rečenica) }.
 //   x.Y.0 – nova mogućnost (nova igra, računi, poruke...)
-//   x.y.Z – popravak ili sitna promjena
+//   x.y.Z – popravak ili sitna promjena (NE otvara skočni prozor, samo je u popisu)
 //   X.0.0 – velika promjena
 // test/version.js provjerava da se broj slaže s package.json.
 (function () {
   const NOTES = [
+    { v: '2.4.2', d: '2026-12-03', t: 'Prozor „Nova verzija” iskače samo kod većih novosti, a sitni popravci se i dalje vide u „Što je novo”.' },
     { v: '2.4.1', d: '2026-12-03', t: 'Stranica se sad zove Shuffle! Igre su iste, a ikonu na mobitelu dodaj ponovno da dobije novo ime.' },
     { v: '2.4.0', d: '2026-12-03', t: 'Nova igra: Križaljka! Svaki dan nova, ista za sve – riješi je što brže i usporedi vrijeme s ostalima na dnevnoj ljestvici.' },
     { v: '2.3.0', d: '2026-12-03', t: 'Nastavi stihove: 51 novo pitanje na pisanje i veliki hitovi (Severina, Gibonni, Grašo, Parni valjak, Prljavo…) umjesto nepoznatih.' },

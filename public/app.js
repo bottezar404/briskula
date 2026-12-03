@@ -936,7 +936,9 @@
   const gate = { wait: !window.BRK_OFFLINE && !!store.get('auth', null), join: null };
   const mustLogin = () => !window.BRK_OFFLINE && !loggedIn();
   function renderGate() {
-    if (modal && modal !== 'notes') { modal = null; renderModal(); }
+    // otvoreni prozor (npr. "Moj račun" nakon odjave) se zatvara; ostaje samo "Što je novo"
+    if (modal !== 'notes') modal = null;
+    renderModal();
     if (room && !room.local) room = null;
     renderChat(); renderDm(); renderLobbyChat(); renderSideF();
     const inv = document.getElementById('invite'); if (inv) inv.hidden = true;
@@ -962,7 +964,6 @@
     if (focus) { const f = $app.querySelector('#' + focus); if (f) f.focus(); }
     bindAccountModal($app, !!focus);
     bindNotes($app);
-    if (modal) renderModal();
   }
 
   // ---------- prikaz ----------
@@ -2759,7 +2760,7 @@
     const since = p.created ? new Date(p.created).toLocaleDateString('hr-HR', { day: 'numeric', month: 'numeric', year: 'numeric' }) : '';
     const fr = p.friend === 'ok' ? (p.at ? '🟢 ' + friendWhere({ at: p.at }) : 'prijatelj/ica') : '';
     return `<div class="acc-head prof-head">${avatar({ av: p.av, name: p.name, cos: p.cos }, 'lg')}<div><b>${esc(p.name)}</b> ${tiHtml(p.cos)}
-        <div class="muted">${esc(p.uname)}${since ? ' · igra od ' + since : ''}</div>${fr ? `<div class="muted">${esc(fr)}</div>` : ''}</div></div>
+        <div class="prof-uname">korisničko ime: <b>${esc(p.uname)}</b></div>${since ? `<div class="muted">igra od ${since}</div>` : ''}${fr ? `<div class="muted">${esc(fr)}</div>` : ''}</div></div>
       ${statSummaryHtml(st, true)}
       ${p.kviz ? `<div class="wallet-box"><div>Kviz bodovi</div><b>⭐ ${kvPts(p.kviz)}</b></div>` : ''}
       ${rows ? `<table class="scores stats"><tr><th>Igra</th><th>Partija</th><th>Pobjede</th><th>%</th></tr>${rows}</table>` : '<p class="muted" style="text-align:center">Još nema odigranih partija.</p>'}

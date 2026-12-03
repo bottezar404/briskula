@@ -7482,6 +7482,22 @@
     'ist|Bruno Krajcar i Alen Vitasović|Roža||Ča bi bija život da nima plača i|smiha|vina|sunca|griha',
     'ist|Livio Morosin|Po ud mene||Da dojde drugi na moje|misto|vrata|ruke|srce',
     'ist|Tamara Obrovac|Daleko je||Pišem pismo, tinta mi se|proli|osuši|razlije|stopi',
+    // prijedlog #16 (v1.41.1): još Tonyja Cetinskog
+    'ist|Tony Cetinski|Prah i pepeo||znat ću da sam zalud|živio|volio|čekao|sanjao',
+    'ist|Tony Cetinski|Prah i pepeo||Sve što nisam dao ti, sad bih pristao na|sve|to|kraj|ništa',
+    'ist|Tony Cetinski|Moje sve||Ljubi me, ne dotiči me,|uzmi me|ostavi me|pusti me|čuvaj me',
+    'ist|Tony Cetinski|Znaj da bit’ ću tu||i kad navrati nam|tuga|sreća|jesen|zima',
+    'ist|Tony Cetinski|Oprostija bi sve||Na koju stranu svijeta da jedra|podigneš|spustiš|okreneš|razviješ',
+    'ist|Tony Cetinski|Moje drugo proljeće||našla si me slabog dok mi|duša luta|srce pati|duša spava|srce luta',
+    'ist|Tony Cetinski|Moje drugo proljeće||nemam više vremena, nemam|dva života|snage više|kamo poći|koga zvati',
+    'ist|Tony Cetinski|Moje drugo proljeće||Ona lebdi kada hoda,|kada zapleše|kada pjeva|kada spava|kada ljubi',
+    'ist|Tony Cetinski|Sve bih opet||Nije lako, znam, vidjeti te sad|kraj drugog|bez mene|sretnu|daleko',
+    'ist|Tony Cetinski|Sve bih opet||jer sve je tako|nestvarno|prolazno|daleko|stvarno',
+    'ist|Tony Cetinski|Umirem sto puta dnevno||ne volim te više ili|lažem sebe|lažem tebe|volim drugu|sanjam',
+    'ist|Tony Cetinski|Umirem sto puta dnevno||a tebi je sasvim|svejedno|jasno|dobro|lako',
+    'ist|Tony Cetinski|Umirem sto puta dnevno||znam da je kasno, al’|trebaš mi|volim te|čekam te|zovem te',
+    'ist|Tony Cetinski|Ljubav i bol||Spavaju svi, svi osim nas,|daleko si|blizu si|tu si|sami smo',
+    'ist|Tony Cetinski|Ljubav i bol||Ljubav i bol samo za tebe, duga je|noć|zima|cesta|priča',
   ];
   // na pisanje: 'podrijetlo|izvođač|pjesma|godina|stih (može sadržavati …)|odgovor|drugi prihvaćeni…'
   const STIH_W = [

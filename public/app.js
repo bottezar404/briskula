@@ -6,7 +6,7 @@
   const P = window.PokerEngine, PB = window.PokerBot, TR = window.Turnir;
   const CJ = window.CovjeceEngine, CB = window.CovjeceBot;
   const KV = window.KvizEngine, KVB = window.KvizBot, KVS = window.KvizSlike;
-  const SH = window.Shop, SK = window.Skakavac;
+  const SH = window.Shop, SK = window.Skakavac, KZ = window.Krizaljka;
   const SA = window.SahEngine, SAB = window.SahBot;
   const engOf = k => k === 'treseta' ? T : k === 'poker' ? P : k === 'covjece' ? CJ : k === 'kviz' ? KV : k === 'sah' ? SA : E;
   const botOf = k => k === 'treseta' ? TB : k === 'poker' ? PB : k === 'covjece' ? CB : k === 'kviz' ? KVB : k === 'sah' ? SAB : B;
@@ -23,10 +23,11 @@
   const LOW_NAME = 'Chi fa meno';
   const CJ_NAME = 'Čovječe ne ljuti se';
   const KV_NAME = 'Kviz ' + KV.NAME;
-  const KIND_NAMES = { briskula: 'Briškula', treseta: 'Trešeta', poker: 'Poker', turnir: 'Turnir', covjece: CJ_NAME, kviz: KV_NAME, sah: 'Šah', skok: SK.NAME };
+  const KIND_NAMES = { briskula: 'Briškula', treseta: 'Trešeta', poker: 'Poker', turnir: 'Turnir', covjece: CJ_NAME, kviz: KV_NAME, sah: 'Šah', skok: SK.NAME, kriz: 'Križaljka' };
   const KINDS = [['briskula', 'Briškula'], ['treseta', 'Trešeta'], ['poker', 'Poker'], ['turnir', 'Turnir'], ['covjece', 'Čovječe'], ['kviz', 'Kviz'], ['sah', 'Šah']];
-  // izbornik ima i Skakavca (igra za jednog, nema sobe ni botova)
-  const MENU_KINDS = KINDS.concat([['skok', '🦗 ' + SK.NAME]]);
+  // izbornik ima i Skakavca i Križaljku (igre za jednog, nema sobe ni botova)
+  const MENU_KINDS = KINDS.concat([['skok', '🦗 ' + SK.NAME], ['kriz', '✏️ Križaljka']]);
+  const soloMenu = k => k === 'skok' || k === 'kriz';
   const LOWS = [[0, 'Obično'], [1, LOW_NAME]];
   const kindLabel = (k, low) => (k === 'treseta' ? ' · Trešeta' : k === 'poker' ? ' · Poker' : k === 'covjece' ? ' · ' + CJ_NAME : k === 'kviz' ? ' · ' + KV_NAME : k === 'sah' ? ' · Šah' : '') + (low && hasLow(k) ? ' · ' + LOW_NAME : '');
   // naziv igre za prijatelje, pozive i sl., npr. "Trešeta · Chi fa meno"
@@ -456,6 +457,9 @@
         else if (m.type === 'liveList') { if (m.imgs) Object.assign(imgCache, m.imgs); live.games = m.games || []; livePaint(); }
         else if (m.type === 'watchEnd') { if (ctrl === this && room && room.spec) { room = null; chat.open = false; if (modal !== 'live') modal = null; render(); } if (m.msg) toast(m.msg, 3500); }
         else if (m.type === 'skokTop') { if (m.imgs) Object.assign(imgCache, m.imgs); skTop = m; skTopAt = Date.now(); skTopPaint(); }
+        else if (m.type === 'kriz') krizOpen(m);
+        else if (m.type === 'krizChk' || m.type === 'krizHint' || m.type === 'krizWrong' || m.type === 'krizDone') { if (krizRun) krizRun.msg(m); if (m.type === 'krizDone') kzTopAt = 0; }
+        else if (m.type === 'krizTop') { if (m.imgs) Object.assign(imgCache, m.imgs); kzTop[m.cat] = m; kzTopPaint(); }
         else if (m.type === 'skokSaved') { skTopAt = 0; if (m.rec) toast('🏆 Novi rekord u Skakavcu je spremljen na račun!'); }
         else if (m.type === 'kvTop') { if (m.imgs) Object.assign(imgCache, m.imgs); kvTop = m; kvTopPaint(); }
         else if (m.type === 'dm' || m.type === 'dmMsg' || m.type === 'dmSeen' || m.type === 'dmRead' || m.type === 'dmReact') onDm(m);
@@ -966,7 +970,7 @@
     const focus = $app.contains(document.activeElement) && document.activeElement.id;
     $app.innerHTML = `<div class="menu gate">
       <div class="logo"><div class="fan">${fan}</div><h1>Briškula</h1></div>
-      <p class="gate-sub">Briškula, trešeta, poker, šah, Čovječe ne ljuti se, kviz i Skakavac. Igraj protiv botova ili online s prijateljima.</p>
+      <p class="gate-sub">Briškula, trešeta, poker, šah, Čovječe ne ljuti se, kviz, Skakavac i križaljka. Igraj protiv botova ili online s prijateljima.</p>
       <div class="panel gate-box">${body}</div>
       ${gate.wait ? '' : `<p class="muted gate-note">${reg ? 'Ne treba e-mail: samo korisničko ime i lozinka. Na računu ti se pamte ime, avatar, statistika, dukati i prijatelji, na svakom uređaju.' : 'Za igru je potreban račun. Nemaš ga? Odaberi „Novi račun”, gotovo je za pola minute.'}</p>`}
       ${verLine()}
@@ -980,7 +984,7 @@
   // ---------- prikaz ----------
   function render() {
     if (mustLogin()) { renderGate(); return; }
-    if (skokRun) { /* Skakavac crta sam na canvas */ }
+    if (skokRun || krizRun) { /* Skakavac i Križaljka crtaju sami preko cijelog ekrana */ }
     else if (!room) { maybeWhatsNew(); renderMenu(); }
     else if (!room.game) renderLobby();
     else renderGame();
@@ -1002,6 +1006,7 @@
     covjece: CJ_NAME + ': društvena igra s kockom. Svatko ima 4 figure, iz kućice se izlazi šesticom, a tko stane na tuđu figuru, vraća je u kućicu. Pobjeđuje tko prvi dovede sve figure u cilj.',
     sah: 'Šah: klasična igra za dvoje, po svim pravilima (rokada, en passant, promocija, pat, remi). Online se igra sa šahovskim satom, a protiv botova bez sata.',
     skok: SK.NAME + ': skači s grančice na grančicu sve više prema nebu. Ekran se diže sve brže, a tko se zaleti i preskoči više katova odjednom, slaže kombo i dobiva puno više bodova.',
+    kriz: 'Križaljka: svaki dan nova, ista za sve igrače. Upiši pojmove vodoravno i okomito što brže možeš i usporedi vrijeme s ostalima na dnevnoj ljestvici.',
     kviz: KV_NAME + ': kviz općeg znanja. Svi odgovaraju na ista pitanja u isto vrijeme, a tko točno odgovori brže, dobije više bodova. Tri runde po pet pitanja, u finalu dvostruki bodovi.',
     turnir: 'Turnir: tri igre zaredom, <b>briškula → trešeta → poker</b>. U svakoj igri dobiješ bod za svakog protivnika kojeg nadigraš; pobjeđuje tko na kraju ima najviše bodova. U četvero se briškula i trešeta igraju u parovima, a poker svatko za sebe.',
   };
@@ -1034,7 +1039,7 @@
         ${S.kind === 'treseta' || S.kind === 'turnir' ? seg('target', [[21, 'Do 21'], [31, 'Do 31'], [41, 'Do 41']], S.target) : ''}
         <p class="muted" style="margin:0">${kindDesc(S.kind, S.naManje)}</p>
       </div>
-      ${S.kind === 'skok' ? skokPanelHtml() : `<div class="panel">
+      ${S.kind === 'skok' ? skokPanelHtml() : S.kind === 'kriz' ? krizPanelHtml() : `<div class="panel">
         <h2>Igraj protiv botova</h2>
         ${seg('botMode', modeSeg(S.kind), modeOf(S.kind, S.botMode))}
         ${seg('botLevel', [['easy', 'Lako'], ['normal', 'Srednje'], ['hard', 'Teško']], S.botLevel)}
@@ -1075,6 +1080,7 @@
     bindSegs();
     const needName = () => { if (!S.name) { S.name = 'Igrač' + Math.floor(Math.random() * 900 + 100); save(); } };
     if (S.kind === 'skok') { bindSkokPanel(needName); }
+    else if (S.kind === 'kriz') { bindKrizPanel(); }
     else $app.querySelector('#playBots').onclick = () => {
       needName();
       const low = hasLow(S.kind) && !!S.naManje;
@@ -1082,7 +1088,7 @@
       ctrl = new LocalGame(modeOf(S.kind, S.botMode), S.botLevel, S.name, S.kind, S.target, low);
     };
     if (!window.BRK_OFFLINE && S.kind === 'kviz') { kvListSub(); kvListPaint(); kvTopAsk(); kvTopPaint(); }
-    if (!window.BRK_OFFLINE && S.kind !== 'skok') {
+    if (!window.BRK_OFFLINE && !soloMenu(S.kind)) {
     $app.querySelector('#create').onclick = () => { needName(); ctrl = getNet(); ctrl.send(profileMsg()); ctrl.send({ type: 'create', mode: modeOf(S.kind, S.onMode), level: 'normal', kind: S.kind, low: !!S.naManje, target: S.target, turnTime: S.turnTime, sahClock: S.sahClock }); };
     $app.querySelector('#quick').onclick = () => { needName(); ctrl = getNet(); ctrl.send(profileMsg()); ctrl.send({ type: 'quick', mode: modeOf(S.kind, S.onMode), kind: S.kind, low: !!S.naManje }); };
     const join = () => {
@@ -2191,6 +2197,60 @@
     });
   }
 
+  // ---------- Križaljka (dnevna, ista za sve; rješenje zna samo server) ----------
+  let krizRun = null, kzTopAt = 0, kzCat = 'day', kzWait = false;
+  const kzTop = { day: null, all: null };
+  function krizPanelHtml() {
+    const k = (acc.user && acc.user.kriz) || {}, t = k.today;
+    const status = !t ? 'Današnja križaljka te čeka. Vrijeme kreće kad je otvoriš.'
+      : t.done ? `✅ Današnju si riješio/la za <b>${KZ.fmt(t.ms / 1000)}</b>${t.pen ? ` (+${t.pen} s kazne)` : ''} i dobio/la <b>${t.pts}</b> bodova.`
+      : '⏱ Križaljka je započeta, vrijeme teče.';
+    return `<div class="panel sk-panel kz-panel">
+        <h2>✏️ Križaljka</h2>
+        <div class="sk-stats"><div><b>${k.n || 0}</b><small>riješeno</small></div><div><b>${k.streak || 0}</b><small>dana zaredom</small></div><div><b>${k.best ? KZ.fmt(k.best) : '–'}</b><small>najbolje vrijeme</small></div></div>
+        <p class="kz-status">${status}</p>
+        <button id="playKriz" style="width:100%">${!t ? 'Riješi današnju križaljku' : t.done ? 'Pogledaj današnju križaljku' : 'Nastavi križaljku'}</button>
+        <p class="muted sk-how">Svaki dan u ponoć stiže nova križaljka, ista za sve. Upiši pojmove vodoravno i okomito; kad su sva polja točna, križaljka je riješena. ✔ Provjeri označi pogrešna slova (+20 s), 💡 Otkrij slovo upiše jedno točno (+30 s).</p>
+        <p class="muted sk-how">Bodovi: 1000 minus 1 bod za svake 3 sekunde (s kaznama), najmanje 100. Za svaku riješenu križaljku dobiješ i ${SH.EARN.kriz} ${SH.cur(SH.EARN.kriz)}.</p>
+        ${window.BRK_OFFLINE ? '' : `<div class="kv-top" id="kzTop">${kzTopHtml()}</div>`}
+      </div>`;
+  }
+  function kzTopHtml() {
+    const t = kzTop[kzCat];
+    const val = x => kzCat === 'day' ? `<span class="muted sk-fl">${x.pts} b.</span><b>${KZ.fmt(x.tot)}</b>` : `<span class="muted sk-fl">${x.n} riješ.</span><b>${x.pts}</b>`;
+    const row = x => `<li class="${x.me ? 'mine' : ''}"><span class="kv-tr">${['🥇', '🥈', '🥉'][x.rank - 1] || x.rank + '.'}</span>${avatar({ av: x.av, name: x.name }, 'xs')}<span class="kv-tn">${esc(x.name)}</span>${val(x)}</li>`;
+    let body = '<p class="muted">Učitavanje…</p>';
+    if (t) body = t.top.length ? `<ol class="kv-board">${t.top.map(row).join('')}${t.me && t.me.rank > t.top.length ? `<li class="gap">…</li>${row(t.me)}` : ''}</ol>`
+      : `<p class="muted">${kzCat === 'day' ? 'Danas još nitko nije riješio križaljku. Budi prvi/a!' : 'Još nitko nema bodova. Budi prvi/a!'}</p>`;
+    return `<div class="kv-th">🏆 Ljestvica</div>
+      <div class="seg kz-seg"><button data-kz="day" class="${kzCat === 'day' ? 'on' : ''}">Danas (vrijeme)</button><button data-kz="all" class="${kzCat === 'all' ? 'on' : ''}">Ukupno (bodovi)</button></div>${body}`;
+  }
+  function kzTopPaint() {
+    const el = document.getElementById('kzTop'); if (!el) return;
+    el.innerHTML = kzTopHtml();
+    el.querySelectorAll('[data-kz]').forEach(b => b.onclick = () => { kzCat = b.dataset.kz; kzTopPaint(); kzTopAsk(true); });
+  }
+  function kzTopAsk(force) {
+    if (window.BRK_OFFLINE || (!force && Date.now() - kzTopAt < 15000)) return;
+    kzTopAt = Date.now(); getNet().send({ type: 'krizTop', cat: kzCat });
+  }
+  function bindKrizPanel() {
+    $app.querySelector('#playKriz').onclick = () => {
+      if (!loggedIn() || !net) return toast('Prijavi se za križaljku.');
+      kzWait = true; net.send({ type: 'krizOpen' });
+    };
+    kzTopPaint(); kzTopAsk();
+  }
+  function krizOpen(m) {
+    if (!kzWait || krizRun || room) return;
+    kzWait = false; modal = null;
+    renderSideF();
+    krizRun = KZ.open(document.body, m, {
+      send: x => net && net.send(x), toast, beep, sound: S.sound,
+      onExit() { krizRun = null; kzTopAt = 0; render(); },
+    });
+  }
+
   // ---------- kviz Znalac ----------
   const KV_LET = ['A', 'B', 'C', 'D'];
   const kvLabel = o => (KVS ? KVS.label(o) : String(o)); // slika kao odgovor -> njezin naziv
@@ -2834,6 +2894,7 @@
       ${acc.user ? `<div class="wallet-box"><div>Dukati (za trgovinu)</div><b>${dukHtml(acc.user.duk)}</b></div>` : ''}
       ${acc.user ? kvizStatsHtml(acc.user.kviz) : ''}
       ${acc.user && acc.user.skok && acc.user.skok.n ? `<div class="wallet-box"><div>🦗 ${SK.NAME}: rekord</div><b>${acc.user.skok.best}</b></div><p class="muted">Najviši kat ${acc.user.skok.floor}, najveći kombo ${acc.user.skok.combo || 0} katova, odigrano ${acc.user.skok.n} igara (${fmtTime(acc.user.skok.t)}).</p>` : ''}
+      ${acc.user && acc.user.kriz && acc.user.kriz.n ? `<div class="wallet-box"><div>✏️ Križaljka: riješeno</div><b>${acc.user.kriz.n}</b></div><p class="muted">Ukupno ${acc.user.kriz.pts} bodova, najbolje vrijeme ${KZ.fmt(acc.user.kriz.best)}, najduži niz ${acc.user.kriz.bs} ${acc.user.kriz.bs === 1 ? 'dan' : 'dana'} zaredom.</p>` : ''}
       ${table('online', 'Online (s drugim igračima)')}
       ${table('bots', 'Protiv botova')}
       <p class="muted">Turnir se broji kao jedna partija (pobjeda = prvo mjesto), a njegove igre se broje i pod briškulom, trešetom i pokerom. Tko napusti online partiju prije kraja, upiše mu se poraz.</p>
@@ -2860,7 +2921,7 @@
     return what + ' · ' + modeName(k, modeOf(k, S.onMode), true);
   }
   function renderSideF() {
-    const show = !room && !skokRun && loggedIn() && !window.BRK_OFFLINE && !modal && !(dm.with && friendById(dm.with)) && !lobbyShown();
+    const show = !room && !skokRun && !krizRun && loggedIn() && !window.BRK_OFFLINE && !modal && !(dm.with && friendById(dm.with)) && !lobbyShown();
     document.body.classList.toggle('side-f', !!show);
     if (!show) { if (side.el) side.el.hidden = true; return; }
     if (!side.el) {
@@ -3208,7 +3269,7 @@
   // prozor se pokaže tek u izborniku (ne usred partije ni preko drugog prozora)
   function maybeWhatsNew() {
     if (room) { wnHold = false; return; }
-    if (wnHold || modal || skokRun || !newNotes().length) return;
+    if (wnHold || modal || skokRun || krizRun || !newNotes().length) return;
     modal = 'whatsnew';
   }
   function whatsNewHtml() {
@@ -3435,7 +3496,7 @@
       const m = txt.match(/v:\s*'(\d+\.\d+\.\d+)'/);
       if (!m || verCmp(m[1], VER.VERSION) <= 0) return;
       const a = document.activeElement;
-      if (room || modal || skokRun || (a && /^(INPUT|TEXTAREA)$/.test(a.tagName))) return; // kasnije, kad bude mirno
+      if (room || modal || skokRun || krizRun || (a && /^(INPUT|TEXTAREA)$/.test(a.tagName))) return; // kasnije, kad bude mirno
       try { if (sessionStorage.getItem('brk_reloadFor') === m[1]) return; sessionStorage.setItem('brk_reloadFor', m[1]); } catch { }
       // osvježi spremljene datoteke da se ne učita stara verzija iz predmemorije preglednika
       const files = [...document.scripts].map(x => x.getAttribute('src')).filter(Boolean).concat(['style.css', './']);

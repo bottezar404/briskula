@@ -25,6 +25,7 @@ const Accounts = require('./accounts.js');
 const Shop = require('../public/shop.js');
 const History = require('./history.js');
 const Telegram = require('./telegram.js');
+const Kriz = require('./krizaljka.js');
 History.instrument([E, T, P, CJ, KV, SA]); // povijest online partija (bilježi samo partije prijavljene s History.begin)
 const ACC = Accounts.create(Store.open());
 // igra: briškula ili trešeta; low = "Chi fa meno" (na manje) za obje
@@ -741,6 +742,14 @@ function skokTopMsg(c) {
   const top = t.top.map(row);
   return { type: 'skokTop', top, me: t.me ? row(t.me) : null, players: t.players, guest: !me, imgs: newImgs(c, top.map(x => x.av)) };
 }
+// ljestvica križaljke: 'day' = današnja po vremenu, 'all' = ukupni bodovi
+function krizTopMsg(c, cat) {
+  const me = c && c.uid && ACC.user(c.uid);
+  const t = ACC.krizTop(cat, 10, me);
+  const row = x => ({ name: x.u.name || x.u.uname, av: x.u.av === 'img' && x.u.img ? 'i:' + storeImg(x.u.img) : x.u.av || AV.forName(x.u.name || x.u.uname), pts: x.pts, tot: x.tot, n: x.n, rank: x.rank, me: !!me && x.u.id === me.id });
+  const top = t.top.map(row);
+  return { type: 'krizTop', cat, d: ACC.krizDay(), top, me: t.me ? row(t.me) : null, players: t.players, imgs: newImgs(c, top.map(x => x.av)) };
+}
 // dnevna nagrada kviza: obračun u ponoć (provjera svakih 30 s, a nakon buđenja servera nadoknadi propušteno)
 ACC.onKvDaily = x => pushAccount(x.u.id);
 setInterval(() => ACC.kvDailySettle(), 30e3).unref();
@@ -934,7 +943,7 @@ function accountMsg(u, c, withImg) {
   const fv = friendsView(u, c);
   return {
     type: 'account', storage: ACC.kind,
-    user: Object.assign({ id: u.id, uname: u.uname, name: u.name, av: u.av, stats: u.stats, chips: ACC.chipsOf(u), refills: u.refills || 0, chipsLast: u.chipsLast || null, lobbyAdmin: isAdmin(u), admin: isAppAdmin(u), sugN: isAppAdmin(u) ? ACC.sugGet().m.filter(s => !s.done).length : 0, sugRes: ACC.sugNews(u.id), tempPass: !!u.tempPass, kviz: ACC.kvizOf(u), skok: ACC.skokOf(u), duk: ACC.dukOf(u), dukLast: u.dukLast || null, kvWin: u.kvWin || null, inv: ACC.invOf(u), eq: ACC.eqOf(u) }, withImg ? { img: u.img } : {}),
+    user: Object.assign({ id: u.id, uname: u.uname, name: u.name, av: u.av, stats: u.stats, chips: ACC.chipsOf(u), refills: u.refills || 0, chipsLast: u.chipsLast || null, lobbyAdmin: isAdmin(u), admin: isAppAdmin(u), sugN: isAppAdmin(u) ? ACC.sugGet().m.filter(s => !s.done).length : 0, sugRes: ACC.sugNews(u.id), tempPass: !!u.tempPass, kviz: ACC.kvizOf(u), skok: ACC.skokOf(u), kriz: ACC.krizOf(u), duk: ACC.dukOf(u), dukLast: u.dukLast || null, kvWin: u.kvWin || null, inv: ACC.invOf(u), eq: ACC.eqOf(u) }, withImg ? { img: u.img } : {}),
     friends: fv.list, imgs: fv.imgs, tg: TG.view(u),
   };
 }
@@ -1423,6 +1432,38 @@ function accountMessage(m, token, c, ws, ip) {
       for (const t of tokensOf(u.id)) { const tc = clients.get(t), tr = tc && tc.room && rooms.get(tc.room); if (tr) broadcast(tr); }
       return;
     }
+    case 'krizOpen': case 'krizCheck': case 'krizHint': case 'krizSolve': {
+      // dnevna križaljka: rješenje je samo na serveru, preglednik dobije polja i opise
+      if (!u) return;
+      if (m.type === 'krizOpen') {
+        const { p, day } = ACC.krizOpen(u);
+        const rev = {}; for (const i of day.rev) rev[i] = p.sol[i];
+        send(ws, { type: 'kriz', p: Kriz.publicView(p), el: Date.now() - day.at, pen: day.pen, rev, rules: ACC.KRIZ,
+          done: day.done ? { ms: day.ms, pen: day.pen, pts: day.pts, tot: day.tot } : null, sol: day.done ? p.sol : null });
+        pushAccount(u.id);
+        return;
+      }
+      if (m.type === 'krizHint') {
+        const res = ACC.krizHint(u, Math.floor(+m.i));
+        if (res) send(ws, Object.assign({ type: 'krizHint' }, res));
+        return;
+      }
+      const day = u.kriz && u.kriz.day, p = day && ACC.krizPuzzle(day.d);
+      if (!p || !Array.isArray(m.g) || m.g.length !== p.sol.length) return;
+      const g = m.g.map(x => { const ch = String(x || '').toUpperCase(); return ch.length === 1 && Kriz.LETTERS.includes(ch) ? ch : ''; });
+      if (m.type === 'krizCheck') {
+        const res = ACC.krizCheck(u, g);
+        if (res) send(ws, Object.assign({ type: 'krizChk' }, res));
+        return;
+      }
+      const res = ACC.krizSolve(u, g);
+      if (!res) return;
+      if (!res.ok) return send(ws, { type: 'krizWrong', wrong: res.wrong });
+      const n = ACC.addDuk(u, Shop.EARN.kriz, 'riješena križaljka');
+      send(ws, Object.assign({ type: 'krizDone', duk: n }, res));
+      pushAccount(u.id);
+      return;
+    }
     case 'skokEnd': {
       // završena igra Skakavca (igra se u pregledniku, pa server samo provjeri je li rezultat moguć)
       if (!u) return;
@@ -1462,7 +1503,7 @@ function accountMessage(m, token, c, ws, ip) {
     }
   }
 }
-const ACCOUNT_MSGS = new Set(['tgLink', 'tgOff', 'tgSet', 'skokEnd', 'register', 'login', 'logout', 'account', 'password', 'friendAdd', 'friendAccept', 'friendRemove', 'invite', 'stat', 'adminReset', 'history', 'game', 'userInfo', 'shopBuy', 'shopEquip', ...DM_MSGS, ...SUG_MSGS]);
+const ACCOUNT_MSGS = new Set(['krizOpen', 'krizCheck', 'krizHint', 'krizSolve', 'tgLink', 'tgOff', 'tgSet', 'skokEnd', 'register', 'login', 'logout', 'account', 'password', 'friendAdd', 'friendAccept', 'friendRemove', 'invite', 'stat', 'adminReset', 'history', 'game', 'userInfo', 'shopBuy', 'shopEquip', ...DM_MSGS, ...SUG_MSGS]);
 
 const GUEST_MSGS = new Set(['register', 'login', 'logout', 'profile', 'setName']);
 
@@ -1521,6 +1562,7 @@ wss.on('connection', (ws, req) => {
     if (m.type === 'kvList') { c.kvList = !m.off; if (c.kvList) send(ws, kvListMsg()); return; }
     if (m.type === 'kvTop') return send(ws, kvTopMsg(c, m.cat));
     if (m.type === 'skokTop') return send(ws, skokTopMsg(c));
+    if (m.type === 'krizTop') return send(ws, krizTopMsg(c, m.cat === 'day' ? 'day' : 'all'));
     if (m.type === 'live') { c.live = !m.off; if (c.live) sendLive(c); return; }
     if (m.type === 'watch') {
       const nr = rooms.get(clean(m.code, 8).toUpperCase());

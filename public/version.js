@@ -7,6 +7,7 @@
 // test/version.js provjerava da se broj slaže s package.json.
 (function () {
   const NOTES = [
+    { v: '2.4.3', d: '2026-12-03', t: 'Update.' },
     { v: '2.4.2', d: '2026-12-03', t: 'Prozor „Nova verzija” iskače samo kod većih novosti, a sitni popravci se i dalje vide u „Što je novo”.' },
     { v: '2.4.1', d: '2026-12-03', t: 'Stranica se sad zove Shuffle! Igre su iste, a ikonu na mobitelu dodaj ponovno da dobije novo ime.' },
     { v: '2.4.0', d: '2026-12-03', t: 'Nova igra: Križaljka! Svaki dan nova, ista za sve – riješi je što brže i usporedi vrijeme s ostalima na dnevnoj ljestvici.' },

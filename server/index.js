@@ -25,9 +25,11 @@ const Accounts = require('./accounts.js');
 const Shop = require('../public/shop.js');
 const History = require('./history.js');
 const Telegram = require('./telegram.js');
+const Report = require('./report.js');
 const Kriz = require('./krizaljka.js');
 History.instrument([E, T, P, CJ, KV, SA]); // povijest online partija (bilježi samo partije prijavljene s History.begin)
-const ACC = Accounts.create(Store.open());
+const STORE = Store.open();
+const ACC = Accounts.create(STORE);
 // igra: briškula ili trešeta; low = "Chi fa meno" (na manje) za obje
 // (stari klijenti šalju kind 'meno' = briškula na manje)
 // 'covjece' = Čovječe ne ljuti se (društvena igra s kockom, ne karte)
@@ -893,6 +895,7 @@ function attach(token, c, u, sess) {
   if (!online.has(u.id)) online.set(u.id, new Set());
   online.get(u.id).add(token);
   ACC.touch(u);
+  REP.seen(u.id);
   ACC.daily(u); // prva prijava u danu: dnevni bonus (stiže s porukom o računu)
   presenceSoon();
 }
@@ -1068,7 +1071,21 @@ const TG = Telegram.create({
   acc: ACC,
   sendDm: (u, fid, text) => { const t = cleanChat(text, DM_LEN); return t ? deliverDm(u, +fid, t) : { error: 'Prazna poruka.' }; },
   changed: uid => pushAccount(uid),
+  isAdmin: u => isAppAdmin(u),
+  report: () => REP.current(),
 });
+// satni izvještaj adminima u Telegram (aktivni igrači, novi računi, vrijeme na stranici, partije), vidi server/report.js
+const REP = Report.create({
+  store: STORE, acc: ACC, isReady: () => ACC.isReady(),
+  visible: () => { const a = []; for (const c of clients.values()) if (c.ws && c.uid && !c.hidden) a.push(c.uid); return a; },
+  admins: () => [...ADMINS].map(n => ACC.byUname(n)).filter(Boolean),
+  send: (u, html) => TG.sendTo(u, html),
+});
+{ // svaka odigrana partija (online, protiv botova, kviz…) broji se u izvještaju
+  const record = ACC.record;
+  ACC.record = (u, section, key, res, ms) => { record(u, section, key, res, ms); REP.game(key, ms); };
+}
+ACC.ready.then(() => REP.start());
 // reakcije: najviše 5 u sekundi po vezi
 function reactOk(c) { const now = Date.now(); c.reactT = (c.reactT || []).filter(t => now - t < 1000); if (c.reactT.length >= 5) return false; c.reactT.push(now); return true; }
 const DM_MSGS = new Set(['dmOpen', 'dmRead', 'dmSend', 'dmReact']);
@@ -1301,6 +1318,7 @@ function accountMessage(m, token, c, ws, ip) {
         ? ACC.register(m.uname, m.pass, accProfile(c), ip)
         : ACC.login(m.uname, m.pass, ip);
       if (res.error) return authErr(res.error);
+      if (m.type === 'register') REP.registered(res.user.id);
       attach(token, c, res.user, res.token);
       if (m.type === 'login') profileFromUser(c, res.user);
       send(ws, { type: 'auth', token: res.token, fresh: m.type === 'register' });
@@ -1459,6 +1477,7 @@ function accountMessage(m, token, c, ws, ip) {
       const res = ACC.krizSolve(u, g);
       if (!res) return;
       if (!res.ok) return send(ws, { type: 'krizWrong', wrong: res.wrong });
+      REP.game('krizaljka', res.ms);
       const n = ACC.addDuk(u, Shop.EARN.kriz, 'riješena križaljka');
       send(ws, Object.assign({ type: 'krizDone', duk: n }, res));
       pushAccount(u.id);
@@ -1475,6 +1494,7 @@ function accountMessage(m, token, c, ws, ip) {
       if (now - (c.skokAt || 0) < Math.min(ms, 3000)) return;
       c.skokAt = now;
       const res = ACC.addSkok(u, score, floor, Math.max(0, combo), ms);
+      REP.game('skok', ms);
       const n = Math.min(Shop.EARN.skokMax, Math.floor(floor / Shop.EARN.skokPer));
       if (n) ACC.addDuk(u, n, 'Skakavac: ' + floor + '. kat', true);
       send(ws, { type: 'skokSaved', best: res.best, rec: res.rec });
@@ -1712,10 +1732,11 @@ setInterval(() => {
 }, 60000).unref();
 
 // Render (i ostali) šalju SIGTERM prije gašenja: zapiši sve u bazu
-process.once('SIGTERM', () => { ACC.flush().finally(() => process.exit(0)); setTimeout(() => process.exit(0), 4000).unref(); });
+process.once('SIGTERM', () => { REP.tick(); ACC.flush().finally(() => process.exit(0)); setTimeout(() => process.exit(0), 4000).unref(); });
 
 server.listen(PORT, () => { console.log('Shuffle server na http://localhost:' + PORT); TG.init(); });
 server.accounts = ACC;
 server.telegram = TG;
+server.report = REP;
 server.kvRooms = KV_ROOMS;
 module.exports = server;

@@ -1294,3 +1294,82 @@ body.sk-on #app { padding: 0; }
 .tg-btn { display: block; text-align: center; text-decoration: none; padding: 11px 16px; border-radius: 12px; background: #2aabee; color: #fff; font-weight: 700; }
 .tg-btn:active { transform: scale(.97); }
 .tg-btn.off { opacity: .45; }
+
+/* ---------- Križaljka ---------- */
+body.kz-on { overflow: hidden; overscroll-behavior: none; }
+body.kz-on .sf-tab, body.kz-on #sideF { display: none; }
+.kz { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; background: radial-gradient(ellipse at 50% 30%, #2a7a4d 0%, var(--felt) 50%, var(--felt2) 100%);
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+.kz-top { display: flex; align-items: center; gap: 8px; padding: 6px 8px; }
+.kz-ib { width: 40px; height: 40px; padding: 0; border-radius: 50%; background: rgba(0,0,0,.3); color: var(--cream); font-size: 20px; flex: 0 0 auto; }
+.kz-ttl { flex: 1; display: flex; flex-direction: column; line-height: 1.15; }
+.kz-ttl b { color: var(--gold); }
+.kz-ttl small, .kz-time small { font-size: 12px; opacity: .75; }
+.kz-time { text-align: right; display: flex; flex-direction: column; line-height: 1.15; min-width: 64px; }
+.kz-time b { font-size: 20px; font-variant-numeric: tabular-nums; }
+.kz-pen { color: #ffb4a8; }
+.kz-main { flex: 1; min-height: 0; display: flex; }
+.kz-left { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.kz-gw { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; padding: 2px 8px; }
+.kz-grid { --kc: 30px; display: grid; gap: 0; }
+.kz-e { background: transparent; }
+.kz-c { position: relative; background: var(--cream); color: var(--ink); box-shadow: 0 0 0 1px #3a3226; margin: .5px; display: flex; align-items: center; justify-content: center; cursor: pointer; border-radius: 2px; }
+.kz-c b { font: 700 calc(var(--kc) * .58)/1 system-ui, sans-serif; text-transform: uppercase; }
+.kz-c small { position: absolute; left: 2px; top: 1px; font-size: max(8px, calc(var(--kc) * .27)); line-height: 1; font-weight: 600; opacity: .75; }
+.kz-c.hl { background: #f6e3a6; }
+.kz-c.cur { background: var(--gold); box-shadow: 0 0 0 2px #7a5a10; z-index: 1; }
+.kz-c.bad b { color: var(--red); }
+.kz-c.bad { background: #f7c9c2; }
+.kz-c.bad.cur { background: #f0a597; }
+.kz-c.rev b { color: #2a5596; }
+.kz-c.ok { background: #d8f0d2; }
+.kz-clue { display: flex; align-items: center; gap: 6px; padding: 6px 8px; }
+.kz-q { flex: 1; min-height: 44px; display: flex; align-items: center; flex-wrap: wrap; gap: 0 6px; padding: 6px 10px; border-radius: 12px; background: rgba(0,0,0,.28); font-size: 15px; line-height: 1.25; cursor: pointer; }
+.kz-q b { color: var(--gold); white-space: nowrap; }
+.kz-tools { display: flex; gap: 6px; padding: 0 8px 6px; }
+.kz-tools button { flex: 1; min-width: 0; padding: 6px 4px; font-size: 13px; line-height: 1.2; white-space: nowrap; }
+.kz-tools small { display: block; font-size: 11px; opacity: .7; font-weight: 500; }
+.kz.done .kz-tools button[data-a="check"], .kz.done .kz-tools button[data-a="hint"] { display: none; }
+.kz-kb { padding: 0 3px 6px; display: flex; flex-direction: column; gap: 5px; }
+.kz-kb > div { display: flex; gap: 4px; justify-content: center; }
+.kz-kb button, .kz-sp button { flex: 1; max-width: 46px; height: 44px; padding: 0; border-radius: 8px; background: rgba(255,255,255,.16); color: var(--cream); font-size: 17px; font-weight: 700; }
+.kz-kb button.del { max-width: 72px; flex: 1.6; background: rgba(0,0,0,.3); }
+.kz.done .kz-kb, .kz.done .kz-sp { display: none; }
+.kz-sp { display: none; gap: 6px; align-items: center; justify-content: center; padding: 0 8px 10px; }
+.kz-sp button { flex: 0 0 44px; height: 38px; }
+.kz-list { display: none; }
+.kz-lclose { display: none; }
+.kz-list .kz-lh { font-weight: 800; color: var(--gold); margin: 10px 0 4px; }
+.kz-list ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.kz-list li { padding: 6px 8px; border-radius: 8px; cursor: pointer; font-size: 14px; line-height: 1.3; }
+.kz-list li b { color: var(--gold); margin-right: 2px; }
+.kz-list li.full { opacity: .55; }
+.kz-list li.on { background: rgba(229,199,122,.22); opacity: 1; }
+/* mobitel: popis pojmova kao ploča preko križaljke */
+.kz.list .kz-list { display: block; position: absolute; inset: 0; z-index: 3; overflow-y: auto; padding: calc(12px + env(safe-area-inset-top)) 14px 20px; background: rgba(13,42,28,.97); }
+.kz.list .kz-lclose { display: block; margin-left: auto; }
+.kz-ov { position: absolute; inset: 0; z-index: 4; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,.45); padding: 16px; }
+.kz-ov.hid { display: none; }
+.kz-card { width: min(92vw, 360px); background: var(--felt2); border: 1px solid rgba(229,199,122,.4); border-radius: 18px; padding: 18px; text-align: center; box-shadow: 0 10px 40px rgba(0,0,0,.5); }
+.kz-card h2 { font-size: 24px; margin-bottom: 12px; }
+.kz-card .row { display: flex; gap: 8px; margin-top: 12px; }
+.kz-card .row button { flex: 1; }
+.kz-status { margin: 0 0 10px; font-size: 14px; }
+.kz-seg { margin-bottom: 8px; }
+.kz-seg button { font-size: 13px; padding: 7px 4px; }
+/* PC: popis pojmova desno, tipkovnica samo s našim slovima */
+@media (min-width: 900px) and (min-height: 520px) {
+  .kz-top { padding: 12px 20px; }
+  .kz-main { padding: 0 20px 16px; gap: 20px; max-width: 1200px; width: 100%; margin: 0 auto; }
+  .kz-list { display: block; flex: 0 0 340px; overflow-y: auto; padding: 4px 12px 12px; border-radius: 16px; background: rgba(0,0,0,.22); scrollbar-width: thin; }
+  .kz.list .kz-list { position: static; background: rgba(0,0,0,.22); padding: 4px 12px 12px; }
+  .kz.list .kz-lclose, .kz-lb { display: none; }
+  .kz-q { font-size: 17px; }
+  .kz-tools { justify-content: center; }
+  .kz-tools button { flex: 0 0 auto; padding: 8px 16px; }
+  .kz-tools small { display: inline; }
+}
+@media (min-width: 900px) and (min-height: 520px) and (pointer: fine) {
+  .kz-kb { display: none; }
+  .kz-sp { display: flex; }
+}

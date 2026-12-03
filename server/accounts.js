@@ -17,6 +17,7 @@
 'use strict';
 const crypto = require('crypto');
 const Shop = require('../public/shop.js');
+const Kriz = require('./krizaljka.js');
 
 const UNAME_RE = /^[\p{L}\p{N}_.-]{3,20}$/u;
 const HIST_MAX = 20;
@@ -35,6 +36,11 @@ const statKey = (kind, low) => kind === 'poker' || kind === 'turnir' || kind ===
 const today = () => { try { return new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Zagreb' }); } catch { return new Date().toISOString().slice(0, 10); } };
 // dnevna ljestvica: više bodova, kod istog broja prednost ima tko je do njih stigao prije
 const kvDayCmp = val => (a, b) => val(b) - val(a) || (a.kviz.day.at || 0) - (b.kviz.day.at || 0) || a.id - b.id;
+// križaljka: dan se može zadati za testove (BRK_KRIZ_DAY)
+const krizDay = () => process.env.BRK_KRIZ_DAY || today();
+const prevDay = d => { const t = new Date(d + 'T12:00:00Z'); t.setUTCDate(t.getUTCDate() - 1); return t.toISOString().slice(0, 10); };
+// kazne u sekundama (provjera, otkriveno slovo) i bodovi: maxPts − 1 bod za svakih secPerPt sekundi, najmanje minPts
+const KRIZ_RULES = { chk: 20, hint: 30, maxPts: 1000, minPts: 100, secPerPt: 3 };
 const sha = s => crypto.createHash('sha256').update(s).digest('hex');
 function hashPass(pass) {
   const salt = crypto.randomBytes(16).toString('hex');
@@ -273,6 +279,91 @@ function create(store) {
       for (const [k, u] of store.docs) if (k.startsWith('user:') && u.skok && u.skok.best > 0) all.push(u);
       all.sort((a, b) => b.skok.best - a.skok.best || (a.skok.at || 0) - (b.skok.at || 0) || a.id - b.id);
       const row = (u, i) => ({ u, pts: u.skok.best, floor: u.skok.floor, rank: i + 1 });
+      const mi = me ? all.findIndex(u => u.id === me.id) : -1;
+      return { top: all.slice(0, n).map(row), me: mi >= 0 ? row(all[mi], mi) : null, players: all.length };
+    },
+
+    // ---------- Križaljka (dnevna, ista za sve) ----------
+    KRIZ: KRIZ_RULES,
+    krizDay,
+    /** sažetak za klijenta (stanje današnje križaljke + statistika) */
+    krizOf(u) {
+      const k = (u && u.kriz) || {}, d = krizDay(), day = k.day && k.day.d === d ? k.day : null;
+      return { n: k.n || 0, pts: k.pts || 0, streak: k.last === d || k.last === prevDay(d) ? k.streak || 0 : 0, bs: k.bs || 0, best: k.best || 0,
+        today: day ? { started: true, done: !!day.done, ms: day.ms || 0, pen: day.pen || 0, pts: day.pts || 0 } : null };
+    },
+    /** križaljka za dan d (složi se jednom i spremi, pa je cijeli dan ista za sve) */
+    krizPuzzle(d) {
+      d = d || krizDay();
+      let p = store.get('kriz:' + d);
+      if (p) return p;
+      // izbjegavaj riječi iz zadnjih 30 dana
+      const avoid = new Set();
+      let x = d;
+      for (let i = 0; i < 30; i++) { x = prevDay(x); const o = store.get('kriz:' + x); if (o) for (const w of o.words) avoid.add(w); }
+      p = Kriz.generate(d, { avoid });
+      store.put('kriz:' + d, p);
+      x = d; for (let i = 0; i < 90; i++) x = prevDay(x);
+      store.del('kriz:' + x); // stare križaljke ne trebaju
+      return p;
+    },
+    /** otvori današnju križaljku: prvi put kreće vrijeme */
+    krizOpen(u) {
+      const d = krizDay(), p = api.krizPuzzle(d);
+      const k = u.kriz || (u.kriz = { n: 0, pts: 0, streak: 0, bs: 0, best: 0, last: '' });
+      if (!k.day || k.day.d !== d) { k.day = { d, at: Date.now(), pen: 0, chk: 0, rev: [] }; save(u); }
+      return { p, day: k.day };
+    },
+    /** provjera upisanih slova (kazna KRIZ.chk sekundi); vraća indekse pogrešnih polja */
+    krizCheck(u, g) {
+      const day = u.kriz && u.kriz.day;
+      if (!day || day.done || day.d !== krizDay()) return null;
+      const p = api.krizPuzzle(day.d), bad = [];
+      p.sol.forEach((ch, i) => { if (ch && g[i] && g[i] !== ch) bad.push(i); });
+      day.pen += KRIZ_RULES.chk; day.chk++;
+      save(u);
+      return { bad, pen: day.pen };
+    },
+    /** otkrij jedno slovo (kazna KRIZ.hint sekundi) */
+    krizHint(u, i) {
+      const day = u.kriz && u.kriz.day;
+      if (!day || day.done || day.d !== krizDay()) return null;
+      const p = api.krizPuzzle(day.d);
+      if (!Number.isInteger(i) || !p.sol[i]) return null;
+      if (!day.rev.includes(i)) { day.rev.push(i); day.pen += KRIZ_RULES.hint; save(u); }
+      return { i, ch: p.sol[i], pen: day.pen };
+    },
+    /** predano rješenje: ako je sve točno, upiše vrijeme, bodove i niz dana */
+    krizSolve(u, g) {
+      const day = u.kriz && u.kriz.day;
+      if (!day || day.done) return null;
+      const p = api.krizPuzzle(day.d);
+      const wrong = p.sol.filter((ch, i) => ch && g[i] !== ch).length;
+      if (wrong) return { ok: false, wrong };
+      const k = u.kriz, ms = Math.max(1000, Date.now() - day.at);
+      const tot = Math.round(ms / 1000) + day.pen; // sekunde s kaznama
+      const pts = Math.max(KRIZ_RULES.minPts, KRIZ_RULES.maxPts - Math.floor(tot / KRIZ_RULES.secPerPt));
+      day.done = Date.now(); day.ms = ms; day.pts = pts; day.tot = tot;
+      k.n = (k.n || 0) + 1; k.pts = (k.pts || 0) + pts; k.t = (k.t || 0) + Math.min(ms, MAX_GAME_MS);
+      k.streak = k.last === prevDay(day.d) ? (k.streak || 0) + 1 : 1;
+      k.bs = Math.max(k.bs || 0, k.streak);
+      k.last = day.d;
+      const rec = !k.best || tot < k.best;
+      if (rec) k.best = tot;
+      save(u);
+      return { ok: true, ms, pen: day.pen, tot, pts, rec, streak: k.streak, sol: p.sol };
+    },
+    /** ljestvica: 'day' = današnja po vremenu (s kaznama), inače ukupni bodovi */
+    krizTop(cat, n, me) {
+      const d = krizDay(), all = [];
+      for (const [key, u] of store.docs) {
+        const k = key.startsWith('user:') && u.kriz;
+        if (!k) continue;
+        if (cat === 'day' ? k.day && k.day.d === d && k.day.done : k.pts > 0) all.push(u);
+      }
+      if (cat === 'day') all.sort((a, b) => a.kriz.day.tot - b.kriz.day.tot || a.kriz.day.done - b.kriz.day.done || a.id - b.id);
+      else all.sort((a, b) => b.kriz.pts - a.kriz.pts || b.kriz.n - a.kriz.n || a.id - b.id);
+      const row = (u, i) => ({ u, rank: i + 1, pts: cat === 'day' ? u.kriz.day.pts : u.kriz.pts, tot: cat === 'day' ? u.kriz.day.tot : 0, n: u.kriz.n || 0 });
       const mi = me ? all.findIndex(u => u.id === me.id) : -1;
       return { top: all.slice(0, n).map(row), me: mi >= 0 ? row(all[mi], mi) : null, players: all.length };
     },

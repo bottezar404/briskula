@@ -196,6 +196,8 @@
     if (!was && m.user && modal === 'account') modal = null;
     // prijava s privremenom lozinkom (admin reset): odmah ponudi promjenu
     if (!was && m.user && m.user.tempPass) { modal = 'account'; acc.err = ''; }
+    // upravo riješen prijedlog dok je kutija otvorena: osvježi "Moji prijedlozi"
+    if (m.user && m.user.sugRes && modal === 'sug' && net) net.send({ type: 'sugMine' });
     acc.busy = false;
     if (!room || modal || !room.game || room.game.phase === 'over') render();
   }
@@ -433,6 +435,7 @@
         else if (m.type === 'userInfo') { if (m.imgs) Object.assign(imgCache, m.imgs); acc.prof = m.user; if (modal === 'profile') render(); }
         else if (m.type === 'adminReset') { acc.reset = m; if (modal === 'account') render(); }
         else if (m.type === 'sugList') { sug.list = m.list; if (acc.user) acc.user.sugN = m.list.filter(x => !x.done).length; if (modal === 'sug' || !room) render(); }
+        else if (m.type === 'sugMine') { sug.mine = m.list; if (acc.user) acc.user.sugRes = 0; if (modal === 'sug' || !room) render(); }
         else if (m.type === 'sugOk') { sug.sent = true; sug.busy = false; sug.draft = ''; if (modal === 'sug') render(); toast('Hvala na prijedlogu!'); }
         else if (m.type === 'kvList') { kvRooms = m.rooms || []; kvListPaint(); }
         else if (m.type === 'liveList') { if (m.imgs) Object.assign(imgCache, m.imgs); live.games = m.games || []; livePaint(); }
@@ -3012,16 +3015,21 @@
   }
 
   // ---------- kutija za prijedloge: pišu prijavljeni, popis vidi samo admin ----------
-  const sug = { list: null, sent: false, busy: false, draft: '', kind: 'bolje' };
+  const sug = { list: null, mine: null, sent: false, busy: false, draft: '', kind: 'bolje' };
   const SUG_KINDS = [['bug', '🐞 Greška'], ['igra', '🎮 Nova igra'], ['bolje', '✨ Poboljšanje'], ['ostalo', '💬 Ostalo']];
   const sugKind = k => (SUG_KINDS.find(x => x[0] === k) || SUG_KINDS[3])[1];
   function sugLine() {
-    const u = acc.user, n = u && u.admin ? u.sugN || 0 : 0;
+    const u = acc.user, n = u && u.admin ? u.sugN || 0 : 0, r = u ? u.sugRes || 0 : 0;
+    if (r) return `<p class="ver sugline"><button class="linkish sug-res" id="sugBtn">✅ ${r > 1 ? `Riješena su tvoja ${r} prijedloga!` : 'Tvoj prijedlog je riješen!'} Pogledaj</button></p>`;
     return `<p class="ver sugline"><button class="linkish" id="sugBtn">💡 ${u && u.admin ? 'Prijedlozi' + (n ? ` (${n})` : '') : 'Imaš prijedlog? Napiši nam'}</button></p>`;
   }
   function bindSugLine(root) {
     const b = root.querySelector('#sugBtn');
-    if (b) b.onclick = () => { sug.sent = false; modal = 'sug'; if (acc.user && acc.user.admin && net) net.send({ type: 'sugList' }); render(); };
+    if (b) b.onclick = () => {
+      sug.sent = false; modal = 'sug';
+      if (acc.user && net) { net.send({ type: 'sugMine' }); if (acc.user.admin) net.send({ type: 'sugList' }); }
+      render();
+    };
   }
   function sugHtml() {
     const u = acc.user;
@@ -3037,21 +3045,34 @@
           <p class="muted" style="margin:0">Prijedlog vidi samo admin. Do 1000 znakova.</p>
           <div class="row"><button type="submit" ${sug.busy ? 'disabled' : ''}>Pošalji</button><button type="button" class="ghost" id="close">Zatvori</button></div>
         </form>`;
+    const dt = t => new Date(t).toLocaleString('hr-HR', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' });
+    const dd = t => new Date(t).toLocaleDateString('hr-HR', { day: 'numeric', month: 'numeric', year: 'numeric' });
+    const status = x => x.done
+      ? `<div class="sug-st ok">✅ Riješeno${x.ver ? ` u verziji ${esc(x.ver)}` : ''}${x.doneAt ? ` · ${dd(x.doneAt)}` : ''}${x.note ? `<div class="sug-note">${esc(x.note)}</div>` : ''}</div>`
+      : '<div class="sug-st wait">⏳ Na čekanju</div>';
+    const M = sug.mine;
+    const mine = M && M.length ? `<h3 style="margin:18px 0 6px">Moji prijedlozi</h3>
+      <ul class="sug-list mine">${M.map(x => `<li class="${x.fresh ? 'fresh' : ''}">
+        <div class="muted"><span class="tag">${sugKind(x.kind)}</span> ${dt(x.at)} · #${x.id}</div>
+        ${x.title ? `<div class="sug-h">${esc(x.title)}</div>` : ''}
+        <div class="sug-t">${esc(x.text)}</div>
+        ${status(x)}
+      </li>`).join('')}</ul>` : '';
     let adm = '';
     if (u.admin) {
       const L = sug.list;
-      const dt = t => new Date(t).toLocaleString('hr-HR', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' });
       adm = `<h3 style="margin:18px 0 6px">Primljeni prijedlozi</h3>
         ${!L ? '<p class="muted">Učitavam…</p>' : !L.length ? '<p class="muted">Još nema prijedloga.</p>' : `<ul class="sug-list">${L.map(x => `<li class="${x.done ? 'done' : ''}">
           <div class="muted"><span class="tag">${sugKind(x.kind)}</span> <b>${esc(x.uname)}</b> · ${dt(x.at)} · #${x.id}</div>
           ${x.title ? `<div class="sug-h">${esc(x.title)}</div>` : ''}
           <div class="sug-t">${esc(x.text)}</div>
+          ${x.done ? status(x) : ''}
           <div class="row"><button class="ghost small" data-sdone="${x.id}" data-v="${x.done ? 0 : 1}">${x.done ? '↩ Vrati' : '✓ Riješeno'}</button><button class="ghost small" data-sdel="${x.id}">🗑 Obriši</button></div>
         </li>`).join('')}</ul>`}`;
     }
     return `<h2>💡 Kutija za prijedloge</h2>
       <p class="muted" style="margin-top:0">Što bi se još moglo napraviti ili popraviti? Napiši ideju.</p>
-      ${form}${adm}`;
+      ${form}${mine}${adm}`;
   }
   function bindSug(el) {
     const f = el.querySelector('#sugForm'), ta = el.querySelector('#sugText');
@@ -3067,7 +3088,13 @@
     };
     const more = el.querySelector('#sugMore'); if (more) more.onclick = () => { sug.sent = false; render(); };
     const lg = el.querySelector('#sugLogin'); if (lg) lg.onclick = () => { acc.err = ''; modal = 'account'; render(); };
-    el.querySelectorAll('[data-sdone]').forEach(b => b.onclick = () => net.send({ type: 'sugDone', id: +b.dataset.sdone, done: b.dataset.v === '1' }));
+    el.querySelectorAll('[data-sdone]').forEach(b => b.onclick = () => {
+      if (b.dataset.v !== '1') return net.send({ type: 'sugDone', id: +b.dataset.sdone, done: false });
+      // kratka bilješka koju vidi autor prijedloga (nije obavezna)
+      const note = window.prompt('Bilješka za autora (nije obavezna), npr. „Dodano u kviz“:', '');
+      if (note === null) return;
+      net.send({ type: 'sugDone', id: +b.dataset.sdone, done: true, note, ver: VER.VERSION });
+    });
     el.querySelectorAll('[data-sdel]').forEach(b => b.onclick = () => { if (window.confirm('Obrisati prijedlog #' + b.dataset.sdel + '?')) net.send({ type: 'sugDel', id: +b.dataset.sdel }); });
   }
 

@@ -88,14 +88,60 @@ function req(port, method, path, auth, body) {
   assert.strictEqual((await req(port, 'POST', '/api/prijedlozi/seen', 'krivo')).code, 401);
   console.log('API ok');
 
-  // admin označi riješeno i obriše
-  adm.send({ type: 'sugDone', id, done: true });
-  assert.strictEqual((await adm.until(m => m.type === 'sugList')).list[0].done, true);
+  // autor vidi svoje prijedloge, za sada na čekanju; drugi ih ne vidi
+  a.send({ type: 'sugMine' });
+  let mine = await a.until(m => m.type === 'sugMine');
+  assert.strictEqual(mine.list.length, 1); assert.strictEqual(mine.list[0].done, false);
+  assert.strictEqual(mine.list[0].uname, undefined);
+  g.send({ type: 'sugMine' });
+  assert.match((await g.until(m => m.type === 'error')).msg, /Prijavi se/);
+  adm.send({ type: 'sugMine' });
+  assert.strictEqual((await adm.until(m => m.type === 'sugMine')).list.length, 0);
+
+  // automatski pregled označi riješeno preko API-ja (s bilješkom i verzijom)
+  assert.strictEqual((await req(port, 'POST', '/api/prijedlozi/done', 'krivo', { id })).code, 401);
+  assert.strictEqual((await req(port, 'POST', '/api/prijedlozi/done', TOKEN, { id: 999 })).code, 404);
+  assert.strictEqual((await req(port, 'POST', '/api/prijedlozi/done', TOKEN, { id, version: 'x; drop' })).code, 400);
+  r = await req(port, 'POST', '/api/prijedlozi/done', TOKEN, { id, note: 'Dodan belot\u0007 u izbornik', version: '1.41.0' });
+  assert.strictEqual(r.code, 200);
+  assert.strictEqual(r.json.suggestion.done, true); assert.strictEqual(r.json.suggestion.ver, '1.41.0');
+  assert.strictEqual(r.json.suggestion.note, 'Dodan belot u izbornik');
+  // autor (online) odmah dobije značku na izborniku, admin novi popis
+  assert.strictEqual((await a.until(m => m.type === 'account' && m.user && m.user.sugRes === 1)).user.sugRes, 1);
+  const al = await adm.until(m => m.type === 'sugList');
+  assert.strictEqual(al.list[0].done, true); assert.strictEqual(al.list[0].note, 'Dodan belot u izbornik');
+  r = await req(port, 'GET', '/api/prijedlozi?since=0', TOKEN);
+  assert.strictEqual(r.json.suggestions[0].done, true); assert.strictEqual(r.json.suggestions[0].ver, '1.41.0');
+  // autor otvori svoje prijedloge: vidi riješeno, značka nestane
+  a.send({ type: 'sugMine' });
+  mine = await a.until(m => m.type === 'sugMine');
+  assert.strictEqual(mine.list[0].done, true); assert.strictEqual(mine.list[0].fresh, true);
+  assert.strictEqual(mine.list[0].ver, '1.41.0'); assert.ok(mine.list[0].doneAt > 0);
+  assert.strictEqual((await a.until(m => m.type === 'account' && m.user)).user.sugRes, 0);
+  a.send({ type: 'sugMine' });
+  assert.strictEqual((await a.until(m => m.type === 'sugMine')).list[0].fresh, false);
+  console.log('riješeno preko API-ja, autor vidi ok');
+
+  // admin vrati pa ponovno označi (iz aplikacije, bilješka bez verzije)
+  adm.send({ type: 'sugDone', id, done: false });
+  let x = (await adm.until(m => m.type === 'sugList')).list[0];
+  assert.strictEqual(x.done, false); assert.strictEqual(x.note, undefined);
+  adm.send({ type: 'sugDone', id, done: true, note: 'Gotovo', ver: 'krivo' });
+  x = (await adm.until(m => m.type === 'sugList')).list[0];
+  assert.strictEqual(x.done, true); assert.strictEqual(x.note, 'Gotovo'); assert.strictEqual(x.ver, '');
+  a.send({ type: 'sugDone', id, done: false });
+  assert.match((await a.until(m => m.type === 'error')).msg, /admin/);
+  // i done:false preko API-ja
+  r = await req(port, 'POST', '/api/prijedlozi/done', TOKEN, { id, done: false });
+  assert.strictEqual(r.json.suggestion.done, false);
+  console.log('admin riješeno/vrati ok');
+
+  // brisanje
   a.send({ type: 'sugDel', id });
   assert.match((await a.until(m => m.type === 'error')).msg, /admin/);
   adm.send({ type: 'sugDel', id });
-  assert.strictEqual((await adm.until(m => m.type === 'sugList')).list.length, 0);
-  console.log('admin riješeno/brisanje ok');
+  assert.strictEqual((await adm.until(m => m.type === 'sugList' && m.list.length === 0)).list.length, 0);
+  console.log('admin brisanje ok');
 
   for (const c of [a, g, adm]) c.ws.close();
   process.exit(0);

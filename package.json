@@ -1,6 +1,6 @@
 {
   "name": "briskula",
-  "version": "2.2.0",
+  "version": "2.3.0",
   "description": "Briškula online",
   "main": "server/index.js",
   "scripts": {

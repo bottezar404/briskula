@@ -7457,7 +7457,7 @@
     'ist|Tony Cetinski|Umirem sto puta dnevno||znam da je kasno, al’|trebaš mi|volim te|čekam te|zovem te',
     'ist|Tony Cetinski|Ljubav i bol||Spavaju svi, svi osim nas,|daleko si|blizu si|tu si|sami smo',
     'ist|Tony Cetinski|Ljubav i bol||Ljubav i bol samo za tebe, duga je|noć|zima|cesta|priča',
-    // prijedlog #19 (v2.2.0): veliki domaći hitovi umjesto nepoznatih pjesama
+    // prijedlog #19 (v2.3.0): veliki domaći hitovi umjesto nepoznatih pjesama
     'dom|Severina|Italiana||svi smo na nogama kad krene|muzika|zabava|pjesma|noć',
     'dom|Severina|Italiana||nađi nekog za sebe i ljubi se|satima|danima|noćima|do zore',
     'dom|Severina|Moja štikla||kuc, kuc, kucaj nekoj|drugoj|trećoj|curi|susjedi',
@@ -7498,7 +7498,7 @@
     'ist|Alen Vitasović|Srebrni lancun||Tamaris se jednako|zeleni',
     'ist|Tony Cetinski|Ja sam zaljubljen||Kad te vidim kiša|prestane',
     'ist|Alen Vitasović|Da se ne zatare||Zakantajmo po starinsku, trajna nina|nena',
-    // prijedlozi #17 i #19 (v2.2.0): više pitanja na pisanje da se ne ponavljaju
+    // prijedlozi #17 i #19 (v2.3.0): više pitanja na pisanje da se ne ponavljaju
     'dom|Severina|Italiana||Ma popij dovoljno, tugu|zaboravi',
     'dom|Severina|Moja štikla||Šojčice, djevojčice, daj, obuci|čarapice',
     'dom|Severina|Grad bez ljudi||Vidjela sam snijeg u|maju|svibnju',

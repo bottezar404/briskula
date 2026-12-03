@@ -1,4 +1,4 @@
-/* Briškula – klijent */
+/* AmiGames (Briškula i ostale igre) – klijent */
 (function () {
   'use strict';
   const E = window.BriskulaEngine, B = window.BriskulaBot, Art = window.CardArt;
@@ -965,7 +965,7 @@
     const keep = [...$app.querySelectorAll('.gate input[id]')].map(i => [i.id, i.value]);
     const focus = $app.contains(document.activeElement) && document.activeElement.id;
     $app.innerHTML = `<div class="menu gate">
-      <div class="logo"><div class="fan">${fan}</div><h1>Briškula</h1></div>
+      <div class="logo"><div class="fan">${fan}</div><h1>AmiGames</h1></div>
       <p class="gate-sub">Briškula, trešeta, poker, šah, Čovječe ne ljuti se, kviz i Skakavac. Igraj protiv botova ili online s prijateljima.</p>
       <div class="panel gate-box">${body}</div>
       ${gate.wait ? '' : `<p class="muted gate-note">${reg ? 'Ne treba e-mail: samo korisničko ime i lozinka. Na računu ti se pamte ime, avatar, statistika, dukati i prijatelji, na svakom uređaju.' : 'Za igru je potreban račun. Nemaš ga? Odaberi „Novi račun”, gotovo je za pola minute.'}</p>`}
@@ -1016,7 +1016,7 @@
     const fan = ['kupe-1', 'spade-13', 'dinari-3', 'bate-12'].map((c, i) => `<div style="transform: rotate(${(i - 1.5) * 12}deg) translateY(${Math.abs(i - 1.5) * 6}px)">${Art.face(c)}</div>`).join('');
     const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) && !window.navigator.standalone;
     $app.innerHTML = `<div class="menu home">
-      <div class="logo"><div class="fan">${fan}</div><h1>Briškula</h1></div>
+      <div class="logo"><div class="fan">${fan}</div><h1>AmiGames</h1></div>
       ${lobbyBtn('lobbyBtn', 'ghost lobby-main')}
       <div class="panel profile">
         <h2 class="desk-only">Igrač</h2>
@@ -1175,7 +1175,7 @@
     const sh = $app.querySelector('#share');
     if (sh) sh.onclick = async () => {
       const url = link();
-      if (navigator.share) { try { await navigator.share({ title: 'Briškula', text: (r.tour ? 'Dođi na turnir (briškula, trešeta, poker)' : (r.kind === 'sah' ? 'Dođi na partiju šaha' : r.kind === 'covjece' || r.kind === 'kviz' ? 'Dođi igrati ' + KIND_NAMES[r.kind] : 'Dođi na partiju ' + ({ treseta: 'trešete', poker: 'pokera' }[r.kind] || 'briškule'))) + '! Kod: ' + r.code, url }); return; } catch { } }
+      if (navigator.share) { try { await navigator.share({ title: 'AmiGames', text: (r.tour ? 'Dođi na turnir (briškula, trešeta, poker)' : (r.kind === 'sah' ? 'Dođi na partiju šaha' : r.kind === 'covjece' || r.kind === 'kviz' ? 'Dođi igrati ' + KIND_NAMES[r.kind] : 'Dođi na partiju ' + ({ treseta: 'trešete', poker: 'pokera' }[r.kind] || 'briškule'))) + '! Kod: ' + r.code, url }); return; } catch { } }
       try { await navigator.clipboard.writeText(url); toast('Link kopiran'); } catch { toast(url); }
     };
     $app.querySelectorAll('[data-seat]').forEach(b => b.onclick = () => ctrl.send({ type: 'seat', seat: +b.dataset.seat }));

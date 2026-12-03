@@ -1,4 +1,4 @@
-/* Briškula online – HTTP + WebSocket server */
+/* AmiGames (Briškula online) – HTTP + WebSocket server */
 'use strict';
 const http = require('http');
 const fs = require('fs');
@@ -1672,7 +1672,7 @@ setInterval(() => {
 // Render (i ostali) šalju SIGTERM prije gašenja: zapiši sve u bazu
 process.once('SIGTERM', () => { ACC.flush().finally(() => process.exit(0)); setTimeout(() => process.exit(0), 4000).unref(); });
 
-server.listen(PORT, () => { console.log('Briškula server na http://localhost:' + PORT); TG.init(); });
+server.listen(PORT, () => { console.log('AmiGames server na http://localhost:' + PORT); TG.init(); });
 server.accounts = ACC;
 server.telegram = TG;
 server.kvRooms = KV_ROOMS;

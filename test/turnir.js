@@ -1,6 +1,7 @@
 // Turnir: bodovanje po mjestu i cijeli turnir online (briškula → trešeta → poker) s botovima
 'use strict';
 process.env.PORT = 0; process.env.BRK_PACE_SCALE = '0.002';
+if (!process.env.DATABASE_URL) process.env.BRK_DATA_FILE = ':memory:';
 const assert = require('assert');
 const TR = require('../public/turnir.js');
 
@@ -52,6 +53,7 @@ const server = require('../server/index.js');
   const until = (f, ms) => new Promise((res, rej) => { const tm = setTimeout(() => rej(new Error('timeout ' + JSON.stringify(last && last.tour))), ms || 60000); waiters.push(m => f(m) ? (clearTimeout(tm), res(m), true) : false); });
   await new Promise(r => ws.on('open', r));
   send({ type: 'hello', name: 'Ivan' });
+  send({ type: 'register', uname: 't' + Math.random().toString(36).slice(2, 12), pass: 'tajna123' }); // samo za prijavljene
   send({ type: 'create', mode: 3, kind: 'turnir', target: 21, turnTime: 0 });
   const lob = await until(m => m.code);
   assert(lob.tour && lob.kind === 'briskula');

@@ -544,8 +544,8 @@ label.upload:active { transform: scale(.98); }
 .acc-row .badge, .friends .badge { position: absolute; top: -6px; right: -4px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--red); color: #fff; font-size: 11px; font-weight: 800; line-height: 18px; text-align: center; box-shadow: 0 0 0 2px var(--felt2); }
 .center-row { justify-content: center; flex-wrap: wrap; }
 .center-row > * { flex: 0 0 auto; }
-.modal .err { color: #ffb4a8; background: rgba(184,50,42,.25); border-radius: 8px; padding: 7px 10px; margin: 8px 0 0; font-size: 14px; }
-.modal .warn { color: #ffe3a3; background: rgba(229,199,122,.14); border-radius: 8px; padding: 7px 10px; font-size: 13px; }
+.modal .err, .gate .err { color: #ffb4a8; background: rgba(184,50,42,.25); border-radius: 8px; padding: 7px 10px; margin: 8px 0 0; font-size: 14px; }
+.modal .warn, .gate .warn { color: #ffe3a3; background: rgba(229,199,122,.14); border-radius: 8px; padding: 7px 10px; font-size: 13px; }
 .modal form.stack { margin-bottom: 10px; }
 .modal h3 { font-size: 15px; color: var(--gold); margin: 14px 0 4px; }
 .acc-head { display: flex; gap: 14px; align-items: center; margin: 4px 0 10px; }
@@ -1268,3 +1268,16 @@ body.sk-on #app { padding: 0; }
   .sah-side .signals button { font-size: 15px; padding: 6px 10px; }
 }
 .sah-promo button.small { background: rgba(0,0,0,.12); color: var(--ink); align-self: stretch; }
+
+/* ---------- ekran za prijavu (igra je samo za prijavljene) ---------- */
+.menu.gate { display: flex; flex-direction: column; justify-content: center; padding-top: max(14px, 4vh); }
+.gate .logo { margin-bottom: 6px; }
+.gate-sub { text-align: center; margin: 0 auto 16px; max-width: 400px; font-size: 15px; line-height: 1.45; opacity: .85; }
+.gate-box { padding: 18px; }
+.gate-box h2 { font-size: 20px; text-align: center; margin-bottom: 12px; }
+.gate-box .stack { margin-top: 4px; }
+.gate-box button[type=submit] { width: 100%; margin-top: 2px; }
+.gate-inv { background: rgba(229,199,122,.14); border: 1px solid rgba(229,199,122,.4); border-radius: 12px; padding: 10px 12px; margin: 0 0 14px; font-size: 14px; line-height: 1.4; }
+.gate-wait { text-align: center; margin: 18px 0; opacity: .8; }
+.gate-note { text-align: center; line-height: 1.45; margin: 0 4px 12px; }
+.gate .warn { margin: 12px 0 0; }

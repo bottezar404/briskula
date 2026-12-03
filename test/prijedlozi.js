@@ -46,7 +46,7 @@ function req(port, method, path, auth, body) {
 
   // gost ne može poslati
   g.send({ type: 'sugSend', text: 'Dodajte belot molim vas' });
-  assert.match((await g.until(m => m.type === 'error')).msg, /Prijavi se/);
+  await g.until(m => m.type === 'needLogin');
   // prekratko
   a.send({ type: 'sugSend', text: 'ab' });
   assert.match((await a.until(m => m.type === 'error')).msg, /prekratak/);
@@ -94,7 +94,7 @@ function req(port, method, path, auth, body) {
   assert.strictEqual(mine.list.length, 1); assert.strictEqual(mine.list[0].done, false);
   assert.strictEqual(mine.list[0].uname, undefined);
   g.send({ type: 'sugMine' });
-  assert.match((await g.until(m => m.type === 'error')).msg, /Prijavi se/);
+  await g.until(m => m.type === 'needLogin' && g.msgs.filter(x => x.type === 'needLogin').length >= 2);
   adm.send({ type: 'sugMine' });
   assert.strictEqual((await adm.until(m => m.type === 'sugMine')).list.length, 0);
 

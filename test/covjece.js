@@ -2,6 +2,7 @@
 // botovi odigraju partije do kraja, i online partija preko servera (s istekom vremena).
 'use strict';
 process.env.PORT = 0; process.env.BRK_PACE_SCALE = '0.01'; process.env.BRK_TURN_SCALE = '0.01';
+if (!process.env.DATABASE_URL) process.env.BRK_DATA_FILE = ':memory:';
 const assert = require('assert');
 const C = require('../public/covjece.js');
 const CB = require('../public/covjece-bot.js');
@@ -76,7 +77,11 @@ function client(port, name, auto) {
   });
   c.send = m => ws.send(JSON.stringify(m));
   c.until = (f, ms) => new Promise((res, rej) => { const t = setTimeout(() => rej(new Error('timeout')), ms || 20000); c.waiters.push(m => f(m) ? (clearTimeout(t), res(m), true) : false); });
-  c.open = new Promise(r => ws.on('open', () => { c.send({ type: 'hello', name }); r(); }));
+  // igra je samo za prijavljene: svaki testni igrač napravi račun
+  c.open = new Promise(r => {
+    ws.on('open', () => { c.send({ type: 'hello', name }); c.send({ type: 'register', uname: 't' + Math.random().toString(36).slice(2, 12), pass: 'tajna123' }); });
+    ws.on('message', d => { const m = JSON.parse(d); if (m.type === 'account' && m.user) r(); });
+  });
   return c;
 }
 (async () => {

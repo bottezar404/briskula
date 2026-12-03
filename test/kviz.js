@@ -284,7 +284,8 @@ const wrong = (q, k) => q.type === 'w' ? 't:krivo' + k : 'a:' + ((q.ans + k) % 4
 // ---------- online ----------
 const WebSocket = require('ws');
 const server = require('../server/index.js');
-function client(port, name, auto) {
+// login === false: račun se napravi kasnije u testu (inače odmah, jer je igra samo za prijavljene)
+function client(port, name, auto, login) {
   const ws = new WebSocket(`ws://localhost:${port}/ws`);
   const c = { ws, room: null, waiters: [], auto, answered: new Set() };
   ws.on('message', d => {
@@ -296,7 +297,10 @@ function client(port, name, auto) {
   });
   c.send = m => ws.send(JSON.stringify(m));
   c.until = (f, ms) => new Promise((res, rej) => { const t = setTimeout(() => rej(new Error('timeout')), ms || 20000); c.waiters.push(m => f(m) ? (clearTimeout(t), res(m), true) : false); });
-  c.open = new Promise(r => ws.on('open', () => { c.send({ type: 'hello', name }); r(); }));
+  c.open = new Promise(r => {
+    ws.on('open', () => { c.send({ type: 'hello', name }); if (login === false) r(); else c.send({ type: 'register', uname: 't' + Math.random().toString(36).slice(2, 12), pass: 'tajna123' }); });
+    ws.on('message', d => { const m = JSON.parse(d); if (m.type === 'account' && m.user) r(); });
+  });
   return c;
 }
 (async () => {
@@ -331,7 +335,7 @@ function client(port, name, auto) {
   a.send({ type: 'leave' });
 
   // stalne sobe: popis, ulazak, dva igrača odgovaraju, izlazak
-  const c = client(port, 'Cvita', false), d = client(port, 'Dino', false);
+  const c = client(port, 'Cvita', false, false), d = client(port, 'Dino', false);
   await c.open; await d.open;
   const msgOf = (cl, type, f) => new Promise(res => { const h = x => { const m = JSON.parse(x); if (m.type === type && (!f || f(m))) { cl.ws.off('message', h); res(m); } }; cl.ws.on('message', h); });
   const reg = msgOf(c, 'account', m => m.user);
@@ -351,10 +355,10 @@ function client(port, name, auto) {
   c.send({ type: 'play', card: q.game.q.type === 'w' ? 't:Zagreb' : 'a:0' }); d.send({ type: 'play', card: q.game.q.type === 'w' ? 't:Split' : 'a:1' });
   const r1 = await c.until(m => m.game && m.game.stage === 'reveal');
   assert(r1.game.players.every(p => p.ans), 'oba odgovora');
-  // prijavljena Cvita odmah vidi bodove na računu, gost Dino ih nema
+  // bodovi s pitanja odmah su na računu
   const myPts = r1.game.players[0].ans.ok ? r1.game.players[0].ans.pts : 0;
   assert.strictEqual(r1.seats[0].kvPts, myPts, 'bodovi s pitanja su na računu');
-  assert.strictEqual(r1.seats[1].kvPts, undefined, 'gost ne skuplja');
+  assert.strictEqual(r1.seats[1].kvPts, r1.game.players[1].ans.ok ? r1.game.players[1].ans.pts : 0, 'i Dino skuplja');
   const top = msgOf(c, 'kvTop');
   c.send({ type: 'kvTop' });
   const T = await top;
@@ -363,10 +367,19 @@ function client(port, name, auto) {
   const topCat = msgOf(d, 'kvTop');
   d.send({ type: 'kvTop', cat: 'hrv' });
   const T2 = await topCat;
-  assert.strictEqual(T2.cat, 'hrv'); assert.strictEqual(T2.guest, true); assert.strictEqual(T2.me, null);
-  // gost ne vidi imena ni avatare na ljestvici, samo "Igrač 1", "Igrač 2"...
+  assert.strictEqual(T2.cat, 'hrv'); assert.strictEqual(T2.guest, false);
   if (myPts) assert(T2.top.length > 0, 'ljestvica nije prazna');
-  assert(T2.top.every(x => !x.uname && x.name === 'Igrač ' + x.rank && !x.av.startsWith('i:')), 'gost vidi samo Igrač N');
+  // bez prijave nema ni ljestvice ni ulaska u sobu
+  const g = client(port, 'Gost', false, false);
+  await g.open;
+  const nl = msgOf(g, 'needLogin');
+  g.send({ type: 'kvTop', cat: 'hrv' });
+  await nl;
+  const nl2 = msgOf(g, 'needLogin');
+  g.send({ type: 'join', code: 'KV-HRV' });
+  await nl2;
+  assert.strictEqual(server.kvRooms.get('hrv').members.length, 2, 'gost nije ušao u sobu');
+  g.ws.close();
   const topDay = msgOf(d, 'kvTop');
   d.send({ type: 'kvTop', cat: 'day' });
   const T3 = await topDay;
@@ -399,7 +412,7 @@ function client(port, name, auto) {
   console.log('kviz stalne sobe online ok');
 
   // sam/a u praznoj sobi: kraj kruga se upiše u statistiku (vježba, sekcija "botovi") s vremenom igranja i dukatima
-  const e = client(port, 'Eni', true);
+  const e = client(port, 'Eni', true, false);
   await e.open;
   const regE = msgOf(e, 'account', m => m.user);
   e.send({ type: 'register', uname: 'eni_' + Date.now().toString(36), pass: 'tajna123' });

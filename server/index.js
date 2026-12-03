@@ -1055,12 +1055,9 @@ function userCard(uid) {
   const cos = ACC.cosOf(u);
   return Object.assign({ id: u.id, name: u.name || u.uname, uname: u.uname, av }, cos ? { cos } : {});
 }
-// tko je online: prijavljeni (po računu) + broj gostiju (po vezi)
+// tko je online: prijavljeni (po računu); gostiju više nema (bez prijave se ne može igrati)
 function lobbyWho() {
-  const ids = [...online.keys()].filter(isOnline);
-  let guests = 0;
-  for (const c of clients.values()) if (c.ws && !c.uid) guests++;
-  return { who: ids, guests };
+  return { who: [...online.keys()].filter(isOnline), guests: 0 };
 }
 function lobbyUsers(c, ids) {
   const users = {};
@@ -1278,7 +1275,14 @@ function accountMessage(m, token, c, ws, ip) {
       if (r) broadcast(r);
       return;
     }
-    case 'logout': if (c.sess) ACC.logout(c.sess); detach(token, c); send(ws, { type: 'account', user: null, friends: [] }); return;
+    case 'logout': {
+      if (c.sess) ACC.logout(c.sess);
+      detach(token, c);
+      const inRoom = c.room || c.kvRoom || c.watch;
+      if (inRoom) { leaveCurrent(token); send(ws, { type: 'left' }); }
+      send(ws, { type: 'account', user: null, friends: [] });
+      return;
+    }
     case 'account': if (u) send(ws, accountMsg(u, c)); return;
     case 'password': {
       if (!u) return;
@@ -1295,6 +1299,7 @@ function accountMessage(m, token, c, ws, ip) {
         const tc = clients.get(tk);
         if (!tc) continue;
         detach(tk, tc);
+        leaveCurrent(tk);
         if (tc.ws) send(tc.ws, { type: 'account', user: null, friends: [], expired: true });
       }
       send(ws, { type: 'adminReset', uname: t.uname, pass });
@@ -1410,6 +1415,8 @@ function accountMessage(m, token, c, ws, ip) {
 }
 const ACCOUNT_MSGS = new Set(['skokEnd', 'register', 'login', 'logout', 'account', 'password', 'friendAdd', 'friendAccept', 'friendRemove', 'invite', 'stat', 'adminReset', 'history', 'game', 'userInfo', 'shopBuy', 'shopEquip', ...DM_MSGS, ...SUG_MSGS]);
 
+const GUEST_MSGS = new Set(['register', 'login', 'logout', 'profile', 'setName']);
+
 wss.on('connection', (ws, req) => {
   let token = null;
   const ip = ipOf(req);
@@ -1426,24 +1433,30 @@ wss.on('connection', (ws, req) => {
       setProfile(c, { av: m.av, img: m.img });
       clients.set(token, c);
       send(ws, { type: 'welcome', token });
-      const r = c.room && rooms.get(c.room);
-      if (r && seatOf(r, token) >= 0) { broadcast(r); schedule(r); }
-      else c.room = null;
-      const kr = c.kvRoom && KV_ROOMS.get(c.kvRoom);
-      if (kr && kr.members.includes(token)) kvrBroadcast(kr); else c.kvRoom = null;
-      const wr = c.watch && rooms.get(c.watch);
-      if (wr && wr.game && wr.watchers.has(token)) send(ws, roomView(wr, token));
-      else if (c.watch) { c.watch = null; send(ws, { type: 'watchEnd', msg: 'Partija koju si gledao/la je završila.' }); }
-      // prijavljeni korisnik (token sesije iz preglednika)
-      if (m.auth) ACC.ready.then(() => {
-        const u = ACC.bySession(m.auth);
+      // igra je samo za prijavljene: tek kad se provjeri prijava (token sesije iz preglednika),
+      // igrač se vraća u svoju sobu; bez prijave se izbacuje iz svega i čeka na ekranu za prijavu
+      const done = u => {
         if (c.ws !== ws) return;
-        if (!u) { detach(token, c); return send(ws, { type: 'account', user: null, friends: [], expired: true }); }
+        if (!u) {
+          detach(token, c);
+          if (c.room || c.kvRoom || c.watch) { leaveCurrent(token); c.room = null; c.kvRoom = null; c.watch = null; }
+          return send(ws, { type: 'account', user: null, friends: [], expired: !!m.auth });
+        }
         attach(token, c, u, m.auth);
         profileFromUser(c, u); // ime i avatar s računa, ne stari s ovog uređaja
         send(ws, accountMsg(u, c, true));
-      });
-      else detach(token, c);
+        const r = c.room && rooms.get(c.room);
+        if (r && seatOf(r, token) >= 0) { broadcast(r); schedule(r); }
+        else c.room = null;
+        const kr = c.kvRoom && KV_ROOMS.get(c.kvRoom);
+        if (kr && kr.members.includes(token)) kvrBroadcast(kr); else c.kvRoom = null;
+        const wr = c.watch && rooms.get(c.watch);
+        if (wr && wr.game && wr.watchers.has(token)) send(ws, roomView(wr, token));
+        else if (c.watch) { c.watch = null; send(ws, { type: 'watchEnd', msg: 'Partija koju si gledao/la je završila.' }); }
+      };
+      if (!m.auth) done(null);
+      else if (ACC.isReady()) done(ACC.bySession(m.auth)); // odmah, da poruke koje stignu iza "hello" već vide prijavu
+      else ACC.ready.then(() => done(ACC.bySession(m.auth)));
       presenceSoon();
       return;
     }
@@ -1451,6 +1464,8 @@ wss.on('connection', (ws, req) => {
     const c = clients.get(token);
     const r = c.room ? rooms.get(c.room) : null;
     const err = msg => send(ws, { type: 'error', msg });
+    // bez prijave se ne smije ništa osim prijave/registracije (i imena/avatara za novi račun)
+    if (!c.uid && !GUEST_MSGS.has(m.type)) return send(ws, { type: 'needLogin' });
     if (LOBBY_MSGS.has(m.type)) return lobbyMessage(m, c, ws);
     if (m.type === 'kvList') { c.kvList = !m.off; if (c.kvList) send(ws, kvListMsg()); return; }
     if (m.type === 'kvTop') return send(ws, kvTopMsg(c, m.cat));

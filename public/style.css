@@ -1143,6 +1143,13 @@ body.sk-on #app { padding: 0; }
 .sug-kinds { flex-wrap: wrap; }
 .sug-kinds button { flex: 1 1 45%; font-size: 14px; }
 .sug-list .sug-h { font-weight: 700; margin-top: 4px; }
+.sug-list .sug-st { font-size: 13px; margin-top: 2px; }
+.sug-list .sug-st.ok { color: #7ee08a; }
+.sug-list .sug-st.wait { opacity: .7; }
+.sug-list .sug-note { color: inherit; opacity: .9; font-style: italic; margin-top: 2px; overflow-wrap: anywhere; }
+.sug-list.mine li { opacity: 1; }
+.sug-list li.fresh { outline: 2px solid #7ee08a; }
+.sugline button.sug-res { opacity: 1; color: #7ee08a; font-weight: 700; }
 
 /* ---------- partije uživo (gledanje) ---------- */
 .live-btn { width: 100%; display: flex; align-items: center; justify-content: center; gap: 6px; }

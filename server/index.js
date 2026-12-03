@@ -932,7 +932,7 @@ function accountMsg(u, c, withImg) {
   const fv = friendsView(u, c);
   return {
     type: 'account', storage: ACC.kind,
-    user: Object.assign({ id: u.id, uname: u.uname, name: u.name, av: u.av, stats: u.stats, chips: ACC.chipsOf(u), refills: u.refills || 0, chipsLast: u.chipsLast || null, lobbyAdmin: isAdmin(u), admin: isAppAdmin(u), sugN: isAppAdmin(u) ? ACC.sugGet().m.filter(s => !s.done).length : 0, tempPass: !!u.tempPass, kviz: ACC.kvizOf(u), skok: ACC.skokOf(u), duk: ACC.dukOf(u), dukLast: u.dukLast || null, kvWin: u.kvWin || null, inv: ACC.invOf(u), eq: ACC.eqOf(u) }, withImg ? { img: u.img } : {}),
+    user: Object.assign({ id: u.id, uname: u.uname, name: u.name, av: u.av, stats: u.stats, chips: ACC.chipsOf(u), refills: u.refills || 0, chipsLast: u.chipsLast || null, lobbyAdmin: isAdmin(u), admin: isAppAdmin(u), sugN: isAppAdmin(u) ? ACC.sugGet().m.filter(s => !s.done).length : 0, sugRes: ACC.sugNews(u.id), tempPass: !!u.tempPass, kviz: ACC.kvizOf(u), skok: ACC.skokOf(u), duk: ACC.dukOf(u), dukLast: u.dukLast || null, kvWin: u.kvWin || null, inv: ACC.invOf(u), eq: ACC.eqOf(u) }, withImg ? { img: u.img } : {}),
     friends: fv.list, imgs: fv.imgs,
   };
 }
@@ -1127,6 +1127,8 @@ const LOBBY_MSGS = new Set(['lobbyOpen', 'lobbyClose', 'lobbySend', 'lobbyDel', 
 // Automatski pregled (npr. Claude svakih 6 h) čita nove prijedloge preko HTTP-a:
 //   GET  /api/prijedlozi[?since=ID]   -> prijedlozi s id > since (zadano: > zadnji označeni kao pročitan)
 //   POST /api/prijedlozi/seen  {"id": N} -> označi sve do N kao pročitane
+//   POST /api/prijedlozi/done  {"id": N, "done"?: true, "note"?: "...", "version"?: "1.41.0"}
+//        -> označi prijedlog riješenim (autor ga vidi kao ✅ riješen u svojim prijedlozima); done:false vraća
 // obavezno zaglavlje  Authorization: Bearer <SUGGEST_TOKEN>  (varijabla okoline na Renderu, barem 24 znaka).
 // Bez SUGGEST_TOKEN API ne postoji (404).
 const SUG_MIN = 5, SUG_LEN = 1000, SUG_GAP = 30000, SUG_DAY = 10;
@@ -1138,7 +1140,20 @@ function cleanSug(s) {
 }
 // vrste prijedloga ("ticket"): greška, nova igra, poboljšanje, ostalo
 const SUG_KINDS = ['bug', 'igra', 'bolje', 'ostalo'];
-const sugView = s => ({ id: s.id, uname: s.u, kind: s.k || 'ostalo', title: s.h || '', text: s.t, at: s.at, done: !!s.done });
+const sugView = s => Object.assign({ id: s.id, uname: s.u, kind: s.k || 'ostalo', title: s.h || '', text: s.t, at: s.at, done: !!s.done },
+  s.done ? { doneAt: s.dat || null, note: s.dn || '', ver: s.dv || '' } : {});
+// što autor vidi o svom prijedlogu
+const sugMineView = s => Object.assign({ id: s.id, kind: s.k || 'ostalo', title: s.h || '', text: s.t, at: s.at, done: !!s.done },
+  s.done ? { doneAt: s.dat || null, note: s.dn || '', ver: s.dv || '', fresh: !s.ok } : {});
+const SUG_VER = /^\d{1,3}\.\d{1,3}\.\d{1,3}$/;
+/** označi riješeno/vrati; javi autoru (značka na izborniku) i adminima */
+function sugSetDone(id, done, info) {
+  const s = ACC.sugDone(id, done, info);
+  if (!s) return null;
+  pushAccount(s.f);
+  for (const [tk, oc] of clients) if (oc.ws && oc.uid && isAppAdmin(ACC.user(oc.uid))) send(oc.ws, sugListMsg());
+  return s;
+}
 function sugListMsg() {
   const d = ACC.sugGet();
   return { type: 'sugList', list: d.m.slice().reverse().map(sugView) };
@@ -1163,14 +1178,29 @@ function sugMessage(m, c, ws, u) {
       return;
     }
     case 'sugList': if (!isAppAdmin(u)) return err('Prijedloge vidi samo admin.'); return send(ws, sugListMsg());
-    case 'sugDel': case 'sugDone': {
+    case 'sugMine': {
+      if (!u) return err('Prijavi se da vidiš svoje prijedloge.');
+      const had = ACC.sugNews(u.id);
+      send(ws, { type: 'sugMine', list: ACC.sugMine(u.id).map(sugMineView) });
+      if (had) { ACC.sugAck(u.id); pushAccount(u.id); }
+      return;
+    }
+    case 'sugDel': {
       if (!isAppAdmin(u)) return err('To smije samo admin.');
-      if (m.type === 'sugDel') ACC.sugDel(+m.id); else ACC.sugDone(+m.id, !!m.done);
+      ACC.sugDel(+m.id);
       return send(ws, sugListMsg());
+    }
+    case 'sugDone': {
+      if (!isAppAdmin(u)) return err('To smije samo admin.');
+      const info = {};
+      if (m.note !== undefined) info.note = cleanChat(m.note, 200);
+      if (m.ver !== undefined) info.ver = SUG_VER.test(String(m.ver)) ? String(m.ver) : '';
+      if (!sugSetDone(+m.id, !!m.done, info)) send(ws, sugListMsg());
+      return;
     }
   }
 }
-const SUG_MSGS = new Set(['sugSend', 'sugList', 'sugDel', 'sugDone']);
+const SUG_MSGS = new Set(['sugSend', 'sugList', 'sugMine', 'sugDel', 'sugDone']);
 function sugAuth(req) {
   if (SUGGEST_TOKEN.length < 24) return false;
   const h = String(req.headers.authorization || '');
@@ -1193,16 +1223,26 @@ function sugApi(req, res, p) {
       seen: d.seen || 0, last: d.seq, since, count: items.length, suggestions: items,
     });
   }
-  if (p === '/api/prijedlozi/seen' && req.method === 'POST') {
-    let body = '';
-    req.on('data', ch => { body += ch; if (body.length > 1000) req.destroy(); });
-    req.on('end', () => {
-      let id; try { id = JSON.parse(body || '{}').id; } catch { return json(400, { error: 'bad json' }); }
-      if (!Number.isFinite(+id)) return json(400, { error: 'id required' });
-      json(200, { seen: ACC.sugSeen(+id) });
-    });
-    return;
-  }
+  const body = then => {
+    let b = '';
+    req.on('data', ch => { b += ch; if (b.length > 2000) req.destroy(); });
+    req.on('end', () => { let o; try { o = JSON.parse(b || '{}'); } catch { return json(400, { error: 'bad json' }); } then(o || {}); });
+  };
+  if (p === '/api/prijedlozi/seen' && req.method === 'POST') return body(o => {
+    if (!Number.isFinite(+o.id)) return json(400, { error: 'id required' });
+    json(200, { seen: ACC.sugSeen(+o.id) });
+  });
+  if (p === '/api/prijedlozi/done' && req.method === 'POST') return body(o => {
+    const id = Math.floor(+o.id);
+    if (!(id > 0)) return json(400, { error: 'id required' });
+    if (o.version !== undefined && o.version !== '' && !SUG_VER.test(String(o.version))) return json(400, { error: 'version must look like 1.41.0' });
+    const info = {};
+    if (o.note !== undefined) info.note = cleanChat(o.note, 200);
+    if (o.version !== undefined) info.ver = String(o.version || '');
+    const s = sugSetDone(id, o.done === undefined ? true : !!o.done, info);
+    if (!s) return json(404, { error: 'no such suggestion' });
+    json(200, { suggestion: Object.assign(sugView(s), { at: new Date(s.at).toISOString() }) });
+  });
   return json(404, { error: 'not found' });
 }
 let lastWho = '';

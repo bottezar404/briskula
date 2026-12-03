@@ -9,7 +9,8 @@
  *   (poruke u dm i lobby mogu imati re: { emoji: [uid] } – emoji reakcije)
  *   lobby       { seq, m: [{ id, f, t, at, code? }] }   (grupni chat za sve, zadnjih LOBBY_KEEP poruka)
  *   kvDaily     { d, hist: [{ d, uid, pts }] }   (dnevna nagrada kviza: d = zadnji obračunati dan, hist = zadnjih 30 pobjednika)
- *   sug         { seq, m: [{ id, f, u, t, at, k?, h?, done? }], seen }   (k = vrsta, h = naslov)   (kutija za prijedloge; vidi je samo admin,
+ *   sug         { seq, m: [{ id, f, u, t, at, k?, h?, done?, dat?, dn?, dv?, ok? }], seen }   (k = vrsta, h = naslov;
+ *                 dat/dn/dv = kada/bilješka/verzija rješenja, ok = autor je vidio da je riješeno)   (kutija za prijedloge; vidi je samo admin,
  *                 seen = id zadnjeg prijedloga koji je pročitao automatski pregled preko /api/prijedlozi)
  */
 'use strict';
@@ -464,12 +465,31 @@ function create(store) {
       d.m.splice(i, 1); store.put('sug', d);
       return true;
     },
-    sugDone(id, done) {
+    /** označi prijedlog riješenim (ili vrati): uz kratku bilješku i verziju u kojoj je riješen */
+    sugDone(id, done, info) {
       const d = store.get('sug'), s = d && d.m.find(x => x.id === id);
-      if (!s) return false;
-      if (done) s.done = 1; else delete s.done;
+      if (!s) return null;
+      if (done) {
+        if (!s.done) s.dat = Date.now();
+        s.done = 1;
+        if (info && info.note !== undefined) { if (info.note) s.dn = info.note; else delete s.dn; }
+        if (info && info.ver !== undefined) { if (info.ver) s.dv = info.ver; else delete s.dv; }
+      } else { delete s.done; delete s.dat; delete s.dn; delete s.dv; }
+      delete s.ok; // autor još nije vidio novo stanje
       store.put('sug', d);
-      return true;
+      return s;
+    },
+    /** prijedlozi koje je poslao korisnik (najnoviji prvi) */
+    sugMine: uid => api.sugGet().m.filter(s => s.f === uid).reverse(),
+    /** koliko riješenih prijedloga korisnik još nije vidio */
+    sugNews: uid => api.sugGet().m.filter(s => s.f === uid && s.done && !s.ok).length,
+    /** korisnik je vidio svoje riješene prijedloge */
+    sugAck(uid) {
+      const d = store.get('sug');
+      if (!d) return;
+      let ch = false;
+      for (const s of d.m) if (s.f === uid && s.done && !s.ok) { s.ok = 1; ch = true; }
+      if (ch) store.put('sug', d);
     },
     /** automatski pregled: zapamti do kojeg je prijedloga stigao */
     sugSeen(id) {

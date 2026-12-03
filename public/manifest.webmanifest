@@ -1,7 +1,7 @@
 {
-  "name": "AmiGames",
-  "short_name": "AmiGames",
-  "description": "AmiGames – briškula, trešeta, poker, šah, kviz i druge igre protiv botova ili online s prijateljima.",
+  "name": "Shuffle",
+  "short_name": "Shuffle",
+  "description": "Shuffle – briškula, trešeta, poker, šah, kviz i druge igre protiv botova ili online s prijateljima.",
   "lang": "hr",
   "start_url": "./",
   "scope": "./",

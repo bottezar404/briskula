@@ -7,6 +7,7 @@
 // test/version.js provjerava da se broj slaže s package.json.
 (function () {
   const NOTES = [
+    { v: '2.4.1', d: '2026-12-03', t: 'Stranica se sad zove Shuffle! Igre su iste, a ikonu na mobitelu dodaj ponovno da dobije novo ime.' },
     { v: '2.4.0', d: '2026-12-03', t: 'Nova igra: Križaljka! Svaki dan nova, ista za sve – riješi je što brže i usporedi vrijeme s ostalima na dnevnoj ljestvici.' },
     { v: '2.3.0', d: '2026-12-03', t: 'Nastavi stihove: 51 novo pitanje na pisanje i veliki hitovi (Severina, Gibonni, Grašo, Parni valjak, Prljavo…) umjesto nepoznatih.' },
     { v: '2.2.0', d: '2026-12-03', t: 'Stranica se sad zove AmiGames! Igre su iste kao i prije, a na mobitelu možeš ponovno dodati ikonu da dobije novo ime.' },

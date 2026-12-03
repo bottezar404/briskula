@@ -141,7 +141,7 @@ function create(hooks, env) {
     return !!r;
   }
 
-  const HELP = 'Ovaj bot ti javlja <b>poruke prijatelja</b> i <b>pozive na partiju</b> s <b>AmiGames</b> (' + esc(app.replace(/^https?:\/\//, '')) + ') kad nisi na stranici.\n\n'
+  const HELP = 'Ovaj bot ti javlja <b>poruke prijatelja</b> i <b>pozive na partiju</b> s <b>Shuffle</b> (' + esc(app.replace(/^https?:\/\//, '')) + ') kad nisi na stranici.\n\n'
     + '↩️ Na poruku prijatelja odgovori s <b>Reply</b> i odgovor mu stiže na stranicu. Ako samo napišeš poruku, ide onome tko ti je zadnji pisao.\n\n'
     + 'Obavijesti uključuješ i isključuješ na stranici u <b>Moj račun → Telegram</b>. Naredba /odspoji odspaja ovaj chat od računa.';
 
@@ -156,7 +156,7 @@ function create(hooks, env) {
         const k = codes.get(arg);
         codes.delete(arg);
         const u = k && Date.now() - k.t < CODE_TTL ? ACC.user(k.uid) : null;
-        if (!u) return say(chat, 'Ova poveznica je istekla. Na stranici otvori <b>Moj račun → Poveži Telegram</b> i pokušaj ponovno.', button('Otvori AmiGames', app + '/'));
+        if (!u) return say(chat, 'Ova poveznica je istekla. Na stranici otvori <b>Moj račun → Poveži Telegram</b> i pokušaj ponovno.', button('Otvori Shuffle', app + '/'));
         const prev = userByChat(chat);
         if (prev && prev.id !== u.id) unlink(prev);
         if (u.tg && u.tg.chat && String(u.tg.chat) !== String(chat)) { chatIndex().delete(String(u.tg.chat)); say(u.tg.chat, 'Tvoj račun <b>' + esc(u.uname) + '</b> sada je povezan s drugim Telegramom, pa ovdje više ne stižu obavijesti.'); }
@@ -168,7 +168,7 @@ function create(hooks, env) {
       }
       if (c === 'start' || c === 'pomoc' || c === 'help') {
         const u = userByChat(chat);
-        if (!u) return say(chat, 'Bok! Da bi ti ovdje stizale poruke i pozivi, poveži račun: na stranici otvori <b>Moj račun → Poveži Telegram</b>.\n\n' + HELP, button('Otvori AmiGames', app + '/'));
+        if (!u) return say(chat, 'Bok! Da bi ti ovdje stizale poruke i pozivi, poveži račun: na stranici otvori <b>Moj račun → Poveži Telegram</b>.\n\n' + HELP, button('Otvori Shuffle', app + '/'));
         return say(chat, `Povezan si s računom <b>${esc(u.uname)}</b>.\n\n` + HELP);
       }
       if (c === 'odspoji' || c === 'stop') {
@@ -179,7 +179,7 @@ function create(hooks, env) {
       return say(chat, 'Ne znam tu naredbu. /pomoc');
     }
     const u = userByChat(chat);
-    if (!u) return say(chat, 'Prvo poveži račun: na stranici otvori <b>Moj račun → Poveži Telegram</b>.', button('Otvori AmiGames', app + '/'));
+    if (!u) return say(chat, 'Prvo poveži račun: na stranici otvori <b>Moj račun → Poveži Telegram</b>.', button('Otvori Shuffle', app + '/'));
     if (!text) return say(chat, 'Za sad mogu proslijediti samo tekst.');
     const rt = m.reply_to_message && m.reply_to_message.message_id;
     const map = u.tg.map || {};

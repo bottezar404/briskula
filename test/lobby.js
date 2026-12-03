@@ -34,21 +34,21 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   await reg(a, 'ana_' + uniq); await reg(b, 'bruno_' + uniq); await reg(adm, 'admin_' + uniq);
   const idA = a.acc.user.id, idB = b.acc.user.id;
 
-  // svi se pretplate; dobiju povijest i tko je online (prijavljeni + broj gostiju)
+  // svi se pretplate; dobiju povijest i tko je online (samo prijavljeni)
   for (const c of [a, b, g, adm]) c.send({ type: 'lobbyOpen' });
   const la = await a.until(m => m.type === 'lobby');
-  await g.until(m => m.type === 'lobbyDenied', 'gost ne dobije grupni chat');
+  await g.until(m => m.type === 'needLogin', 'gost ne dobije grupni chat (bez prijave se ništa ne može)');
   await b.until(m => m.type === 'lobby'); await adm.until(m => m.type === 'lobby');
   assert.ok(Array.isArray(la.msgs));
   assert.ok(la.who.includes(idA) && la.who.includes(idB), 'prijavljeni su na popisu');
-  assert.ok(la.guests >= 1, 'gost se broji');
+  assert.strictEqual(la.guests, 0, 'gostiju više nema (ekran za prijavu se ne broji)');
   assert.strictEqual(la.users[idA].uname, 'ana_' + uniq);
   assert.strictEqual(adm.acc.user.lobbyAdmin, true); assert.strictEqual(a.acc.user.lobbyAdmin, false);
   console.log('povijest i tko je online ok');
 
   // gost ne može pisati
   g.send({ type: 'lobbySend', text: 'bok svima' });
-  assert.match((await g.until(m => m.type === 'error')).msg, /Prijavi se/);
+  await g.until(m => m.type === 'needLogin' && g.msgs.filter(x => x.type === 'needLogin').length >= 2);
 
   // prijavljeni piše, svi (i gost, i oni koji nisu prijatelji) dobiju poruku
   a.send({ type: 'lobbySend', text: '  Tko   igra \u0007briškulu? ' });

@@ -193,9 +193,10 @@ const uniq = 'k' + Date.now().toString(36).slice(-6);
   const mine = t.top.filter(x => x.pts === 1700 || x.pts === 400);
   assert(t.top[0].pts >= t.top[t.top.length - 1].pts, 'poredano');
   assert(mine.some(x => x.me && x.pts === 1700 && x.floor === 120));
+  // bez prijave nema ni ljestvice (igra je samo za prijavljene)
   guest.send({ type: 'skokTop' });
-  const tg = await guest.until(m => m.type === 'skokTop', 'ljestvica gost');
-  assert(tg.guest && tg.top.every(x => /^Igrač \d+$/.test(x.name)), 'gost ne vidi imena');
+  await guest.until(m => m.type === 'needLogin', 'gost bez ljestvice');
+  assert(!guest.msgs.some(m => m.type === 'skokTop'));
   // gost ne može spremiti rezultat
   guest.send({ type: 'skokEnd', score: 100, floor: 10, ms: 9000 });
   await new Promise(r => setTimeout(r, 100));

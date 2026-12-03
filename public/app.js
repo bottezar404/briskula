@@ -114,7 +114,7 @@
   // moji ukrasi (vide se i u igri protiv botova)
   const myCos = () => { const eq = loggedIn() && acc.user.eq || {}, o = {}; for (const k of ['fr', 'bd', 'ti']) if (eq[k]) o[k] = eq[k]; return o; };
 
-  // ---------- korisnički račun (nije obavezan: bez prijave se igra kao gost) ----------
+  // ---------- korisnički račun (obavezan: bez prijave se vidi samo ekran za prijavu/registraciju) ----------
   const acc = { user: null, friends: [], storage: null, err: '', tab: 'login', busy: false, hist: null, game: null, reset: null };
   const loggedIn = () => !!acc.user;
   const STAT_ROWS = [['briskula', 'Briškula'], ['briskula_meno', 'Briškula · ' + LOW_NAME], ['treseta', 'Trešeta'], ['treseta_meno', 'Trešeta · ' + LOW_NAME], ['poker', 'Poker'], ['turnir', 'Turnir'], ['covjece', CJ_NAME], ['kviz', KV_NAME], ['sah', 'Šah']];
@@ -194,6 +194,10 @@
     if (m.user && (!lobby.sub || 'img' in m.user)) { lobby.sub = false; lobbySub(); }
     else if (!m.user) lobbyReset();
     if (!was && m.user && modal === 'account') modal = null;
+    gate.wait = false;
+    if (!m.user) { modal = null; if (room && !room.local) { room = null; chat.open = false; } if (ctrl === net) ctrl = null; }
+    // poveznica ?soba=KOD: nakon prijave ravno u sobu
+    if (m.user && gate.join) { const code = gate.join; gate.join = null; ctrl = getNet(); ctrl.send({ type: 'join', code }); }
     // prijava s privremenom lozinkom (admin reset): odmah ponudi promjenu
     if (!was && m.user && m.user.tempPass) { modal = 'account'; acc.err = ''; }
     // upravo riješen prijedlog dok je kutija otvorena: osvježi "Moji prijedlozi"
@@ -428,7 +432,7 @@
         else if (m.type === 'auth') { store.set('auth', m.token); if (m.fresh) toast('Račun je napravljen. Dobrodošao/la!'); }
         else if (m.type === 'account') onAccount(m);
         else if (m.type === 'myProfile') onMyProfile(m);
-        else if (m.type === 'authError') { acc.err = m.msg; acc.busy = false; if (modal === 'account') render(); else toast(m.msg); }
+        else if (m.type === 'authError') { acc.err = m.msg; acc.busy = false; if (modal === 'account' || mustLogin()) render(); else toast(m.msg); }
         else if (m.type === 'invite') showInvite(m);
         else if (m.type === 'history') { acc.hist = m; acc.game = null; if (modal === 'history') render(); }
         else if (m.type === 'game') { acc.game = m.game; if (modal === 'history') render(); }
@@ -447,7 +451,7 @@
         else if (m.type === 'lobbyDenied') { lobbyReset(); render(); }
         else if (m.type === 'lobby' || m.type === 'lobbyMsg' || m.type === 'lobbyDel' || m.type === 'lobbyWho' || m.type === 'lobbyReact') onLobby(m);
       };
-      ws.onclose = () => { this.ok = false; if (ctrl === this && room) render(); this.later(); };
+      ws.onclose = () => { this.ok = false; if ((ctrl === this && room) || mustLogin()) render(); this.later(); };
     }
     later() { if (!this.alive) return; this.retry++; setTimeout(() => this.connect(), Math.min(8000, 500 * this.retry)); }
     send(m) { if (this.ws && this.ws.readyState === 1) this.ws.send(JSON.stringify(m)); else this.q.push(m); }
@@ -926,8 +930,44 @@
     return `<button class="${cls || 'ghost small'} lobby-btn" id="${id}">💬 Grupni chat <span class="muted lb-n" data-lobbyn>${lobbyOnText()}</span><span data-lobbyb>${lobbyBadge()}</span></button>`;
   }
 
+  // ---------- ekran za prijavu (igra je samo za prijavljene) ----------
+  // wait: u pregledniku je spremljena prijava, čekamo da je server potvrdi (bez treptanja obrasca)
+  // join: kod sobe iz poveznice ?soba=KOD, ulazi se nakon prijave
+  const gate = { wait: !window.BRK_OFFLINE && !!store.get('auth', null), join: null };
+  const mustLogin = () => !window.BRK_OFFLINE && !loggedIn();
+  function renderGate() {
+    if (modal && modal !== 'notes') { modal = null; renderModal(); }
+    if (room && !room.local) room = null;
+    renderChat(); renderDm(); renderLobbyChat(); renderSideF();
+    const inv = document.getElementById('invite'); if (inv) inv.hidden = true;
+    const fan = ['kupe-1', 'spade-13', 'dinari-3', 'bate-12'].map((c, i) => `<div style="transform: rotate(${(i - 1.5) * 12}deg) translateY(${Math.abs(i - 1.5) * 6}px)">${Art.face(c)}</div>`).join('');
+    const reg = acc.tab === 'register';
+    const offline = !gate.wait && net && !net.ok && net.retry > 1;
+    const body = gate.wait
+      ? '<p class="gate-wait">Prijava…</p>'
+      : `${gate.join ? `<p class="gate-inv">Pozvan/a si u sobu <b>${esc(gate.join)}</b>. ${reg ? 'Napravi račun' : 'Prijavi se'} i odmah ulaziš u nju.</p>` : ''}
+        ${authFormHtml()}
+        ${offline ? '<p class="warn">Nema veze sa serverom, pokušavam ponovno…</p>' : ''}`;
+    // obrazac se crta ponovno (npr. stigne greška): upisano i fokus ostaju
+    const keep = [...$app.querySelectorAll('.gate input[id]')].map(i => [i.id, i.value]);
+    const focus = $app.contains(document.activeElement) && document.activeElement.id;
+    $app.innerHTML = `<div class="menu gate">
+      <div class="logo"><div class="fan">${fan}</div><h1>Briškula</h1></div>
+      <p class="gate-sub">Briškula, trešeta, poker, šah, Čovječe ne ljuti se, kviz i Skakavac. Igraj protiv botova ili online s prijateljima.</p>
+      <div class="panel gate-box">${body}</div>
+      ${gate.wait ? '' : `<p class="muted gate-note">${reg ? 'Ne treba e-mail: samo korisničko ime i lozinka. Na računu ti se pamte ime, avatar, statistika, dukati i prijatelji, na svakom uređaju.' : 'Za igru je potreban račun. Nemaš ga? Odaberi „Novi račun”, gotovo je za pola minute.'}</p>`}
+      ${verLine()}
+    </div>`;
+    for (const [id, v] of keep) { const i = $app.querySelector('#' + id); if (i && v) i.value = v; }
+    if (focus) { const f = $app.querySelector('#' + focus); if (f) f.focus(); }
+    bindAccountModal($app, !!focus);
+    bindNotes($app);
+    if (modal) renderModal();
+  }
+
   // ---------- prikaz ----------
   function render() {
+    if (mustLogin()) { renderGate(); return; }
     if (skokRun) { /* Skakavac crta sam na canvas */ }
     else if (!room) { maybeWhatsNew(); renderMenu(); }
     else if (!room.game) renderLobby();
@@ -2602,6 +2642,9 @@
         </details>` : ''}
         <div class="row" style="margin-top:12px"><button class="ghost" id="logout">Odjava</button><button id="close">Zatvori</button></div>`;
     }
+    return authFormHtml() + storageNote() + '<button class="ghost" id="close" style="width:100%">Zatvori</button>';
+  }
+  function authFormHtml() {
     const reg = acc.tab === 'register';
     return `<h2>${reg ? 'Registracija' : 'Prijava'}</h2>
       ${seg('accTab', [['login', 'Prijava'], ['register', 'Novi račun']], acc.tab)}
@@ -2612,9 +2655,7 @@
         ${acc.err ? `<p class="err">${esc(acc.err)}</p>` : ''}
         <button type="submit" ${acc.busy ? 'disabled' : ''}>${reg ? 'Napravi račun' : 'Prijavi se'}</button>
       </form>
-      <p class="muted">${reg ? 'Račun pamti tvoj profil i statistiku (odigrane partije i pobjede), a možeš dodavati prijatelje i vidjeti tko je online. Ne treba e-mail.' : 'Nemaš račun? Odaberi „Novi račun”. Igrati možeš i bez prijave, kao gost.'}</p>
-      ${storageNote()}
-      <button class="ghost" id="close" style="width:100%">Zatvori</button>`;
+      `;
   }
   function kvizStatsHtml(k) {
     k = k || { pts: 0, ok: 0, n: 0, cats: {} };
@@ -2988,7 +3029,7 @@
         if (!uname || !pass) { acc.err = 'Upiši korisničko ime i lozinku.'; return render(); }
         if (p2 && p2.value !== pass) { acc.err = 'Lozinke se ne podudaraju.'; return render(); }
         acc.err = ''; acc.busy = true;
-        if (!S.name && acc.tab === 'register') { S.name = uname; save(); }
+        if ((!S.name || /^Igrač\d+$/.test(S.name)) && acc.tab === 'register') { S.name = uname; save(); }
         const n = getNet();
         if (acc.tab === 'register') n.send(profileMsg());
         n.send({ type: acc.tab === 'register' ? 'register' : 'login', uname, pass });
@@ -2996,7 +3037,7 @@
       };
     }
     const lo = el.querySelector('#logout');
-    if (lo) lo.onclick = () => { net && net.send({ type: 'logout' }); store.set('auth', null); acc.user = null; acc.friends = []; dm.with = null; dm.conv = {}; lobbyReset(); modal = null; render(); toast('Odjavljen/a si.'); };
+    if (lo) lo.onclick = () => { net && net.send({ type: 'logout' }); store.set('auth', null); acc.user = null; acc.friends = []; dm.with = null; dm.conv = {}; lobbyReset(); modal = null; if (ctrl === net) ctrl = null; room = null; chat.open = false; render(); toast('Odjavljen/a si.'); };
     const pw = el.querySelector('#pwForm');
     if (pw) pw.onsubmit = e => { e.preventDefault(); acc.err = ''; net.send({ type: 'password', old: el.querySelector('#pwOld').value, pass: el.querySelector('#pwNew').value }); pw.reset(); };
     const ta = el.querySelector('#toAcc'); if (ta) ta.onclick = () => { modal = 'account'; render(); };
@@ -3370,16 +3411,14 @@
   const params = new URLSearchParams(location.search);
   const joinCode = params.get('soba');
   if (!window.BRK_OFFLINE && (joinCode || store.get('token', null))) { wnHold = true; setTimeout(() => { if (wnHold) { wnHold = false; render(); } }, joinCode ? 4000 : 1500); }
-  render();
-  if (window.BRK_OFFLINE) { /* samo botovi */ }
-  else if (joinCode) {
-    if (!S.name) { S.name = 'Igrač' + Math.floor(Math.random() * 900 + 100); save(); }
-    ctrl = getNet(); ctrl.send(profileMsg()); ctrl.send({ type: 'join', code: joinCode.toUpperCase() });
-  } else if (store.get('token', null)) {
-    // ponovno spajanje u igru koja je u tijeku (npr. nakon osvježavanja)
-    ctrl = getNet();
+  if (!window.BRK_OFFLINE) {
+    // poveznica ?soba=KOD: u sobu se ulazi čim je igrač prijavljen (odmah ili nakon prijave/registracije)
+    if (joinCode) gate.join = joinCode.toUpperCase().slice(0, 8);
+    // ponovno spajanje u igru koja je u tijeku (npr. nakon osvježavanja): server vrati sobu nakon provjere prijave
+    if (store.get('token', null) && store.get('auth', null)) ctrl = getNet();
+    getNet(); // veza treba i za ekran prijave
+    if (gate.wait) setTimeout(() => { if (gate.wait) { gate.wait = false; render(); } }, 6000);
   }
-  // prijavljeni igrač je odmah online (prijatelji vide da je tu)
-  if (!window.BRK_OFFLINE && store.get('auth', null)) getNet();
+  render();
   window.__brk = { get room() { return room; }, get ctrl() { return ctrl; }, acc };
 })();

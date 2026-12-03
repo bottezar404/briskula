@@ -12,6 +12,7 @@
  * bot dobije "/start <kod>" i spremi chat uz račun (u.tg). Na računu: tg = { chat, name, dm, inv, at, map, last }
  *   map  = { id Telegram poruke: id prijatelja } – na koju obavijest je igrač odgovorio (zadnjih MAP_KEEP)
  *   last = id prijatelja od kojeg je stigla zadnja poruka (odgovor bez "Reply" ide njemu)
+ *   rep  = false: admin je isključio satni izvještaj (/izvjestaj off), vidi server/report.js
  */
 'use strict';
 const crypto = require('crypto');
@@ -24,6 +25,8 @@ const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g,
  *   acc        – računi (server/accounts.js)
  *   sendDm(u, fid, text) -> { error } | { friend }   – pošalji direktnu poruku kao da je napisana na stranici
  *   changed(uid)        – račun se promijenio (osvježi ga na stranici)
+ *   isAdmin(u)          – (neobavezno) admin aplikacije: smije /izvjestaj
+ *   report()            – (neobavezno) tekst izvještaja za trenutni sat
  * }
  */
 function create(hooks, env) {
@@ -141,6 +144,13 @@ function create(hooks, env) {
     return !!r;
   }
 
+  /** poruka adminu (satni izvještaj); false ako Telegram nije povezan */
+  async function sendTo(u, html) {
+    if (!on || !u || !u.tg || !u.tg.chat) return false;
+    return !!(await say(u.tg.chat, html));
+  }
+  const isAdmin = u => !!(u && hooks.isAdmin && hooks.isAdmin(u));
+
   const HELP = 'Ovaj bot ti javlja <b>poruke prijatelja</b> i <b>pozive na partiju</b> s <b>Shuffle</b> (' + esc(app.replace(/^https?:\/\//, '')) + ') kad nisi na stranici.\n\n'
     + '↩️ Na poruku prijatelja odgovori s <b>Reply</b> i odgovor mu stiže na stranicu. Ako samo napišeš poruku, ide onome tko ti je zadnji pisao.\n\n'
     + 'Obavijesti uključuješ i isključuješ na stranici u <b>Moj račun → Telegram</b>. Naredba /odspoji odspaja ovaj chat od računa.';
@@ -169,12 +179,23 @@ function create(hooks, env) {
       if (c === 'start' || c === 'pomoc' || c === 'help') {
         const u = userByChat(chat);
         if (!u) return say(chat, 'Bok! Da bi ti ovdje stizale poruke i pozivi, poveži račun: na stranici otvori <b>Moj račun → Poveži Telegram</b>.\n\n' + HELP, button('Otvori Shuffle', app + '/'));
-        return say(chat, `Povezan si s računom <b>${esc(u.uname)}</b>.\n\n` + HELP);
+        return say(chat, `Povezan si s računom <b>${esc(u.uname)}</b>.\n\n` + HELP + (isAdmin(u) && hooks.report ? '\n\n🛠 Admin: /izvjestaj pokaže trenutni sat, /izvjestaj off | on gasi i pali satni izvještaj.' : ''));
       }
       if (c === 'odspoji' || c === 'stop') {
         const u = userByChat(chat);
         if (!u) return say(chat, 'Ovaj chat nije povezan ni s jednim računom.');
         return unlink(u, 'Telegram je odspojen od računa <b>' + esc(u.uname) + '</b>. Više ti ovdje neće stizati obavijesti. Ponovno ga povežeš u Moj račun → Poveži Telegram.');
+      }
+      if (c === 'izvjestaj' || c === 'izvještaj') {
+        const u = userByChat(chat);
+        if (!isAdmin(u) || !hooks.report) return say(chat, 'Ne znam tu naredbu. /pomoc');
+        const a = arg.toLowerCase();
+        if (a === 'off' || a === 'on') {
+          if (a === 'off') u.tg.rep = false; else delete u.tg.rep;
+          ACC.save(u);
+          return say(chat, a === 'off' ? '🔕 Satni izvještaj je isključen. Uključuješ ga s /izvjestaj on' : '🔔 Satni izvještaj je uključen: stiže na početku svakog sata u kojem je netko bio na stranici.');
+        }
+        return say(chat, hooks.report() + '\n\n<i>Satni izvještaj je ' + (u.tg.rep === false ? 'isključen (/izvjestaj on)' : 'uključen (/izvjestaj off za isključiti)') + '.</i>');
       }
       return say(chat, 'Ne znam tu naredbu. /pomoc');
     }
@@ -214,7 +235,7 @@ function create(hooks, env) {
     });
   }
 
-  return { on, init, view, linkFor, unlink, settings, canDm, canInvite, notifyDm, notifyInvite, handle, get bot() { return botName; }, secret };
+  return { on, init, view, linkFor, unlink, settings, canDm, canInvite, notifyDm, notifyInvite, sendTo, handle, get bot() { return botName; }, secret };
 }
 
 module.exports = { create };

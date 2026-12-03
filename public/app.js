@@ -42,6 +42,26 @@
   const tourLabel = (t, g) => t ? `Turnir ${Math.min(g && g.phase === 'over' ? t.results.length : t.idx + 1, t.stages.length)}/${t.stages.length} · ` : '';
   const TOUR_ABBR = { briskula: 'Briš.', treseta: 'Treš.', poker: 'Poker' };
 
+  // ---------- selidba sa stare adrese ----------
+  // Stara adresa (Render) šalje ovamo #selidba=<base64 JSON brk_* ključeva> (public/selidba.js).
+  // Uvozi se samo ako smo stvarno došli sa stare adrese i ovdje još ništa nije spremljeno,
+  // da tuđa poveznica ne može nekome podmetnuti prijavu ili prebrisati postavke.
+  (function selidba() {
+    const OLD_HOSTS = ['briskula-k9bc.onrender.com'];
+    const h = location.hash;
+    if (!h.startsWith('#selidba=')) return;
+    try {
+      const ref = document.referrer ? new URL(document.referrer).hostname : '';
+      const empty = !Object.keys(localStorage).some(k => k.startsWith('brk_'));
+      const raw = h.slice(9);
+      if (OLD_HOSTS.includes(ref) && empty && raw.length < 600000) {
+        const o = JSON.parse(decodeURIComponent(escape(atob(raw))));
+        for (const k in o) if (/^brk_[A-Za-z0-9_]{1,40}$/.test(k) && typeof o[k] === 'string') localStorage.setItem(k, o[k]);
+      }
+    } catch { }
+    try { history.replaceState(null, '', location.pathname + location.search); } catch { }
+  })();
+
   // ---------- postavke ----------
   const store = {
     get(k, d) { try { const v = localStorage.getItem('brk_' + k); return v == null ? d : JSON.parse(v); } catch { return d; } },

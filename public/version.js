@@ -7,6 +7,7 @@
 // test/version.js provjerava da se broj slaže s package.json.
 (function () {
   const NOTES = [
+    { v: '1.41.1', d: '2026-12-03', t: 'Nova adresa games.bottilabs.com: stara te sama prebaci s prijavom i postavkama (aplikaciju na mobitelu dodaj ponovno).' },
     { v: '1.41.0', d: '2026-12-03', t: 'Kutija za prijedloge: vidiš svoje poslane prijedloge, a kad ga riješimo, dobiješ ✅ obavijest na izborniku s verzijom u kojoj je napravljen.' },
     { v: '1.40.0', d: '2026-12-02', t: 'Kviz: teža pitanja sa slikom u svim kategorijama – filmski predmeti, trajanje nota, kutovi likova, godine građevina, briškula i bridž.' },
     { v: '1.39.0', d: '2026-12-02', t: 'Stihovi: iznad pitanja piše pjesma i izvođač, nema više dovršavanja naslova, više Olivera, Miše, Grdovića i stranih pjesama.' },

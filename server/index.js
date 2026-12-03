@@ -71,6 +71,33 @@ function securityHeaders(req, res) {
   res.setHeader('Content-Security-Policy', CSP_BASE.concat(conn).join('; '));
 }
 
+// Nova adresa (npr. games.bottilabs.com). Kad je CANONICAL_HOST postavljen (Render →
+// Environment), stranice na bilo kojoj drugoj adresi (stara *.onrender.com) ne
+// prikazuju igru nego stranicu selidbe koja prenese postavke i prijavu na novu
+// adresu (public/selidba.js). /health, /api, /ws i datoteke (js, css, slike) rade
+// i dalje na staroj adresi, da stare kartice i provjera prijedloga ne puknu.
+const CANONICAL = String(process.env.CANONICAL_HOST || '').trim().toLowerCase();
+const LOCAL_HOST = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i;
+function needsMove(req, p) {
+  if (!CANONICAL || !/^[a-z0-9.-]+$/.test(CANONICAL) || req.method !== 'GET') return false;
+  const host = String(req.headers.host || '').toLowerCase();
+  if (!host || host === CANONICAL || LOCAL_HOST.test(host)) return false;
+  // samo stranice (index.html i SPA rute), ne datoteke s nastavkom
+  return p === '/' || p === '/index.html' || !path.extname(p);
+}
+function movePage(res) {
+  const html = `<!DOCTYPE html><html lang="hr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex"><meta name="brk-nova-adresa" content="${CANONICAL}">
+<title>Briškula se preselila</title><link rel="canonical" href="https://${CANONICAL}/">
+<style>body{background:#14432b;color:#fff;font:17px system-ui,sans-serif;text-align:center;padding:18vh 20px}a{color:#ffd76a}</style>
+</head><body><p>Briškula se preselila na <b>${CANONICAL}</b>.</p>
+<p><a id="dalje" href="https://${CANONICAL}/">Otvori novu adresu</a></p>
+<script src="/selidba.js"></script></body></html>`;
+  res.writeHead(200, { 'Content-Type': TYPES['.html'], 'Cache-Control': 'no-cache', 'X-Robots-Tag': 'noindex' });
+  res.end(html);
+}
+
 const GZIP_EXT = new Set(['.js', '.css', '.html', '.json', '.svg', '.webmanifest']);
 const gzCache = new Map(); // datoteka -> sažeti sadržaj
 const server = http.createServer((req, res) => {
@@ -79,6 +106,7 @@ const server = http.createServer((req, res) => {
   try { p = decodeURIComponent(req.url.split('?')[0]); } catch { res.writeHead(400); return res.end(); }
   if (p === '/health') { res.writeHead(200); return res.end('ok'); }
   if (p.startsWith('/api/prijedlozi')) return sugApi(req, res, p);
+  if (needsMove(req, p)) return movePage(res);
   if (p === '/') p = '/index.html';
   const file = path.normalize(path.join(PUB, p));
   if (!file.startsWith(PUB)) { res.writeHead(403); return res.end(); }

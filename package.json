@@ -1,7 +1,7 @@
 {
   "name": "briskula",
   "version": "2.3.0",
-  "description": "Briškula online",
+  "description": "AmiGames – briškula i druge igre online",
   "main": "server/index.js",
   "scripts": {
     "start": "node server/index.js",

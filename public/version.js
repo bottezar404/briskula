@@ -8,6 +8,7 @@
 (function () {
   const NOTES = [
     { v: '2.3.0', d: '2026-12-03', t: 'Nastavi stihove: 51 novo pitanje na pisanje i veliki hitovi (Severina, Gibonni, Grašo, Parni valjak, Prljavo…) umjesto nepoznatih.' },
+    { v: '2.2.0', d: '2026-12-03', t: 'Stranica se sad zove AmiGames! Igre su iste kao i prije, a na mobitelu možeš ponovno dodati ikonu da dobije novo ime.' },
     { v: '2.1.0', d: '2026-12-03', t: 'Telegram: poveži ga u Moj račun i poruke prijatelja i pozivi na partiju stižu ti tamo. Odgovoriti možeš ravno iz Telegrama.' },
     { v: '2.0.1', d: '2026-12-03', t: 'Nakon odjave odmah se vidi ekran za prijavu, a u profilu igrača piše i njegovo korisničko ime.' },
     { v: '2.0.0', d: '2026-12-03', t: 'Igra je samo za prijavljene: prijavi se ili napravi račun (bez e-maila). Poveznica za sobu te nakon prijave vodi ravno u nju.' },

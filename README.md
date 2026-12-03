@@ -1,4 +1,4 @@
-# Briškula
+# AmiGames (Briškula online)
 
 Online briškula, trešeta i poker: protiv botova ili s drugim igračima, u dvoje, troje i u parovima (2 na 2),
 te turnir (briškula → trešeta → poker).

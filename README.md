@@ -81,3 +81,9 @@ Besplatni Supabase projekt se pauzira nakon tjedan dana bez korištenja (ponovno
 
 Treba bilo koji hosting koji vrti Node i podržava WebSocket (npr. Render, Railway, Fly.io).
 Naredba za pokretanje je `npm start`, port se čita iz `PORT`. Za instalaciju na mobitel stranica mora biti na HTTPS-u.
+
+### Telegram (poruke i pozivi)
+
+Ako je na serveru postavljen `TELEGRAM_BOT_TOKEN` (token od @BotFathera), igrači u *Moj račun* mogu povezati Telegram:
+poruke prijatelja i pozivi na partiju tada im stižu u Telegram kad nisu na stranici, a na poruku mogu odgovoriti (Reply) iz Telegrama.
+Server kod pokretanja sam postavi webhook na `APP_URL/api/telegram` (zadano `https://games.bottilabs.com`). Bez tokena ništa od ovoga se ne vidi.

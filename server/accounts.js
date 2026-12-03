@@ -4,6 +4,7 @@
  *                 chips, refills, chipsLast: { d, t, refill } }   (žetoni za poker; chips nema dok se prvi put ne igra)
  *                 duk, dukLast: { n, why, t }, dukDay: { d, bots, daily }, inv: [id predmeta], eq: { fr, bd, ti, tb, kb }
  *                 (dukati i trgovina, vidi public/shop.js; duk nema dok se prvi put ne zatraži)
+ *                 tg: { chat, name, dm, inv, at, map, last }   (povezani Telegram, vidi server/telegram.js)
  *   sess:<hash> { uid, t }   (hash = sha256 tokena; sam token zna samo preglednik)
  *   dm:<a>:<b>  { seq, m: [{ id, f, t, at }], r: { <uid>: id zadnje pročitane } }   (a < b; direktne poruke među prijateljima)
  *   (poruke u dm i lobby mogu imati re: { emoji: [uid] } – emoji reakcije)
@@ -72,7 +73,9 @@ function create(store) {
   setInterval(() => { const now = Date.now(); for (const [k, f] of fails) if (now - f.t > FAIL_WIN) fails.delete(k); }, 60000).unref();
 
   const api = {
-    ready: store.ready, isReady: store.isReady, kind: store.kind, flush: store.flush, STAT_KEYS, statKey, user,
+    ready: store.ready, isReady: store.isReady, kind: store.kind, flush: store.flush, STAT_KEYS, statKey, user, save,
+    /** svi računi (npr. za Telegram: koji chat pripada kojem računu) */
+    docs: () => { const a = []; for (const [k, u] of store.docs) if (k.startsWith('user:')) a.push(u); return a; },
     byUname: n => { const id = byName.get(norm(n).toLowerCase()); return id ? user(id) : null; },
 
     register(uname, pass, profile, ip) {

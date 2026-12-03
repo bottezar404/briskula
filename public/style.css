@@ -1283,3 +1283,14 @@ body.sk-on #app { padding: 0; }
 .gate .warn { margin: 12px 0 0; }
 .prof-uname { font-size: 14px; opacity: .85; margin-top: 2px; word-break: break-all; }
 .prof-uname b { color: var(--gold); font-weight: 700; font-size: inherit; }
+
+/* Telegram u "Moj račun" */
+.tg-box { margin: 10px 0; padding: 10px 12px; border-radius: 12px; background: rgba(42,171,238,.12); border: 1px solid rgba(42,171,238,.35); }
+.tg-box .tg-head { display: flex; align-items: center; gap: 8px; }
+.tg-box .tg-ico { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: #2aabee; font-size: 14px; }
+.tg-box .tg-ok { margin-left: auto; font-size: 13px; color: #6fd98f; font-weight: 600; }
+.tg-box p { margin: 6px 0; font-size: 14px; }
+.tg-box .tg-hint { font-size: 12px; margin-bottom: 0; }
+.tg-btn { display: block; text-align: center; text-decoration: none; padding: 11px 16px; border-radius: 12px; background: #2aabee; color: #fff; font-weight: 700; }
+.tg-btn:active { transform: scale(.97); }
+.tg-btn.off { opacity: .45; }

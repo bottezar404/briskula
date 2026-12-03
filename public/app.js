@@ -153,6 +153,10 @@
     if (m.storage) acc.storage = m.storage;
     const was = acc.user;
     acc.user = m.user; acc.friends = m.friends || [];
+    // Telegram: tek povezan → obavijest; poveznica za povezivanje se tada više ne treba
+    const tgWas = acc.tg && acc.tg.on;
+    acc.tg = m.user ? m.tg || null : null;
+    if (acc.tg && acc.tg.on) { acc.tgUrl = null; if (was && tgWas === false) { toast('✅ Telegram je povezan!'); sfx.chat(); } }
     // zarađeni dukati: kratka obavijest (samo za nove, ne kod svakog osvježavanja)
     const dl = m.user && m.user.dukLast;
     if (dl && dl.t > (store.get('dukSeen', 0) || 0)) {
@@ -198,6 +202,12 @@
     if (!m.user) { modal = null; if (room && !room.local) { room = null; chat.open = false; } if (ctrl === net) ctrl = null; }
     // poveznica ?soba=KOD: nakon prijave ravno u sobu
     if (m.user && gate.join) { const code = gate.join; gate.join = null; ctrl = getNet(); ctrl.send({ type: 'join', code }); }
+    // poveznica ?dm=KORISNIK (npr. iz Telegrama): nakon prijave otvori razgovor s tim prijateljem
+    if (m.user && gate.dm) {
+      const f = acc.friends.find(x => x.status === 'ok' && x.uname.toLowerCase() === gate.dm);
+      gate.dm = null;
+      if (f) setTimeout(() => openDm(f.id), 0);
+    }
     // prijava s privremenom lozinkom (admin reset): odmah ponudi promjenu
     if (!was && m.user && m.user.tempPass) { modal = 'account'; acc.err = ''; }
     // upravo riješen prijedlog dok je kutija otvorena: osvježi "Moji prijedlozi"
@@ -413,7 +423,7 @@
       this.ws = ws;
       ws.onopen = () => {
         this.retry = 0; this.ok = true;
-        ws.send(JSON.stringify(Object.assign(profileMsg(), { type: 'hello', token: this.token, auth: store.get('auth', null) || undefined })));
+        ws.send(JSON.stringify(Object.assign(profileMsg(), { type: 'hello', token: this.token, auth: store.get('auth', null) || undefined, hidden: document.visibilityState === 'hidden' })));
         if (live.sub) ws.send(JSON.stringify({ type: 'live' }));
         const q = this.q; this.q = []; q.forEach(m => ws.send(JSON.stringify(m)));
         render();
@@ -438,6 +448,7 @@
         else if (m.type === 'game') { acc.game = m.game; if (modal === 'history') render(); }
         else if (m.type === 'userInfo') { if (m.imgs) Object.assign(imgCache, m.imgs); acc.prof = m.user; if (modal === 'profile') render(); }
         else if (m.type === 'adminReset') { acc.reset = m; if (modal === 'account') render(); }
+        else if (m.type === 'tgLink') { acc.tgUrl = { url: m.url, t: Date.now() }; acc.tgReq = false; if (modal === 'account') render(); }
         else if (m.type === 'sugList') { sug.list = m.list; if (acc.user) acc.user.sugN = m.list.filter(x => !x.done).length; if (modal === 'sug' || !room) render(); }
         else if (m.type === 'sugMine') { sug.mine = m.list; if (acc.user) acc.user.sugRes = 0; if (modal === 'sug' || !room) render(); }
         else if (m.type === 'sugOk') { sug.sent = true; sug.busy = false; sug.draft = ''; if (modal === 'sug') render(); toast('Hvala na prijedlogu!'); }
@@ -2628,6 +2639,7 @@
         ${storageNote()}
         ${u.tempPass ? '<p class="warn">Prijavljen/a si s <b>privremenom lozinkom</b> koju ti je dao admin. Promijeni je ispod (stara lozinka = privremena).</p>' : ''}
         <button class="ghost" id="histBtn" style="width:100%">🕘 Povijest partija</button>
+        ${tgHtml()}
         <details class="pw" ${u.tempPass ? 'open' : ''}><summary>Promijeni lozinku</summary>
           <form id="pwForm" class="stack" autocomplete="on">
             <input type="password" id="pwOld" placeholder="Stara lozinka" autocomplete="current-password">
@@ -2644,6 +2656,26 @@
         <div class="row" style="margin-top:12px"><button class="ghost" id="logout">Odjava</button><button id="close">Zatvori</button></div>`;
     }
     return authFormHtml() + storageNote() + '<button class="ghost" id="close" style="width:100%">Zatvori</button>';
+  }
+  // Telegram: poruke prijatelja i pozivi stižu u Telegram (samo ako je bot uključen na serveru)
+  function tgHtml() {
+    const t = acc.tg;
+    if (!t || !t.avail) return '';
+    if (t.on) return `<div class="tg-box on">
+        <div class="tg-head"><span class="tg-ico">✈️</span><b>Telegram</b><span class="tg-ok">povezan${t.name ? ' · ' + esc(t.name) : ''}</span></div>
+        <p class="muted">Kad nisi na stranici, ovo ti stiže u Telegram. Na poruku prijatelja odgovoriš s <b>Reply</b> ravno iz Telegrama.</p>
+        <label class="chk"><input type="checkbox" id="tgDm" ${t.dm ? 'checked' : ''}> 💬 Poruke prijatelja</label>
+        <label class="chk"><input type="checkbox" id="tgInv" ${t.inv ? 'checked' : ''}> 🎮 Pozivi na partiju</label>
+        <button class="ghost small" id="tgOff">Odspoji Telegram</button>
+      </div>`;
+    // jednokratna poveznica (vrijedi 15 min) se zatraži čim se otvori "Moj račun", da gumb odmah otvori Telegram
+    if (net && !acc.tgReq && (!acc.tgUrl || Date.now() - acc.tgUrl.t > 12 * 60e3)) { acc.tgReq = true; acc.tgUrl = null; net.send({ type: 'tgLink' }); }
+    return `<div class="tg-box">
+        <div class="tg-head"><span class="tg-ico">✈️</span><b>Telegram</b></div>
+        <p class="muted">Primaj <b>poruke prijatelja</b> i <b>pozive na partiju</b> u Telegramu kad nisi na stranici, i odgovaraj na poruke ravno iz Telegrama.</p>
+        ${acc.tgUrl ? `<a class="tg-btn" id="tgGo" href="${esc(acc.tgUrl.url)}" target="_blank" rel="noopener">Poveži Telegram</a>` : '<span class="tg-btn off">Poveži Telegram</span>'}
+        <p class="muted tg-hint">Otvori se Telegram: pritisni <b>Start</b> i gotovo.</p>
+      </div>`;
   }
   function authFormHtml() {
     const reg = acc.tab === 'register';
@@ -2815,7 +2847,7 @@
   function inviteFromMenu(id) {
     if (window.BRK_OFFLINE || !loggedIn()) return;
     const f = friendById(id);
-    if (!f || !f.at) return toast('Prijatelj više nije online.');
+    if (!f || !(f.at || f.tg)) return toast('Prijatelj više nije online.');
     if (!S.name) { S.name = 'Igrač' + Math.floor(Math.random() * 900 + 100); save(); }
     pendingInv = [id];
     side.open = false;
@@ -2891,6 +2923,7 @@
         if (here) sub = 'U tvojoj sobi';
         else if (inRoom && f.at) btns += `<button class="small" data-finv="${f.id}">Pozovi</button>`;
         else if (f.at && f.at.open && f.at.code) btns += `<button class="small" data-fjoin="${esc(f.at.code)}">Pridruži se</button>`;
+        else if (!f.at && f.tg) btns += `<button class="small" ${inRoom ? 'data-finv' : 'data-ftinv'}="${f.id}" title="Poziv stiže u Telegram">✈️ Pozovi</button>`;
         btns = `<button class="ghost small msg-btn${f.unread ? ' new' : ''}" data-fmsg="${f.id}" aria-label="Poruke">💬${f.unread ? `<span class="badge">${f.unread > 9 ? '9+' : f.unread}</span>` : ''}</button>` + btns;
         if (f.unread) sub = f.unread === 1 ? 'Nova poruka' : f.unread + (f.unread < 5 ? ' nove poruke' : ' novih poruka');
         btns += `<button class="ghost small" data-frem="${f.id}" data-fname="${esc(f.name)}" aria-label="Ukloni">✕</button>`;
@@ -3006,6 +3039,9 @@
 
   function bindAccountModal(el, refocus) {
     const hb = el.querySelector('#histBtn'); if (hb) hb.onclick = () => openHistory();
+    const tgd = el.querySelector('#tgDm'); if (tgd) tgd.onchange = () => { acc.tg.dm = tgd.checked; net.send({ type: 'tgSet', dm: tgd.checked }); };
+    const tgi = el.querySelector('#tgInv'); if (tgi) tgi.onchange = () => { acc.tg.inv = tgi.checked; net.send({ type: 'tgSet', inv: tgi.checked }); };
+    const tgo = el.querySelector('#tgOff'); if (tgo) tgo.onclick = () => { if (window.confirm('Odspojiti Telegram? Više ti neće stizati obavijesti u Telegram.')) net.send({ type: 'tgOff' }); };
     el.querySelectorAll('[data-game]').forEach(b => b.onclick = () => net.send({ type: 'game', id: b.dataset.game }));
     const bk = el.querySelector('#histBack'); if (bk) bk.onclick = () => { acc.game = null; render(); };
     const ar = el.querySelector('#admReset');
@@ -3050,6 +3086,7 @@
       net.send({ type: 'friendRemove', id: +b.dataset.frem });
     });
     el.querySelectorAll('[data-finv]').forEach(b => b.onclick = () => net.send({ type: 'invite', id: +b.dataset.finv }));
+    el.querySelectorAll('[data-ftinv]').forEach(b => b.onclick = () => { b.disabled = true; modal = null; inviteFromMenu(+b.dataset.ftinv); });
     el.querySelectorAll('[data-fjoin]').forEach(b => b.onclick = () => joinRoomCode(b.dataset.fjoin));
     el.querySelectorAll('[data-fmsg]').forEach(b => b.onclick = () => openDm(+b.dataset.fmsg));
     const pm = el.querySelector('#profMine'); if (pm) pm.onclick = () => { modal = 'stats'; net && net.send({ type: 'account' }); render(); };
@@ -3406,7 +3443,11 @@
       location.reload();
     } catch { }
   }
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkNewVersion(); else if (profTimer) flushProfile(); });
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') checkNewVersion(); else if (profTimer) flushProfile();
+    // server zna je li stranica u pozadini: tada poruke i pozivi stižu i u Telegram
+    if (net && net.ok) net.send({ type: 'vis', hidden: document.visibilityState === 'hidden' });
+  });
   window.addEventListener('pagehide', () => { if (profTimer) flushProfile(); });
 
   const params = new URLSearchParams(location.search);
@@ -3415,6 +3456,9 @@
   if (!window.BRK_OFFLINE) {
     // poveznica ?soba=KOD: u sobu se ulazi čim je igrač prijavljen (odmah ili nakon prijave/registracije)
     if (joinCode) gate.join = joinCode.toUpperCase().slice(0, 8);
+    // poveznica ?dm=KORISNIK (iz Telegram obavijesti): nakon prijave otvori razgovor
+    const dmWith = params.get('dm');
+    if (dmWith) { gate.dm = dmWith.trim().toLowerCase().slice(0, 20); try { history.replaceState(null, '', location.pathname); } catch { } }
     // ponovno spajanje u igru koja je u tijeku (npr. nakon osvježavanja): server vrati sobu nakon provjere prijave
     if (store.get('token', null) && store.get('auth', null)) ctrl = getNet();
     getNet(); // veza treba i za ekran prijave

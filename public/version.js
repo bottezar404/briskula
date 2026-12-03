@@ -7,6 +7,7 @@
 // test/version.js provjerava da se broj slaže s package.json.
 (function () {
   const NOTES = [
+    { v: '2.0.1', d: '2026-12-03', t: 'Nakon odjave odmah se vidi ekran za prijavu, a u profilu igrača piše i njegovo korisničko ime.' },
     { v: '2.0.0', d: '2026-12-03', t: 'Igra je samo za prijavljene: prijavi se ili napravi račun (bez e-maila). Poveznica za sobu te nakon prijave vodi ravno u nju.' },
     { v: '1.41.1', d: '2026-12-03', t: 'Nastavi stihove: 15 novih stihova Tonyja Cetinskog (Prah i pepeo, Moje drugo proljeće, Umirem sto puta dnevno, Ljubav i bol…).' },
     { v: '1.41.0', d: '2026-12-03', t: 'Kutija za prijedloge: vidiš svoje poslane prijedloge, a kad ga riješimo, dobiješ ✅ obavijest na izborniku s verzijom u kojoj je napravljen.' },

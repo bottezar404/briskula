@@ -1281,3 +1281,5 @@ body.sk-on #app { padding: 0; }
 .gate-wait { text-align: center; margin: 18px 0; opacity: .8; }
 .gate-note { text-align: center; line-height: 1.45; margin: 0 4px 12px; }
 .gate .warn { margin: 12px 0 0; }
+.prof-uname { font-size: 14px; opacity: .85; margin-top: 2px; word-break: break-all; }
+.prof-uname b { color: var(--gold); font-weight: 700; font-size: inherit; }

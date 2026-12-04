@@ -27,9 +27,11 @@
   const CJ_NAME = 'Čovječe ne ljuti se';
   const KV_NAME = 'Kviz ' + KV.NAME;
   const KIND_NAMES = { briskula: 'Briškula', treseta: 'Trešeta', poker: 'Poker', turnir: 'Turnir', covjece: CJ_NAME, kviz: KV_NAME, sah: 'Šah', niz: 'Četiri u nizu', skok: SK.NAME, galeb: GB.NAME, kriz: 'Križaljka' };
-  const KINDS = [['briskula', 'Briškula'], ['treseta', 'Trešeta'], ['poker', 'Poker'], ['turnir', 'Turnir'], ['covjece', 'Čovječe'], ['kviz', 'Kviz'], ['sah', 'Šah'], ['niz', '🔴 4 u nizu']];
+  const KINDS = [['briskula', 'Briškula'], ['treseta', 'Trešeta'], ['poker', 'Poker'], ['turnir', 'Turnir'], ['covjece', 'Čovječe'], ['kviz', 'Kviz'], ['sah', 'Šah'], ['niz', '4 u nizu']];
   // izbornik ima i Skakavca, Galeba i Križaljku (igre za jednog, nema sobe ni botova)
-  const MENU_KINDS = KINDS.concat([['skok', '🦗 ' + SK.NAME], ['galeb', '🕊️ ' + GB.NAME], ['kriz', '✏️ Križaljka']]);
+  const MENU_KINDS = KINDS.concat([['skok', SK.NAME], ['galeb', GB.NAME], ['kriz', 'Križaljka']]);
+  // ikone za mrežu izbora igre
+  const KIND_ICON = { briskula: '🃏', treseta: '🎴', poker: '♠️', turnir: '🏆', covjece: '🎲', kviz: '🧠', sah: '♟️', niz: '🔴', skok: '🦗', galeb: '🕊️', kriz: '✏️' };
   const soloMenu = k => k === 'skok' || k === 'galeb' || k === 'kriz';
   const LOWS = [[0, 'Obično'], [1, LOW_NAME]];
   const kindLabel = (k, low) => (k === 'treseta' ? ' · Trešeta' : k === 'poker' ? ' · Poker' : k === 'covjece' ? ' · ' + CJ_NAME : k === 'kviz' ? ' · ' + KV_NAME : k === 'sah' ? ' · Šah' : k === 'niz' ? ' · Četiri u nizu' : '') + (low && hasLow(k) ? ' · ' + LOW_NAME : '');
@@ -1037,6 +1039,10 @@
     renderSideF();
   }
 
+  // izbor igre: mreža pločica s ikonom i imenom (radi s bindSegs kao i seg)
+  function kindGrid(name, opts, val) {
+    return `<div class="seg kind-grid" data-seg="${name}">${opts.map(([v, t]) => `<button data-v="${v}" class="${String(v) === String(val) ? 'on' : ''}"><span class="kg-ic${v === 'poker' || v === 'sah' ? ' kg-dark' : ''}" aria-hidden="true">${KIND_ICON[v] || '🎮'}</span><span class="kg-nm">${t}</span></button>`).join('')}</div>`;
+  }
   function seg(name, opts, val) {
     return `<div class="seg" data-seg="${name}">${opts.map(([v, t]) => `<button data-v="${v}" class="${String(v) === String(val) ? 'on' : ''}">${t}</button>`).join('')}</div>`;
   }
@@ -1078,7 +1084,7 @@
       </div>
       <div class="panel">
         <h2>Vrsta igre</h2>
-        ${seg('kind', MENU_KINDS, S.kind)}
+        ${kindGrid('kind', MENU_KINDS, S.kind)}
         ${hasLow(S.kind) ? seg('naManje', LOWS, S.naManje) : ''}
         ${S.kind === 'treseta' || S.kind === 'turnir' ? seg('target', [[21, 'Do 21'], [31, 'Do 31'], [41, 'Do 41']], S.target) : ''}
         <p class="muted" style="margin:0">${kindDesc(S.kind, S.naManje)}</p>
@@ -1195,7 +1201,7 @@
         ${r.mode === 4 && !solo(r.kind) ? '<p class="muted">Par A (1. i 3. mjesto) igra protiv para B (2. i 4.). Klikni „Sjedni ovdje” da promijeniš mjesto.</p>' : ''}
         ${r.host && !r.isPublic ? `
           <div class="muted" style="margin-bottom:6px">Vrsta igre</div>
-          ${seg('roomKind', r.mode === 2 ? KINDS : KINDS.filter(k => !duo(k[0])), r.tour ? 'turnir' : r.kind || 'briskula')}
+          ${kindGrid('roomKind', r.mode === 2 ? KINDS : KINDS.filter(k => !duo(k[0])), r.tour ? 'turnir' : r.kind || 'briskula')}
           ${hasLow(r.kind) && !r.tour ? seg('roomLow', LOWS, r.low ? 1 : 0) : ''}
           ${r.tour ? `<p class="muted" style="margin-top:-4px">${KIND_DESC.turnir}</p>` : ''}
           ${r.kind === 'treseta' || r.tour ? seg('roomTarget', [[21, 'Do 21'], [31, 'Do 31'], [41, 'Do 41']], r.target) : ''}

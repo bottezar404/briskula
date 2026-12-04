@@ -910,11 +910,23 @@ ul.notes li div { margin-top: 2px; }
   .kv-pl .av { --s: 54px; }
   .kv-nm { font-size: 15px; } .kv-sc { font-size: 18px; }
 }
-/* izbor igre: 6 igara u dva reda na mobitelu */
-@media (max-width: 899px), (max-height: 519px) {
-  .seg[data-seg="kind"], .seg[data-seg="roomKind"] { flex-wrap: wrap; }
-  .seg[data-seg="kind"] button, .seg[data-seg="roomKind"] button { flex: 1 0 30%; }
+/* izbor igre: mreža pločica s ikonama (5 u redu, na uskom mobitelu 4 ili 3) */
+.seg.kind-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; padding: 6px; }
+.seg.kind-grid button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 68px; padding: 8px 2px 7px; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.08); line-height: 1.15; transition: background .15s, transform .1s; }
+.seg.kind-grid button:hover { background: rgba(255,255,255,.12); }
+.seg.kind-grid button:active { transform: scale(.96); }
+.seg.kind-grid button.on { background: var(--gold); border-color: var(--gold); color: #3a2a08; box-shadow: 0 2px 8px rgba(0,0,0,.3); }
+.kind-grid .kg-ic { font-size: 26px; line-height: 1; }
+.kind-grid .kg-dark { filter: drop-shadow(0 0 1px rgba(255,255,255,.9)) drop-shadow(0 0 3px rgba(255,255,255,.35)); }
+.kind-grid button.on .kg-dark { filter: none; }
+.kind-grid .kg-nm { font-size: 13px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 459px) {
+  .seg.kind-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; padding: 5px; }
+  .seg.kind-grid button { min-height: 62px; }
+  .kind-grid .kg-ic { font-size: 23px; }
+  .kind-grid .kg-nm { font-size: 12px; }
 }
+@media (max-width: 339px) { .seg.kind-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 /* kviz: stalne sobe, pitanja na pisanje, poredak s više igrača */
 .kv-rooms { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
 .kv-room { min-width: 0; }

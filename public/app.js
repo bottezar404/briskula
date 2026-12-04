@@ -559,7 +559,7 @@
 
   // ---------- chat (samo online sobe) ----------
   const CHAT_MAX = 200;
-  const chat = { open: false, read: {}, el: null, key: '' };
+  const chat = { open: false, read: {}, el: null, key: '', rpick: null };
   const chatKey = (r, m) => 'c:' + r.code + ':' + m.id;
   function chatUnread(r) {
     if (!r || !r.chat) return 0;
@@ -616,6 +616,13 @@
         <p class="muted chat-spec">👁 Gledatelji mogu čitati chat, ali ne i pisati.</p>`;
       document.body.appendChild(el);
       el.querySelector('#chatClose').onclick = () => setChat(false);
+      // emoji reakcije na poruke u sobi (kao u grupnom chatu)
+      el.querySelector('#chatList').onclick = e => {
+        const b = e.target.closest('[data-rx],[data-rxadd]'); if (!b || !room) return;
+        if (b.dataset.rxadd) chat.rpick = chat.rpick === +b.dataset.rxadd ? null : +b.dataset.rxadd;
+        else { if (net) net.send({ type: 'chatReact', id: +b.dataset.mid, e: b.dataset.rx }); chat.rpick = null; }
+        chat.key = ''; renderChat();
+      };
       el.querySelector('#chatForm').onsubmit = e => {
         e.preventDefault();
         const inp = el.querySelector('#chatIn');
@@ -628,7 +635,8 @@
     chat.el.hidden = false;
     chat.el.classList.toggle('spec', !!room.spec);
     const msgs = room.chat || [];
-    const key = room.code + ':' + msgs.map(m => m.id).join(',') + ':' + room.you + ':' + room.seats.map(s => s ? s.av : '').join(',');
+    const me = acc.user ? acc.user.id : 0, canRx = !!me && room.you >= 0;
+    const key = room.code + ':' + msgs.map(m => m.id).join(',') + ':' + room.you + ':' + room.seats.map(s => s ? s.av : '').join(',') + ':' + reKey(msgs) + ':' + chat.rpick + ':' + me;
     if (key === chat.key) return;
     chat.key = key;
     chat.el.querySelector('#chatRoom').textContent = 'soba ' + room.code;
@@ -640,7 +648,7 @@
       const dot = room.mode === 4 ? `<span class="dot t${m.from % 2}"></span>` : '';
       const st = room.seats[m.from];
       const av = st ? avatar(st, 'xs') : '';
-      return `<div class="msg ${mine ? 'mine' : ''}"><div class="who">${av}${dot}${mine ? 'Ti' : esc(m.name)} <span class="t">${time}</span></div><div class="txt">${esc(m.text)}</div></div>`;
+      return `<div class="msg ${mine ? 'mine' : ''}"><div class="who">${av}${dot}${mine ? 'Ti' : esc(m.name)} <span class="t">${time}</span></div><div class="txt">${esc(m.text)}</div>${canRx ? reactsHtml(m, me, chat.rpick === m.id) : roReactsHtml(m)}</div>`;
     }).join('') : '<p class="muted chat-empty">Još nema poruka. Pozdravi ostale!</p>';
     if (atBottom || msgs.length && msgs[msgs.length - 1].from === room.you) list.scrollTop = list.scrollHeight;
   }
@@ -653,6 +661,11 @@
     const chips = Object.keys(re).filter(e => re[e].length).map(e => `<button class="rx ${re[e].includes(me) ? 'on' : ''}" data-rx="${e}" data-mid="${x.id}">${e}${re[e].length > 1 ? ` <span>${re[e].length}</span>` : ''}</button>`).join('');
     const pick = picking ? `<div class="rx-pick">${REACTS.map(e => `<button data-rx="${e}" data-mid="${x.id}">${e}</button>`).join('')}</div>` : '';
     return `<div class="rxs">${chips}<button class="rx add ${picking ? 'on' : ''}" data-rxadd="${x.id}" aria-label="Reakcija" title="Reakcija">${picking ? '✕' : '☺︎+'}</button></div>${pick}`;
+  }
+  // gledatelji samo vide reakcije
+  function roReactsHtml(x) {
+    const re = x.re || {}, ks = Object.keys(re).filter(e => re[e].length);
+    return ks.length ? `<div class="rxs">${ks.map(e => `<span class="rx">${e}${re[e].length > 1 ? ` <span>${re[e].length}</span>` : ''}</span>`).join('')}</div>` : '';
   }
   const reKey = msgs => msgs.map(x => x.re ? JSON.stringify(x.re) : '').join('|');
 
@@ -833,7 +846,6 @@
     const on = lobby.who.includes(u.id);
     let btns = '';
     if (me) btns = '<span class="muted">To si ti.</span>';
-    if (loggedIn()) btns = `<button class="ghost small" data-prof="${esc(u.uname)}">👤 Profil</button>` + btns;
     else if (!f) btns = `<button class="small" data-lc="add">+ Dodaj za prijatelja</button>`;
     else if (f.status === 'out') btns = '<span class="muted">Zahtjev za prijateljstvo je poslan.</span>';
     else if (f.status === 'in') btns = `<button class="small" data-lc="accept">Prihvati prijateljstvo</button>`;
@@ -842,6 +854,7 @@
       if (f.at && f.at.open && f.at.code && !(room && room.code === f.at.code)) btns += `<button class="ghost small" data-lc="join">Pridruži se</button>`;
       if (f.at && f.at.where !== 'game' && !(room && f.at.code === room.code)) btns += `<button class="small" data-lc="invite">Pozovi u igru</button>`;
     }
+    if (loggedIn()) btns = `<button class="ghost small" data-prof="${esc(u.uname)}">👤 Profil</button>` + btns;
     return `<div class="lc-pick">
       <div class="lc-pick-head">${avatar({ av: u.av, name: u.name }, 'md', on ? '<span class="pres on"></span>' : '')}
         <span class="n"><b>${esc(u.name)}</b><span class="muted">${esc(u.uname)}${f && f.status === 'ok' ? ' · prijatelj/ica' : ''}${f && f.status === 'ok' && f.at ? ' · ' + esc(friendWhere(f)) : on ? ' · online' : ''}</span></span>

@@ -21,6 +21,8 @@ const KV = require('../public/kviz.js');
 const KB = require('../public/kviz-bot.js');
 const SA = require('../public/sah.js');
 const SAB = require('../public/sah-bot.js');
+const NZ = require('../public/niz.js');
+const NZB = require('../public/niz-bot.js');
 const Store = require('./store.js');
 const Accounts = require('./accounts.js');
 const Shop = require('../public/shop.js');
@@ -28,7 +30,7 @@ const History = require('./history.js');
 const Telegram = require('./telegram.js');
 const Report = require('./report.js');
 const Kriz = require('./krizaljka.js');
-History.instrument([E, T, P, CJ, KV, SA]); // povijest online partija (bilježi samo partije prijavljene s History.begin)
+History.instrument([E, T, P, CJ, KV, SA, NZ]); // povijest online partija (bilježi samo partije prijavljene s History.begin)
 const STORE = Store.open();
 const ACC = Accounts.create(STORE);
 // igra: briškula ili trešeta; low = "Chi fa meno" (na manje) za obje
@@ -36,13 +38,16 @@ const ACC = Accounts.create(STORE);
 // 'covjece' = Čovječe ne ljuti se (društvena igra s kockom, ne karte)
 // 'kviz' = kviz Znalac (svi odgovaraju u isto vrijeme, nema reda poteza)
 // 'sah' = šah (samo dvoje; umjesto vremena za potez ima šahovski sat)
-const KINDS = ['treseta', 'poker', 'turnir', 'covjece', 'kviz', 'sah'];
+// 'niz' = Četiri u nizu (samo dvoje)
+const KINDS = ['treseta', 'poker', 'turnir', 'covjece', 'kviz', 'sah', 'niz'];
+// igre koje se igraju samo u dvoje
+const duo = k => k === 'sah' || k === 'niz';
 const kindOf = m => KINDS.includes(m.kind) ? m.kind : 'briskula';
 const lowOf = m => ['briskula', 'treseta'].includes(kindOf(m)) && (!!m.low || m.kind === 'meno');
-const engOf = r => r.kind === 'treseta' ? T : r.kind === 'poker' ? P : r.kind === 'covjece' ? CJ : r.kind === 'kviz' ? KV : r.kind === 'sah' ? SA : E;
-const botOf = r => r.kind === 'treseta' ? TB : r.kind === 'poker' ? PB : r.kind === 'covjece' ? CB : r.kind === 'kviz' ? KB : r.kind === 'sah' ? SAB : B;
+const engOf = r => r.kind === 'treseta' ? T : r.kind === 'poker' ? P : r.kind === 'covjece' ? CJ : r.kind === 'kviz' ? KV : r.kind === 'sah' ? SA : r.kind === 'niz' ? NZ : E;
+const botOf = r => r.kind === 'treseta' ? TB : r.kind === 'poker' ? PB : r.kind === 'covjece' ? CB : r.kind === 'kviz' ? KB : r.kind === 'sah' ? SAB : r.kind === 'niz' ? NZB : B;
 // u pokeru, Čovječe i kvizu svatko igra za sebe, i u četvero (šah je uvijek jedan na jedan)
-const solo = r => r.kind === 'poker' || r.kind === 'covjece' || r.kind === 'kviz' || r.kind === 'sah';
+const solo = r => r.kind === 'poker' || r.kind === 'covjece' || r.kind === 'kviz' || duo(r.kind);
 // strana (za brojanje pobjeda)
 const sideOf = (r, p) => solo(r) ? p : E.teamOf(r.mode, p);
 const sideCount = r => r.mode === 4 && !solo(r) ? 2 : r.mode;
@@ -132,6 +137,7 @@ const PACE = {
   poker: { trick: 1100, bot: 800, botRnd: 700 }, // trick = pauza prije sljedeće karte na stolu
   covjece: { trick: 900, bot: 550, botRnd: 300 }, // trick = pauza kad bacanje nema poteza (da se vidi kocka)
   kviz: { trick: 1, bot: 1, botRnd: 0 },
+  niz: { trick: 1, bot: 500, botRnd: 400 },
   sah: { trick: 1, bot: 350, botRnd: 450 }, // bot još i razmišlja (do pola sekunde) // kviz: pauze i vrijeme za pitanje su u kviz.js (množe se s PACE_SCALE)
 };
 const PACE_SCALE = +process.env.BRK_PACE_SCALE || 1; // samo za testove
@@ -260,9 +266,9 @@ function leaveCurrent(token) {
   if (!r) return;
   const i = seatOf(r, token);
   if (i < 0) return;
-  // šah: tko napusti partiju, predaje je (protivnik pobjeđuje odmah)
-  if (r.game && r.game.kind === 'sah' && r.game.phase === 'play') {
-    SA.play(r.game, i, 'resign');
+  // šah i četiri u nizu: tko napusti partiju, predaje je (protivnik pobjeđuje odmah)
+  if (r.game && duo(r.game.kind) && r.game.phase === 'play') {
+    engOf(r).play(r.game, i, 'resign');
     pushSignal(r, -1, r.seats[i].name + ' je napustio/la partiju i time je predao/la.');
     clearTimeout(r.timer); clearTimeout(r.sahTimer); clearTimeout(r.awayTimer);
   }
@@ -425,6 +431,7 @@ function startGame(r) {
   const o = { names: r.seats.map(s => s.name), bots: r.seats.map(s => !!s.bot), dealer: (prevDealer + 1) % r.mode, blindEvery: r.tour ? TOUR_BLINDS : undefined };
   if (r.kind === 'poker') r.game = P.newGame(r.mode, o);
   else if (r.kind === 'covjece') r.game = CJ.newGame(r.mode, o);
+  else if (r.kind === 'niz') r.game = NZ.newGame(2, o);
   else if (r.kind === 'sah') {
     // sat samo kad igraju dva čovjeka (protiv bota nema smisla)
     const humans = r.seats.filter(s => !s.bot).length;
@@ -567,6 +574,7 @@ function forfeit(r, p) {
   const teams = mode === 4 ? [[0, 2], [1, 3]] : Array.from({ length: mode }, (_, i) => [i]);
   let scores;
   if (r.kind === 'treseta') scores = teams.map((ps, t) => ({ team: t, players: ps, points: g.score[t] }));
+  else if (r.kind === 'niz') scores = teams.map((ps, t) => ({ team: t, players: ps, points: g.board.filter(x => x === t).length }));
   else scores = teams.map((ps, t) => ({ team: t, players: ps, points: ps.reduce((a, i) => a + E.playerPoints(g, i), 0) }));
   const winners = [].concat(...teams.filter((_, t) => t !== lost));
   clearTimeout(r.timer); clearTimeout(r.awayTimer); stopTurnTimer(r);
@@ -1089,7 +1097,7 @@ function deliverDm(u, fid, text, nonce) {
 // je li korisnik trenutno na stranici (otvorena veza i stranica nije u pozadini)
 const activeOnSite = uid => [...tokensOf(uid)].some(t => { const c = clients.get(t); return c && c.ws && !c.hidden; });
 // naziv igre za Telegram poziv, npr. "Trešeta · Chi fa meno · Parovi"
-const KIND_TITLES = { briskula: 'Briškula', treseta: 'Trešeta', poker: 'Poker', turnir: 'Turnir', covjece: 'Čovječe ne ljuti se', kviz: 'Kviz', sah: 'Šah' };
+const KIND_TITLES = { briskula: 'Briškula', treseta: 'Trešeta', poker: 'Poker', turnir: 'Turnir', covjece: 'Čovječe ne ljuti se', kviz: 'Kviz', sah: 'Šah', niz: 'Četiri u nizu' };
 function roomTitle(r) {
   const k = r.tour ? 'turnir' : r.kind;
   const lowOk = k === 'briskula' || k === 'treseta';
@@ -1673,7 +1681,7 @@ wss.on('connection', (ws, req) => {
         break;
       }
       case 'create': {
-        const mode = kindOf(m) === 'sah' ? 2 : +m.mode;
+        const mode = duo(kindOf(m)) ? 2 : +m.mode;
         if (![2, 3, 4].includes(mode)) return err('Neispravan način igre.');
         leaveCurrent(token);
         const nr = createRoom(mode, token, { level: m.level, isPublic: false, kind: kindOf(m), low: lowOf(m), target: m.target, turnTime: m.turnTime, sahClock: m.sahClock });
@@ -1694,7 +1702,7 @@ wss.on('connection', (ws, req) => {
       }
       case 'quick': {
         const kind = kindOf(m), low = lowOf(m);
-        const mode = kind === 'sah' ? 2 : +m.mode;
+        const mode = duo(kind) ? 2 : +m.mode;
         if (![2, 3, 4].includes(mode)) return err('Neispravan način igre.');
         let nr = [...rooms.values()].find(x => x.isPublic && x.mode === mode && (kind === 'turnir' ? !!x.tour && !tourBusy(x) : !x.tour && x.kind === kind && x.low === low) && !x.game && x.seats.includes(null) && seatOf(x, token) < 0);
         if (!nr) { leaveCurrent(token); nr = createRoom(mode, token, { isPublic: true, kind, low }); }
@@ -1717,6 +1725,7 @@ wss.on('connection', (ws, req) => {
       case 'kick': if (r && r.host === token && !r.game) { const s = r.seats[+m.seat]; if (s && s.bot) { r.seats[+m.seat] = null; broadcast(r); } } break;
       case 'variant': if (r && r.host === token && !r.isPublic && (!r.game || r.game.phase === 'over')) {
         if (kindOf(m) === 'sah' && r.mode !== 2) return err('Šah se igra samo u dvoje.');
+        if (kindOf(m) === 'niz' && r.mode !== 2) return err('Četiri u nizu se igra samo u dvoje.');
         setKind(r, kindOf(m), lowOf(m)); clearGame(r); broadcast(r);
       } break;
       case 'target': if (r && r.host === token && T.TARGETS.includes(+m.target) && (!r.game || r.game.phase === 'over')) { r.target = +m.target; clearGame(r); broadcast(r); } break;

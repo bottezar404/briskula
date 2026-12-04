@@ -575,6 +575,13 @@ details.pw summary { cursor: pointer; padding: 6px 0; color: var(--gold); font-w
 .invite .muted { font-size: 12px; }
 .invite button { flex: 0 0 auto; }
 
+/* 👉 Bocni: prijatelj zatrese ekran */
+body.shake > :not(#toast):not(.invite) { animation: shake .8s cubic-bezier(.36,.07,.19,.97); }
+@keyframes shake { 10%, 90% { transform: translate(-2px, 1px) rotate(-.3deg); } 20%, 80% { transform: translate(4px, -2px) rotate(.4deg); } 30%, 50%, 70% { transform: translate(-7px, 2px) rotate(-.6deg); } 40%, 60% { transform: translate(7px, -1px) rotate(.6deg); } }
+@media (prefers-reduced-motion: reduce) { body.shake > :not(#toast):not(.invite) { animation-duration: .3s; } }
+.poke-note { top: calc(70px + env(safe-area-inset-top)); }
+.chat.dm .chat-head #dmPoke[hidden] { display: none; }
+
 /* ---------- direktne poruke među prijateljima ---------- */
 .chat.dm .chat-head { gap: 10px; }
 .chat.dm .chat-head .av { --s: 34px; }

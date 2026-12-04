@@ -83,6 +83,37 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   assert.ok(lw);
   console.log('novo ime se vidi odmah ok');
 
+  // chat u stalnoj kviz sobi: reakcije se vide svima u sobi
+  const lastChat = (m, id) => m.type === 'room' && (m.chat || []).find(y => y.id === id);
+  a.send({ type: 'join', code: 'KV-MIX' }); await a.until(m => m.type === 'room' && m.kvRoom === 'mix', 'a u kviz sobi');
+  b.send({ type: 'join', code: 'KV-MIX' }); await b.until(m => m.type === 'room' && m.kvRoom === 'mix' && m.seats.length === 2, 'b u kviz sobi');
+  a.send({ type: 'chat', text: 'bok kvizaši' });
+  const kmid = (await b.until(m => m.type === 'room' && (m.chat || []).some(y => y.text === 'bok kvizaši'), 'kviz chat')).chat.find(y => y.text === 'bok kvizaši').id;
+  b.send({ type: 'chatReact', id: kmid, e: '😂' });
+  let kr = await a.until(m => { const y = lastChat(m, kmid); return y && y.re; }, 'reakcija u kviz sobi');
+  assert.deepStrictEqual(kr.chat.find(y => y.id === kmid).re, { '😂': [idB] });
+  b.send({ type: 'chatReact', id: kmid, e: '😂' });
+  kr = await a.until(m => { const y = lastChat(m, kmid); return y && !y.re; }, 'reakcija maknuta');
+  b.send({ type: 'chatReact', id: kmid, e: '💩' });
+  await a.none(m => { const y = lastChat(m, kmid); return y && y.re; });
+  a.send({ type: 'leave' }); b.send({ type: 'leave' });
+  await wait(100);
+  console.log('reakcije u chatu kviz sobe ok');
+
+  // chat u običnoj sobi (briškula)
+  a.send({ type: 'create', mode: 2, kind: 'briskula' });
+  const code = (await a.until(m => m.type === 'room' && m.code && !m.kvRoom, 'soba')).code;
+  b.send({ type: 'join', code }); await b.until(m => m.type === 'room' && m.code === code, 'b u sobi');
+  b.send({ type: 'chat', text: 'spreman' });
+  const rmid = (await a.until(m => m.type === 'room' && (m.chat || []).some(y => y.text === 'spreman'), 'chat sobe')).chat.find(y => y.text === 'spreman').id;
+  a.send({ type: 'chatReact', id: rmid, e: '👍' });
+  const rr = await b.until(m => { const y = m.type === 'room' && m.code === code && (m.chat || []).find(z => z.id === rmid); return y && y.re; }, 'reakcija u sobi');
+  assert.deepStrictEqual(rr.chat.find(y => y.id === rmid).re, { '👍': [idA] });
+  // tko nije u sobi ne može reagirati
+  x.send({ type: 'chatReact', id: rmid, e: '🔥' });
+  await b.none(m => { const y = m.type === 'room' && (m.chat || []).find(z => z.id === rmid); return y && y.re && y.re['🔥']; });
+  console.log('reakcije u chatu sobe ok');
+
   for (const c of [a, b, x]) c.ws.close();
   console.log('SVE OK');
   process.exit(0);

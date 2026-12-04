@@ -208,7 +208,7 @@ const wrong = (q, k) => q.type === 'w' ? 't:krivo' + k : 'a:' + ((q.ans + k) % 4
       assert(r.qs.every(q => q.hard === (org.get(q.id) === 'ist')), 'istarske su teže');
     }
     const st = KP.ALL.filter(q => q.cat === 'sti');
-    for (const [t, o] of [['Lijepa naša domovino', 'dom'], ['Svake noći prije zore', 'dom'], ['Hello darkness', 'str'], ['Volare', 'str'], ['Celebrate good times', 'str']]) assert.strictEqual(st.find(q => q.text.includes(t)).org, o, 'podrijetlo: ' + t);
+    for (const [t, o] of [['Lijepa naša domovino', 'dom'], ['Svake noći prije zore', 'dom'], ['Hello darkness', 'str'], ['Lasciatemi cantare', 'str'], ['Celebrate good times', 'str']]) assert.strictEqual(st.find(q => q.text.includes(t)).org, o, 'podrijetlo: ' + t);
     assert(st.some(q => q.org === 'ist'), 'ima istarskih');
     // prijedlog #14: uz svaki stih piše pjesma i izvođač, a odgovor nikad ne dovršava naziv pjesme
     const words = t => K.norm(t).split(/[^a-z0-9]+/).filter(Boolean);
@@ -217,6 +217,8 @@ const wrong = (q, k) => q.type === 'w' ? 't:krivo' + k : 'a:' + ((q.ans + k) % 4
       const tw = new Set(words(q.song.s)), aw = words(q.type === 'w' ? q.answer : q.opts[0]);
       assert(!aw.every(w => tw.has(w)), 'odgovor ne smije biti iz naziva pjesme: ' + q.song.s);
     }
+    // prijedlog #23: stih ima barem 4 riječi, da se igrač lakše snađe
+    for (const q of st) assert(q.text.match(/„(.*)”/)[1].replace(/…/g, ' ').trim().split(/\s+/).length >= 4, 'prekratak stih: ' + q.text);
     for (const a of ['Oliver Dragojević', 'Mišo Kovač', 'Mladen Grdović']) assert(st.filter(q => q.song.a.startsWith(a)).length >= 8, 'dovoljno pjesama: ' + a);
     K.newKrug(r); assert(r.qs.every(q => q.song && q.song.s), 'pjesma ide u igru');
     const v = K.viewFor(r, 0, Date.now()); assert(!v.q || v.q.song, 'pjesma u prikazu');

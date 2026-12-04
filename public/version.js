@@ -8,6 +8,7 @@
 (function () {
   const NOTES = [
     { v: '2.6.0', d: '2026-12-04', t: '👉 Bocni prijatelja: u popisu prijatelja i u porukama sad možeš bocnuti prijatelja koji je online, i zatrest će mu se ekran.' },
+    { v: '2.5.2', d: '2026-12-04', t: 'Nastavi stihove: duži stihovi za lakše snalaženje, manje nepoznatih pjesama, više Thompsona, Severine, Gibonnija i pitanja na pisanje.' },
     { v: '2.5.1', d: '2026-12-04', t: 'Nastavi stihove: 15 novih stihova Thompsona (Lijepa li si, Prijatelji, Volim te, Draga, Ljubavna…).' },
     { v: '2.5.0', d: '2026-12-04', t: 'Na poruke u chatu sobe (i u kvizu) sad možeš reagirati emojijem, a u grupnom chatu klikom na igrača možeš ga dodati za prijatelja.' },
     { v: '2.4.3', d: '2026-12-03', t: 'Update.' },

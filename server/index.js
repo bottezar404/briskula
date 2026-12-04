@@ -16,6 +16,7 @@ const PB = require('../public/poker-bot.js');
 const TR = require('../public/turnir.js');
 const CJ = require('../public/covjece.js');
 const CB = require('../public/covjece-bot.js');
+const GB = require('../public/galeb.js');
 const KV = require('../public/kviz.js');
 const KB = require('../public/kviz-bot.js');
 const SA = require('../public/sah.js');
@@ -752,6 +753,15 @@ function skokTopMsg(c) {
   const top = t.top.map(row);
   return { type: 'skokTop', top, me: t.me ? row(t.me) : null, players: t.players, guest: !me, imgs: newImgs(c, top.map(x => x.av)) };
 }
+// ljestvica Galeba (rekordi); gosti ne vide imena
+function galebTopMsg(c) {
+  const me = c && c.uid && ACC.user(c.uid);
+  const t = ACC.galebTop(10, me);
+  const row = x => !me ? { name: 'Igrač ' + x.rank, av: AV.forName('Igrač ' + x.rank), pts: x.pts, masts: x.masts, rank: x.rank, me: false }
+    : { name: x.u.name || x.u.uname, av: x.u.av === 'img' && x.u.img ? 'i:' + storeImg(x.u.img) : x.u.av || AV.forName(x.u.name || x.u.uname), pts: x.pts, masts: x.masts, rank: x.rank, me: x.u.id === me.id };
+  const top = t.top.map(row);
+  return { type: 'galebTop', top, me: t.me ? row(t.me) : null, players: t.players, guest: !me, imgs: newImgs(c, top.map(x => x.av)) };
+}
 // ljestvica križaljke: 'day' = današnja po vremenu, 'all' = ukupni bodovi
 function krizTopMsg(c, cat) {
   const me = c && c.uid && ACC.user(c.uid);
@@ -956,7 +966,7 @@ function accountMsg(u, c, withImg) {
   const fv = friendsView(u, c);
   return {
     type: 'account', storage: ACC.kind,
-    user: Object.assign({ id: u.id, uname: u.uname, name: u.name, av: u.av, stats: u.stats, chips: ACC.chipsOf(u), refills: u.refills || 0, chipsLast: u.chipsLast || null, lobbyAdmin: isAdmin(u), admin: isAppAdmin(u), sugN: isAppAdmin(u) ? ACC.sugGet().m.filter(s => !s.done).length : 0, sugRes: ACC.sugNews(u.id), tempPass: !!u.tempPass, kviz: ACC.kvizOf(u), skok: ACC.skokOf(u), kriz: ACC.krizOf(u), duk: ACC.dukOf(u), dukLast: u.dukLast || null, kvWin: u.kvWin || null, inv: ACC.invOf(u), eq: ACC.eqOf(u) }, withImg ? { img: u.img } : {}),
+    user: Object.assign({ id: u.id, uname: u.uname, name: u.name, av: u.av, stats: u.stats, chips: ACC.chipsOf(u), refills: u.refills || 0, chipsLast: u.chipsLast || null, lobbyAdmin: isAdmin(u), admin: isAppAdmin(u), sugN: isAppAdmin(u) ? ACC.sugGet().m.filter(s => !s.done).length : 0, sugRes: ACC.sugNews(u.id), tempPass: !!u.tempPass, kviz: ACC.kvizOf(u), skok: ACC.skokOf(u), galeb: ACC.galebOf(u), kriz: ACC.krizOf(u), duk: ACC.dukOf(u), dukLast: u.dukLast || null, kvWin: u.kvWin || null, inv: ACC.invOf(u), eq: ACC.eqOf(u) }, withImg ? { img: u.img } : {}),
     friends: fv.list, imgs: fv.imgs, tg: TG.view(u),
   };
 }
@@ -1540,6 +1550,24 @@ function accountMessage(m, token, c, ws, ip) {
       pushAccount(u.id);
       return;
     }
+    case 'galebEnd': {
+      // završena igra Galeba (igra se u pregledniku, pa server samo provjeri je li rezultat moguć)
+      if (!u) return;
+      const masts = Math.floor(+m.masts), fish = Math.floor(+m.fish), score = Math.floor(+m.score), ms = Math.floor(+m.ms);
+      if (![masts, fish, score, ms].every(Number.isFinite) || masts < 0 || fish < 0 || ms < 1000) return;
+      // najviše jedan jarbol u ~0,9 s (najveća brzina), riba najviše jedna između dva jarbola, bodovi = jarboli + 2 po ribi
+      if (masts > 2 + ms / 900 || fish > masts + 1 || score !== masts + fish * GB.FISH_PTS) return;
+      const now = Date.now();
+      if (now - (c.galebAt || 0) < Math.min(ms, 2000)) return;
+      c.galebAt = now;
+      const res = ACC.addGaleb(u, score, masts, fish, ms);
+      REP.game('galeb', ms);
+      const n = Math.min(Shop.EARN.galebMax, Math.floor(masts / Shop.EARN.galebPer));
+      if (n) ACC.addDuk(u, n, 'Galeb: ' + masts + ' jarbola', true);
+      send(ws, { type: 'galebSaved', best: res.best, rec: res.rec });
+      pushAccount(u.id);
+      return;
+    }
     case 'stat': {
       // partija protiv botova u pregledniku (server je ne vidi, pa vjeruje klijentu)
       if (!u) return;
@@ -1562,7 +1590,7 @@ function accountMessage(m, token, c, ws, ip) {
     }
   }
 }
-const ACCOUNT_MSGS = new Set(['krizOpen', 'krizCheck', 'krizHint', 'krizSolve', 'tgLink', 'tgOff', 'tgSet', 'skokEnd', 'register', 'login', 'logout', 'account', 'password', 'friendAdd', 'friendAccept', 'friendRemove', 'invite', 'stat', 'adminReset', 'history', 'game', 'userInfo', 'shopBuy', 'shopEquip', ...DM_MSGS, ...SUG_MSGS]);
+const ACCOUNT_MSGS = new Set(['krizOpen', 'krizCheck', 'krizHint', 'krizSolve', 'tgLink', 'tgOff', 'tgSet', 'skokEnd', 'galebEnd', 'register', 'login', 'logout', 'account', 'password', 'friendAdd', 'friendAccept', 'friendRemove', 'invite', 'stat', 'adminReset', 'history', 'game', 'userInfo', 'shopBuy', 'shopEquip', ...DM_MSGS, ...SUG_MSGS]);
 
 const GUEST_MSGS = new Set(['register', 'login', 'logout', 'profile', 'setName']);
 
@@ -1621,6 +1649,7 @@ wss.on('connection', (ws, req) => {
     if (m.type === 'kvList') { c.kvList = !m.off; if (c.kvList) send(ws, kvListMsg()); return; }
     if (m.type === 'kvTop') return send(ws, kvTopMsg(c, m.cat));
     if (m.type === 'skokTop') return send(ws, skokTopMsg(c));
+    if (m.type === 'galebTop') return send(ws, galebTopMsg(c));
     if (m.type === 'krizTop') return send(ws, krizTopMsg(c, m.cat === 'day' ? 'day' : 'all'));
     if (m.type === 'live') { c.live = !m.off; if (c.live) sendLive(c); return; }
     if (m.type === 'watch') {

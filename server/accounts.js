@@ -283,6 +283,29 @@ function create(store) {
       return { top: all.slice(0, n).map(row), me: mi >= 0 ? row(all[mi], mi) : null, players: all.length };
     },
 
+    // ---------- Galeb (letenje između jarbola): rekord, jarboli, ribe, broj igara, vrijeme ----------
+    galebOf: u => (u && u.galeb) || { best: 0, masts: 0, fish: 0, n: 0, t: 0 },
+    /** završena igra Galeba (rezultat je već provjeren u serveru); vraća { best, rec } */
+    addGaleb(u, score, masts, fish, ms) {
+      const k = u.galeb || (u.galeb = { best: 0, masts: 0, fish: 0, n: 0, t: 0, at: 0 });
+      const rec = score > k.best;
+      if (rec) { k.best = score; k.at = Date.now(); }
+      if (masts > k.masts) k.masts = masts;
+      k.fish += fish;
+      k.n++; k.t += Math.min(Math.max(0, ms), MAX_GAME_MS);
+      save(u);
+      return { best: k.best, rec };
+    },
+    /** ljestvica Galeba: najboljih n po rekordu + mjesto zadanog korisnika */
+    galebTop(n, me) {
+      const all = [];
+      for (const [k, u] of store.docs) if (k.startsWith('user:') && u.galeb && u.galeb.best > 0) all.push(u);
+      all.sort((a, b) => b.galeb.best - a.galeb.best || (a.galeb.at || 0) - (b.galeb.at || 0) || a.id - b.id);
+      const row = (u, i) => ({ u, pts: u.galeb.best, masts: u.galeb.masts, rank: i + 1 });
+      const mi = me ? all.findIndex(u => u.id === me.id) : -1;
+      return { top: all.slice(0, n).map(row), me: mi >= 0 ? row(all[mi], mi) : null, players: all.length };
+    },
+
     // ---------- Križaljka (dnevna, ista za sve) ----------
     KRIZ: KRIZ_RULES,
     krizDay,

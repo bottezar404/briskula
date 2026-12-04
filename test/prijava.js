@@ -32,11 +32,11 @@ const uniq = 'p' + Date.now().toString(36).slice(-6);
   await g.open;
   const a0 = await g.until(m => m.type === 'account');
   assert.strictEqual(a0.user, null); assert.ok(!a0.expired);
-  for (const type of ['create', 'quick', 'join', 'live', 'watch', 'kvList', 'kvTop', 'skokTop', 'lobbyOpen', 'chat', 'stat', 'friendAdd', 'sugSend', 'dmSend', 'botGame']) {
+  for (const type of ['create', 'quick', 'join', 'live', 'watch', 'kvList', 'kvTop', 'skokTop', 'galebTop', 'lobbyOpen', 'chat', 'stat', 'friendAdd', 'sugSend', 'dmSend', 'botGame']) {
     g.send({ type, code: 'ABCDE', mode: 2, kind: 'briskula', text: 'bok' });
     await g.until(m => m.type === 'needLogin', type);
   }
-  assert.ok(!g.msgs.some(m => ['room', 'liveList', 'kvList', 'kvTop', 'skokTop', 'lobby'].includes(m.type)), 'gost nije dobio ništa');
+  assert.ok(!g.msgs.some(m => ['room', 'liveList', 'kvList', 'kvTop', 'skokTop', 'galebTop', 'lobby'].includes(m.type)), 'gost nije dobio ništa');
   console.log('gost ne može ništa ok');
 
   // registracija: odmah se može igrati

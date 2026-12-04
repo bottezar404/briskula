@@ -8,10 +8,13 @@
   const KV = window.KvizEngine, KVB = window.KvizBot, KVS = window.KvizSlike;
   const SH = window.Shop, SK = window.Skakavac, KZ = window.Krizaljka;
   const SA = window.SahEngine, SAB = window.SahBot;
-  const engOf = k => k === 'treseta' ? T : k === 'poker' ? P : k === 'covjece' ? CJ : k === 'kviz' ? KV : k === 'sah' ? SA : E;
-  const botOf = k => k === 'treseta' ? TB : k === 'poker' ? PB : k === 'covjece' ? CB : k === 'kviz' ? KVB : k === 'sah' ? SAB : B;
+  const NZ = window.NizEngine, NZB = window.NizBot;
+  const engOf = k => k === 'treseta' ? T : k === 'poker' ? P : k === 'covjece' ? CJ : k === 'kviz' ? KV : k === 'sah' ? SA : k === 'niz' ? NZ : E;
+  const botOf = k => k === 'treseta' ? TB : k === 'poker' ? PB : k === 'covjece' ? CB : k === 'kviz' ? KVB : k === 'sah' ? SAB : k === 'niz' ? NZB : B;
   // u pokeru, Čovječe i kvizu svatko igra za sebe (i u četvero); "Chi fa meno" postoji samo za briškulu i trešetu
-  const solo = k => k === 'poker' || k === 'covjece' || k === 'kviz' || k === 'sah';
+  const solo = k => k === 'poker' || k === 'covjece' || k === 'kviz' || duo(k);
+  // igre samo za dvoje
+  function duo(k) { return k === 'sah' || k === 'niz'; }
   const hasLow = k => k === 'briskula' || k === 'treseta';
   // strana za brojanje pobjeda
   const sideOf = (kind, mode, p) => solo(kind) ? p : E.teamOf(mode, p);
@@ -23,20 +26,20 @@
   const LOW_NAME = 'Chi fa meno';
   const CJ_NAME = 'Čovječe ne ljuti se';
   const KV_NAME = 'Kviz ' + KV.NAME;
-  const KIND_NAMES = { briskula: 'Briškula', treseta: 'Trešeta', poker: 'Poker', turnir: 'Turnir', covjece: CJ_NAME, kviz: KV_NAME, sah: 'Šah', skok: SK.NAME, kriz: 'Križaljka' };
-  const KINDS = [['briskula', 'Briškula'], ['treseta', 'Trešeta'], ['poker', 'Poker'], ['turnir', 'Turnir'], ['covjece', 'Čovječe'], ['kviz', 'Kviz'], ['sah', 'Šah']];
+  const KIND_NAMES = { briskula: 'Briškula', treseta: 'Trešeta', poker: 'Poker', turnir: 'Turnir', covjece: CJ_NAME, kviz: KV_NAME, sah: 'Šah', niz: 'Četiri u nizu', skok: SK.NAME, kriz: 'Križaljka' };
+  const KINDS = [['briskula', 'Briškula'], ['treseta', 'Trešeta'], ['poker', 'Poker'], ['turnir', 'Turnir'], ['covjece', 'Čovječe'], ['kviz', 'Kviz'], ['sah', 'Šah'], ['niz', '🔴 4 u nizu']];
   // izbornik ima i Skakavca i Križaljku (igre za jednog, nema sobe ni botova)
   const MENU_KINDS = KINDS.concat([['skok', '🦗 ' + SK.NAME], ['kriz', '✏️ Križaljka']]);
   const soloMenu = k => k === 'skok' || k === 'kriz';
   const LOWS = [[0, 'Obično'], [1, LOW_NAME]];
-  const kindLabel = (k, low) => (k === 'treseta' ? ' · Trešeta' : k === 'poker' ? ' · Poker' : k === 'covjece' ? ' · ' + CJ_NAME : k === 'kviz' ? ' · ' + KV_NAME : k === 'sah' ? ' · Šah' : '') + (low && hasLow(k) ? ' · ' + LOW_NAME : '');
+  const kindLabel = (k, low) => (k === 'treseta' ? ' · Trešeta' : k === 'poker' ? ' · Poker' : k === 'covjece' ? ' · ' + CJ_NAME : k === 'kviz' ? ' · ' + KV_NAME : k === 'sah' ? ' · Šah' : k === 'niz' ? ' · Četiri u nizu' : '') + (low && hasLow(k) ? ' · ' + LOW_NAME : '');
   // naziv igre za prijatelje, pozive i sl., npr. "Trešeta · Chi fa meno"
   const whatName = (k, low) => k === 'turnir' ? 'Turnir' : (KIND_NAMES[k] || 'Briškula') + (low && hasLow(k) ? ' · ' + LOW_NAME : '');
   // u pokeru i Čovječe se u četvero ne igra u parovima
   const modeName = (kind, mode, short) => solo(kind) && mode === 4 ? 'Četvero' : (short ? MODE_SHORT : MODE_NAMES)[mode];
-  const modeSeg = kind => kind === 'sah' ? [[2, 'Dvoje (jedan na jedan)']] : [[2, 'Dvoje'], [3, 'Troje'], [4, solo(kind) || kind === 'turnir' ? 'Četvero' : 'Parovi']];
+  const modeSeg = kind => duo(kind) ? [[2, 'Dvoje (jedan na jedan)']] : [[2, 'Dvoje'], [3, 'Troje'], [4, solo(kind) || kind === 'turnir' ? 'Četvero' : 'Parovi']];
   // šah se igra samo u dvoje
-  const modeOf = (kind, m) => kind === 'sah' ? 2 : +m;
+  const modeOf = (kind, m) => duo(kind) ? 2 : +m;
   // naslov za turnir, npr. "Turnir 2/3 · Trešeta"
   const TOUR_BLINDS = 4; // u turniru blindovi u pokeru rastu brže (svake 4 ruke)
   // redni broj igre u turniru (kad je igra gotova, već je upisana u rezultate)
@@ -118,7 +121,7 @@
   // ---------- korisnički račun (obavezan: bez prijave se vidi samo ekran za prijavu/registraciju) ----------
   const acc = { user: null, friends: [], storage: null, err: '', tab: 'login', busy: false, hist: null, game: null, reset: null };
   const loggedIn = () => !!acc.user;
-  const STAT_ROWS = [['briskula', 'Briškula'], ['briskula_meno', 'Briškula · ' + LOW_NAME], ['treseta', 'Trešeta'], ['treseta_meno', 'Trešeta · ' + LOW_NAME], ['poker', 'Poker'], ['turnir', 'Turnir'], ['covjece', CJ_NAME], ['kviz', KV_NAME], ['sah', 'Šah']];
+  const STAT_ROWS = [['briskula', 'Briškula'], ['briskula_meno', 'Briškula · ' + LOW_NAME], ['treseta', 'Trešeta'], ['treseta_meno', 'Trešeta · ' + LOW_NAME], ['poker', 'Poker'], ['turnir', 'Turnir'], ['covjece', CJ_NAME], ['kviz', KV_NAME], ['sah', 'Šah'], ['niz', 'Četiri u nizu']];
   let profSent = '', profTimer = null;
   // profDirty (u pregledniku): ime/avatar promijenjeni na ovom uređaju, a server ih još nije potvrdio.
   // Tada pri ponovnom spajanju vrijedi ime s ovog uređaja; inače uvijek ono s računa (da stari uređaj ne vrati staro ime).
@@ -388,7 +391,7 @@
       else if (st.phase === 'play' && st.turn !== 0) this.timer = setTimeout(() => {
         const c = this.B.choose(this.E.viewFor(st, st.turn), this.level);
         this.E.play(st, st.turn, c); this.emit(); this.schedule();
-      }, this.kind === 'treseta' ? 400 + Math.random() * 300 : pk ? 700 + Math.random() * 600 : cj ? 450 + Math.random() * 250 : this.kind === 'sah' ? 250 + Math.random() * 300 : 650 + Math.random() * 450);
+      }, this.kind === 'treseta' ? 400 + Math.random() * 300 : pk ? 700 + Math.random() * 600 : cj ? 450 + Math.random() * 250 : this.kind === 'sah' ? 250 + Math.random() * 300 : this.kind === 'niz' ? 450 + Math.random() * 350 : 650 + Math.random() * 450);
     }
     play(c) { if (this.E.play(this.st, 0, c)) { this.emit(); this.schedule(); } }
     next() {
@@ -495,6 +498,7 @@
       if (g.kind === 'kviz' && og.kind === 'kviz') kvSound(g, og);
       else if (g.kind === 'covjece' && og.kind === 'covjece') cjSound(g, og);
       else if (g.kind === 'sah' && og.kind === 'sah') sahSound(g, og);
+      else if (g.kind === 'niz' && og.kind === 'niz') nizSound(g, og);
       else if (g.trick.length > og.trick.length || (g.kind === 'poker' && g.log && og.log && g.trickNo > og.trickNo && g.log.length && g.log[g.log.length - 1].p >= 0)) sfx.play();
       if (g.phase === 'play' && g.turn === g.you && !(og.phase === 'play' && og.turn === og.you)) sfx.turn();
       if (g.phase === 'over' && og.phase !== 'over') setTimeout(() => sfx.win(), 200);
@@ -515,7 +519,7 @@
     const b = document.getElementById('liveBtn'); if (b) b.innerHTML = liveBtnHtml();
     if (modal === 'live') renderModal();
   }
-  const liveIcon = k => ({ briskula: '🃏', treseta: '🂡', poker: '♠️', turnir: '🏆', covjece: '🎲', kviz: '❓', sah: '♞' }[k] || '🃏');
+  const liveIcon = k => ({ briskula: '🃏', treseta: '🂡', poker: '♠️', turnir: '🏆', covjece: '🎲', kviz: '❓', sah: '♞', niz: '🔴' }[k] || '🃏');
   function liveAgo(t) { const m = Math.floor((Date.now() - t) / 60000); return m < 1 ? 'upravo počela' : 'traje ' + m + ' min'; }
   function liveHtml() {
     const gs = live.games;
@@ -1018,6 +1022,7 @@
     poker: 'Poker (Texas Hold\'em) s običnim kartama (52 karte): 2 karte u ruci, 5 na stolu, ulaže se žetonima. Pobjeđuje tko pokupi sve žetone. Prijavljenima se žetoni pamte na računu.',
     covjece: CJ_NAME + ': društvena igra s kockom. Svatko ima 4 figure, iz kućice se izlazi šesticom, a tko stane na tuđu figuru, vraća je u kućicu. Pobjeđuje tko prvi dovede sve figure u cilj.',
     sah: 'Šah: klasična igra za dvoje, po svim pravilima (rokada, en passant, promocija, pat, remi). Online se igra sa šahovskim satom, a protiv botova bez sata.',
+    niz: 'Četiri u nizu: igra za dvoje na uspravnoj ploči sa 7 stupaca. Naizmjence ubacujete žetone, a pobjeđuje tko prvi složi četiri svoja u nizu – vodoravno, okomito ili dijagonalno.',
     skok: SK.NAME + ': skači s grančice na grančicu sve više prema nebu. Ekran se diže sve brže, a tko se zaleti i preskoči više katova odjednom, slaže kombo i dobiva puno više bodova.',
     kriz: 'Križaljka: svaki dan nova, ista za sve igrače. Upiši pojmove vodoravno i okomito što brže možeš i usporedi vrijeme s ostalima na dnevnoj ljestvici.',
     kviz: KV_NAME + ': kviz općeg znanja. Svi odgovaraju na ista pitanja u isto vrijeme, a tko točno odgovori brže, dobije više bodova. Tri runde po pet pitanja, u finalu dvostruki bodovi.',
@@ -1163,19 +1168,20 @@
         ${r.mode === 4 && !solo(r.kind) ? '<p class="muted">Par A (1. i 3. mjesto) igra protiv para B (2. i 4.). Klikni „Sjedni ovdje” da promijeniš mjesto.</p>' : ''}
         ${r.host && !r.isPublic ? `
           <div class="muted" style="margin-bottom:6px">Vrsta igre</div>
-          ${seg('roomKind', r.mode === 2 ? KINDS : KINDS.filter(k => k[0] !== 'sah'), r.tour ? 'turnir' : r.kind || 'briskula')}
+          ${seg('roomKind', r.mode === 2 ? KINDS : KINDS.filter(k => !duo(k[0])), r.tour ? 'turnir' : r.kind || 'briskula')}
           ${hasLow(r.kind) && !r.tour ? seg('roomLow', LOWS, r.low ? 1 : 0) : ''}
           ${r.tour ? `<p class="muted" style="margin-top:-4px">${KIND_DESC.turnir}</p>` : ''}
           ${r.kind === 'treseta' || r.tour ? seg('roomTarget', [[21, 'Do 21'], [31, 'Do 31'], [41, 'Do 41']], r.target) : ''}
           ${r.kind === 'kviz' ? '' : r.kind === 'sah' ? `<div class="muted" style="margin-bottom:6px">Šahovski sat (minute + sekunde po potezu)</div>
           ${seg('roomClock', SAH_OPTS, r.sahClock || 0)}` : `<div class="muted" style="margin-bottom:6px">Vrijeme za potez</div>
           ${seg('roomTime', TURN_OPTS, r.turnTime || 0)}`}
-          ${r.kind === 'covjece' || r.kind === 'kviz' || r.kind === 'sah' ? `<p class="muted" style="margin-top:-4px">${KIND_DESC[r.kind]}</p>` : ''}
+          ${r.kind === 'covjece' || r.kind === 'kviz' || duo(r.kind) ? `<p class="muted" style="margin-top:-4px">${KIND_DESC[r.kind]}</p>` : ''}
           <p class="muted" style="margin-top:-4px">${turnTimeDesc(r.turnTime, r.kind)}</p>`
         : r.tour ? `<p class="muted">${KIND_DESC.turnir} Trešeta se igra do ${r.target}.</p>`
         : r.kind === 'poker' ? `<p class="muted">Igra se <b>poker</b> (Texas Hold'em s običnim kartama). Ulog je ${P.START_CHIPS} žetona s računa${loggedIn() ? '' : ' (gosti igraju bez računa)'}.</p>`
         : r.kind === 'covjece' ? `<p class="muted">Igra se <b>${CJ_NAME}</b>: svatko za sebe, pobjeđuje tko prvi dovede sve 4 figure u cilj.</p>`
         : r.kind === 'sah' ? `<p class="muted">Igra se <b>šah</b>, jedan na jedan. Boje se izmjenjuju svake partije.</p>`
+        : r.kind === 'niz' ? `<p class="muted">Igra se <b>Četiri u nizu</b>, jedan na jedan. Boje (i tko počinje) se izmjenjuju svake partije.</p>`
         : r.kind === 'kviz' ? `<p class="muted">Igra se <b>${KV_NAME}</b>: ${KV.ROUNDS * KV.PER_ROUND} pitanja, svi odgovaraju u isto vrijeme, brži točan odgovor nosi više bodova.</p>`
         : r.kind === 'treseta' ? `<p class="muted">Igra se <b>trešeta</b>${r.low ? ' ' + LOW_NAME + ' (pobjeđuje tko ima manje)' : ''} do ${r.target} bodova.</p>`
         : r.low ? `<p class="muted">Igra se <b>${LOW_NAME}</b>: pobjeđuje tko skupi manje bodova.</p>` : ''}
@@ -1194,7 +1200,7 @@
     const sh = $app.querySelector('#share');
     if (sh) sh.onclick = async () => {
       const url = link();
-      if (navigator.share) { try { await navigator.share({ title: 'Shuffle', text: (r.tour ? 'Dođi na turnir (briškula, trešeta, poker)' : (r.kind === 'sah' ? 'Dođi na partiju šaha' : r.kind === 'covjece' || r.kind === 'kviz' ? 'Dođi igrati ' + KIND_NAMES[r.kind] : 'Dođi na partiju ' + ({ treseta: 'trešete', poker: 'pokera' }[r.kind] || 'briškule'))) + '! Kod: ' + r.code, url }); return; } catch { } }
+      if (navigator.share) { try { await navigator.share({ title: 'Shuffle', text: (r.tour ? 'Dođi na turnir (briškula, trešeta, poker)' : (r.kind === 'sah' ? 'Dođi na partiju šaha' : r.kind === 'covjece' || r.kind === 'kviz' || r.kind === 'niz' ? 'Dođi igrati ' + KIND_NAMES[r.kind] : 'Dođi na partiju ' + ({ treseta: 'trešete', poker: 'pokera' }[r.kind] || 'briškule'))) + '! Kod: ' + r.code, url }); return; } catch { } }
       try { await navigator.clipboard.writeText(url); toast('Link kopiran'); } catch { toast(url); }
     };
     $app.querySelectorAll('[data-seat]').forEach(b => b.onclick = () => ctrl.send({ type: 'seat', seat: +b.dataset.seat }));
@@ -1296,6 +1302,7 @@
     if (room.game.kind === 'poker') return renderPoker();
     if (room.game.kind === 'covjece') return renderCovjece();
     if (room.game.kind === 'sah') return renderSah();
+    if (room.game.kind === 'niz') return renderNiz();
     if (room.game.kind === 'kviz') return renderKviz();
     const r = room, g = r.game;
     // gledatelj: stol se crta s 1. mjesta (dolje), ali bez karata i bez "Ti"
@@ -2156,6 +2163,164 @@
       <button id="close" style="width:100%">Zatvori</button></div>`;
   }
 
+  // ---------- Četiri u nizu ----------
+  // ploča: 7 stupaca × 6 redova; stupac je gumb, žeton padne na najniže slobodno mjesto
+  const NZ_NAME = 'Četiri u nizu';
+  const nzPrev = { n: -1 }; // zadnji prikazani potez (za animaciju pada žetona)
+  function nizSound(g, og) {
+    if (g.n > og.n) { beep(g.last && g.last.p === g.you ? 380 : 300, .05, 'triangle'); setTimeout(() => beep(200, .07, 'triangle'), 70); }
+  }
+  const nzDisc = (g, p) => `nz-d c${g.players[p].color}`;
+  function nizBoardHtml(g, opts) {
+    opts = opts || {};
+    const L = opts.legal || [];
+    let cols = '';
+    for (let c = 0; c < NZ.COLS; c++) {
+      const can = L.includes(String(c)), drop = can ? NZ.dropRow(g.board, c) : -1;
+      let cells = '';
+      for (let r = NZ.ROWS - 1; r >= 0; r--) {
+        const s = NZ.idx(r, c), v = g.board[s];
+        const cls = ['nz-cell'];
+        if (r === drop) cls.push('tg');
+        if (g.line && g.line.includes(s)) cls.push('win');
+        let disc = '';
+        if (v >= 0) {
+          const isLast = opts.anim && g.last && g.last.s === s;
+          disc = `<i class="${nzDisc(g, v)}${g.last && g.last.s === s ? ' last' : ''}${isLast ? ' drop' : ''}"${isLast ? ` style="--f:${NZ.ROWS - r}"` : ''}></i>`;
+        }
+        cells += `<span class="${cls.join(' ')}">${disc}</span>`;
+      }
+      cols += opts.mini ? `<div class="nz-col">${cells}</div>` : `<button class="nz-col${can ? ' can' : ''}" data-col="${c}" ${can ? '' : 'tabindex="-1"'} aria-label="Stupac ${c + 1}">${cells}</button>`;
+    }
+    return `<div class="nz-board${opts.mini ? ' mini' : ''}${opts.my ? ' my' : ''}${opts.me != null && opts.me >= 0 ? ' me' + g.players[opts.me].color : ''}">${cols}</div>`;
+  }
+  function nizReason(g, nm) {
+    const res = g.result;
+    if (!res) return '';
+    if (res.forfeit != null) return `${nm(res.forfeit)} ${res.forfeit === g.you ? 'nisi odigrao/la' : 'nije odigrao/la'} na vrijeme.`;
+    if (res.draw) return 'Ploča je puna, a nitko nije složio četiri u nizu – neriješeno.';
+    const w = res.winners[0], l = 1 - w;
+    if (res.reason === 'predaja') return `${nm(l)} ${l === g.you ? 'si predao/la' : 'predaje'} partiju.`;
+    return `${nm(w)} ${w === g.you ? 'si složio/la' : 'slaže'} četiri u nizu!`;
+  }
+  function renderNiz() {
+    const r = room, g = r.game, me = g.you, spec = me < 0;
+    const now = Date.now();
+    const { bubbles, sysMsg } = gameBubbles(r, now);
+    const bubble = p => bubbles[p] ? `<div class="bubble ${bubbles[p].chat ? 'chatb' : ''}">${esc(bubbles[p].text)}</div>` : '';
+    const top = spec ? 1 - g.first : 1 - me, bot = 1 - top;
+    const L = g.legal || [];
+    const myTurn = !spec && g.phase === 'play' && g.turn === me;
+    if (g.phase !== 'over' && sahUI.hideRes) sahUI.hideRes = null;
+    const anim = g.last && nzPrev.n !== g.last.n && g.last.n === g.n;
+    nzPrev.n = g.last ? g.last.n : -1;
+    const plate = p => {
+      const pl = g.players[p], seat = r.seats[p] || { name: pl.name };
+      const off = seat && !seat.bot && seat.connected === false;
+      const turn = g.phase === 'play' && g.turn === p;
+      const n = g.board.filter(x => x === p).length;
+      return `<div class="sah-pl ${p === bot ? 'sah-dn' : 'sah-up'}">
+        ${avWrap(seat, turn ? 'turn' : '', bubble(p) + turnRing(r, g, p))}
+        <div class="sah-pi"><div class="nameplate ${turn ? 'turn' : ''}"><i class="${nzDisc(g, p)} dot"></i><span class="nm">${p === me ? 'Ti' : esc(pl.name)}</span>${off ? ' <span class="off">⚠</span>' : ''}</div>
+          <div class="nz-cnt muted">${NZ.COLOR_NAMES[pl.color]} · ${n} ${n % 10 === 1 && n !== 11 ? 'žeton' : 'žetona'}${p === g.first ? ' · igra prvi' : ''}</div></div>
+      </div>`;
+    };
+    const nm = p => p === me ? 'Ti' : esc(g.players[p].name);
+    let status = '';
+    if (g.phase === 'play') {
+      if (spec) status = `Na potezu: ${esc(g.players[g.turn].name)} (${NZ.COLOR_NAMES[g.players[g.turn].color].toLowerCase()})`;
+      else status = myTurn ? (g.n ? 'Na potezu si: odaberi stupac' : 'Ti igraš prvi: odaberi stupac') : esc(g.players[g.turn].name) + (g.players[g.turn].bot ? ' razmišlja…' : ' je na potezu…');
+      if (r.turnDeadline && myTurn) status += ` · ⏱ <b class="ttn" data-dl="${r.turnDeadline}">${Math.max(0, Math.ceil((r.turnDeadline - now) / 1000))}</b> s`;
+    } else if (g.phase === 'over') status = nizReason(g, nm);
+    if (sysMsg) status = esc(sysMsg.text);
+    let tally = '';
+    if (!spec && r.wins && r.wins.some(x => x)) tally = ` · ${r.wins[me] || 0}:${r.wins[1 - me] || 0}`;
+    const btns = spec ? '' : g.phase === 'play' ? '<button class="ghost small" id="nzRes">🏳 Predaj</button>' : '<button class="small" id="nzShowRes">Rezultat</button>';
+    const sigs = spec || g.phase === 'over' ? '' : `<div class="signals">${['👍', '😮', '🤔', '😂', '😤', '🤝'].map(t => `<button class="ghost" data-sig="${t}">${t}</button>`).join('')}</div>`;
+    $app.innerHTML = `
+      <div class="topbar">
+        <button class="ghost small" id="leave">←</button>
+        <div class="mid">${NZ_NAME}${r.code ? ' · ' + esc(r.code) : ' · ' + LEVEL_NAMES[r.level]}${tally}${watchTag(r)}</div>
+        ${chatBtn()}
+        <button class="ghost small" id="menuBtn">⚙</button>
+      </div>
+      ${specBar(r)}
+      <div class="sah nz">
+        <div class="sah-main">
+          ${plate(top)}
+          <div class="nz-bw">${nizBoardHtml(g, { legal: myTurn ? L : [], my: myTurn, me, anim })}</div>
+          ${plate(bot)}
+        </div>
+        <div class="sah-side">
+          <div class="sah-status">${status}</div>
+          <div class="sah-btns">${btns}</div>
+          ${sigs}
+        </div>
+      </div>`;
+    $app.querySelector('#leave').onclick = () => { if (spec || g.phase === 'over' || confirmLeave()) leave(); };
+    bindSpecBar();
+    $app.querySelector('#menuBtn').onclick = () => { modal = 'settings'; render(); };
+    bindChatBtn();
+    renderNiz.busy = false;
+    $app.querySelectorAll('.nz-col.can').forEach(b => b.onclick = () => { if (!renderNiz.busy) { renderNiz.busy = true; ctrl.play(b.dataset.col); } });
+    const rs = $app.querySelector('#nzRes'); if (rs) rs.onclick = () => { if (window.confirm('Predati partiju? Protivnik pobjeđuje.')) ctrl.play('resign'); };
+    const sr = $app.querySelector('#nzShowRes'); if (sr) sr.onclick = () => { sahUI.hideRes = null; render(); };
+    $app.querySelectorAll('[data-sig]').forEach(b => b.onclick = () => {
+      const k = Date.now(); if (k - (renderGame.lastSig || 0) < 1500) return; renderGame.lastSig = k;
+      ctrl.signal(b.dataset.sig, false);
+    });
+    clearTimeout(renderGame.bt);
+    if (Object.keys(bubbles).length || sysMsg) renderGame.bt = setTimeout(() => render(), 4100);
+  }
+  // tipkovnica: 1–7 ubacuje žeton u stupac
+  document.addEventListener('keydown', e => {
+    const g = room && room.game;
+    if (!g || g.kind !== 'niz' || modal || !ctrl || e.repeat || renderNiz.busy) return;
+    if (e.target && /^(INPUT|TEXTAREA)$/.test(e.target.tagName)) return;
+    if (/^[1-7]$/.test(e.key) && (g.legal || []).includes(String(+e.key - 1))) { renderNiz.busy = true; ctrl.play(String(+e.key - 1)); }
+  });
+  function nizResultHtml() {
+    const r = room, g = r.game, res = g.result, me = g.you;
+    const nm = p => p === me ? 'Ti' : esc(g.players[p].name);
+    const title = res.draw ? 'Neriješeno' : res.winners[0] === me ? 'Pobijedio/la si!' : me >= 0 ? 'Izgubio/la si' : esc(g.players[res.winners[0]].name) + ' pobjeđuje';
+    const tally = r.seats.map((s, i) => esc(s.name) + ' ' + (r.wins[i] || 0)).join(' : ');
+    const canRestart = r.local || r.host;
+    return `<div class="result-big">${title}</div>
+      <p style="text-align:center">${nizReason(g, nm)}</p>
+      <p class="muted" style="text-align:center">Ubačeno žetona: ${g.n} · ${g.players.map(p => `${esc(p.name)} (${NZ.COLOR_NAMES[p.color].toLowerCase()})`).join(' – ')}</p>
+      <p class="muted" style="text-align:center">Pobjede u ovoj sobi: ${tally}</p>
+      ${againHtml(r, canRestart)}
+      <div class="row" style="margin-top:8px"><button class="ghost" id="sahBoard">Pogledaj ploču</button>${!r.local && r.host ? '<button class="ghost" id="lobby">Natrag u sobu</button>' : ''}<button class="ghost" id="out">Izlaz</button></div>`;
+  }
+  // povijest: potezi se ponovno odigraju da se vidi završna ploča
+  function nizLogHtml(g) {
+    const st = NZ.newGame(2, { dealer: 0 });
+    const nm = p => p >= 0 && g.players[p] ? esc(g.players[p].name) : '?';
+    let txt = '', end = '';
+    for (const x of g.moves || []) {
+      if (x.c === 'resign') { end = nm(x.p) + ' predaje.'; continue; }
+      st.turn = x.p; // tko je igrao prvi, piše u zapisu
+      if (!st.n) { st.first = x.p; st.players.forEach((pl, i) => { pl.color = i === x.p ? 0 : 1; }); }
+      if (!NZ.play(st, x.p, x.c)) continue;
+      txt += `<span><i class="${nzDisc(st, x.p)} dot"></i>${+x.c + 1}</span>`;
+    }
+    if (st.result && !end) end = st.result.draw ? 'Ploča je puna – neriješeno.' : nm(st.result.winners[0]) + ' slaže četiri u nizu.';
+    return `<div class="sah-moves log nz-log">${txt || '<span class="muted">Nema poteza.</span>'}</div>${end ? `<div class="ll muted">${end}</div>` : ''}
+      ${nizBoardHtml(st, { mini: true })}`;
+  }
+  function nizRulesHtml() {
+    return `<div class="rules"><h2>${NZ_NAME}</h2>
+      <p>Igraju dvoje, crveni i plavi. Ploča je uspravna, ima <b>7 stupaca i 6 redova</b>. Crveni igra prvi, a u sobi i protiv botova boje (i tko počinje) se izmjenjuju svake partije.</p>
+      <ul>
+        <li>Na potezu klikneš (dodirneš) stupac, a tvoj žeton padne na <b>najniže slobodno mjesto</b> u tom stupcu. Na računalu možeš i tipkama 1–7.</li>
+        <li>Pobjeđuje tko prvi složi <b>četiri svoja žetona u nizu</b>: vodoravno, okomito ili dijagonalno.</li>
+        <li>Kad se ploča napuni, a nitko nije složio niz, partija je <b>neriješena</b>.</li>
+        <li>Pazi na protivnika: ako ima tri u nizu i slobodno mjesto do njih, moraš ga blokirati.</li>
+        <li>Gumb „Predaj” odmah završava partiju porazom. U online sobi izlazak iz partije također znači predaju, a tko ne odigra na vrijeme, gubi.</li>
+      </ul>
+      <button id="close" style="width:100%">Zatvori</button></div>`;
+  }
+
   // ---------- Skakavac (igra skakanja po platformama, za jednog igrača) ----------
   let skokRun = null, skTop = null, skTopAt = 0;
   const skBest = () => Math.max(store.get('skokBest', 0) || 0, (acc.user && acc.user.skok && acc.user.skok.best) || 0);
@@ -2669,7 +2834,7 @@
 
   function confirmLeave() {
     if (window.BRK_OFFLINE) return true;
-    if (room.game && room.game.kind === 'sah' && !room.local) return window.confirm('Napustiti partiju? Time je predaješ i protivnik pobjeđuje.');
+    if (room.game && duo(room.game.kind) && !room.local) return window.confirm('Napustiti partiju? Time je predaješ i protivnik pobjeđuje.');
     return window.confirm(room.local ? 'Prekinuti partiju?' : 'Napustiti igru? Bot će igrati umjesto tebe.');
   }
 
@@ -3090,6 +3255,7 @@
         else if (x.a === 'move') body += `<div class="ll">${nm(x.p)} pomiče figuru ${x.i + 1}${x.from < 0 ? ' na ploču' : ` (${x.from} → ${x.to})`}${x.cap ? ` <span class="won">i izbacuje figuru igrača ${nm(x.cap.p)}</span>` : ''}</div>`;
       }
     } else if (g.kind === 'sah') body = sahLogHtml(g);
+    else if (g.kind === 'niz') body = nizLogHtml(g);
     else if (g.kind === 'kviz') {
       (g.qs || []).forEach((q, qi) => {
         const ans = g.moves.filter(x => x.q === qi);
@@ -3336,7 +3502,7 @@
       <div class="lasttrick">${g.lastTrick.cards.map(t => `<div style="text-align:center"><div class="card">${Art.face(t.card)}</div><div class="muted">${esc(g.players[t.p].name)}</div></div>`).join('')}</div>
       <p style="text-align:center">Nosi: <b>${esc(g.players[g.lastTrick.winner].name)}</b>${room.local ? ` (+${ptsText(g, g.lastTrick.points)})` : ''}${g.lastTrick.last ? ' · zadnji štih' : ''}</p>
       <button id="close" style="width:100%">Zatvori</button>`;
-    else if (g && g.phase === 'over') html = g.kind === 'poker' ? pokerResultHtml() : g.kind === 'covjece' ? covjeceResultHtml() : g.kind === 'sah' ? (sahUI.hideRes === g ? '' : sahResultHtml()) : g.kind === 'kviz' ? kvizResultHtml() : g.kind === 'treseta' ? tresetaResultHtml() : resultHtml();
+    else if (g && g.phase === 'over') html = g.kind === 'poker' ? pokerResultHtml() : g.kind === 'covjece' ? covjeceResultHtml() : g.kind === 'sah' ? (sahUI.hideRes === g ? '' : sahResultHtml()) : g.kind === 'niz' ? (sahUI.hideRes === g ? '' : nizResultHtml()) : g.kind === 'kviz' ? kvizResultHtml() : g.kind === 'treseta' ? tresetaResultHtml() : resultHtml();
     else if (g && g.phase === 'hand') html = g.kind === 'poker' ? pokerHandHtml() : handEndHtml();
     if (!html) { if (el) el.remove(); return; }
     if (!el) { el = document.createElement('div'); el.id = 'overlay'; el.className = 'overlay'; document.body.appendChild(el); }
@@ -3479,6 +3645,7 @@
     if (rk === 'poker') return pokerRulesHtml();
     if (rk === 'covjece') return covjeceRulesHtml();
     if (rk === 'sah') return sahRulesHtml();
+    if (rk === 'niz') return nizRulesHtml();
     if (rk === 'kviz') return kvizRulesHtml();
     if (rk === 'turnir') return `<div class="rules"><h2>Turnir</h2><p>${KIND_DESC.turnir}</p>
       <p>Na kraju pobjeđuje tko ima najviše bodova; ako je izjednačeno, odlučuje bolji plasman u pokeru. U turniru blindovi u pokeru rastu svake ${TOUR_BLINDS} ruke.</p>

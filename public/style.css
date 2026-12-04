@@ -1373,3 +1373,33 @@ body.kz-on .sf-tab, body.kz-on #sideF { display: none; }
   .kz-kb { display: none; }
   .kz-sp { display: flex; }
 }
+
+/* ---------- Četiri u nizu ---------- */
+.nz-bw { width: var(--bs); }
+.nz-board { --cs: calc((var(--bs) - 16px) / 7); display: grid; grid-template-columns: repeat(7, 1fr); width: 100%; padding: 8px; border-radius: 14px; user-select: none; -webkit-user-select: none; touch-action: manipulation;
+  background: linear-gradient(160deg, #c08a48, #8a5a28 70%, #6e4519); box-shadow: inset 0 2px 0 rgba(255,255,255,.25), inset 0 -3px 0 rgba(0,0,0,.25), 0 6px 16px rgba(0,0,0,.5); }
+.nz-col { display: flex; flex-direction: column; padding: 0; margin: 0; border: 0; border-radius: 10px; background: none; box-shadow: none; min-width: 0; cursor: default; overflow: visible; }
+.nz-col:hover, .nz-col:focus, .nz-col:active { background: none; transform: none; }
+.nz-col.can { cursor: pointer; }
+.nz-board.my .nz-col.can:hover, .nz-board.my .nz-col.can:focus-visible { background: rgba(255,240,200,.16); outline: none; }
+.nz-cell { position: relative; width: 100%; aspect-ratio: 1; display: flex; align-items: center; justify-content: center; }
+.nz-cell::before { content: ''; position: absolute; inset: 9%; border-radius: 50%; background: radial-gradient(circle at 50% 40%, #0d3a26, #08261a); box-shadow: inset 0 3px 5px rgba(0,0,0,.6), 0 1px 0 rgba(255,255,255,.25); }
+.nz-d { display: block; border-radius: 50%; position: relative; z-index: 1; }
+.nz-cell .nz-d { width: 80%; height: 80%; }
+.nz-d.c0 { background: radial-gradient(circle at 35% 30%, #ff8a7a, #d8443c 45%, #9e2620); box-shadow: inset 0 0 0 3px rgba(0,0,0,.12), inset 0 -2px 3px rgba(0,0,0,.25), 0 2px 3px rgba(0,0,0,.45); }
+.nz-d.c1 { background: radial-gradient(circle at 35% 30%, #8fc0ff, #2f78d0 45%, #1c4f91); box-shadow: inset 0 0 0 3px rgba(0,0,0,.12), inset 0 -2px 3px rgba(0,0,0,.25), 0 2px 3px rgba(0,0,0,.45); }
+.nz-d.dot { width: 13px; height: 13px; flex: none; display: inline-block; vertical-align: -2px; box-shadow: 0 0 0 1.5px rgba(255,255,255,.8); }
+.nz-cell .nz-d.last { box-shadow: inset 0 0 0 3px rgba(255,255,255,.55), 0 2px 3px rgba(0,0,0,.45); }
+.nz-cell .nz-d.drop { animation: nz-drop calc(140ms + var(--f) * 55ms) cubic-bezier(.45, 0, 1, 1); }
+@keyframes nz-drop { from { transform: translateY(calc(var(--f) * var(--cs) * -1)); } to { transform: translateY(0); } }
+.nz-cell.win .nz-d { animation: nz-win 1s ease-in-out infinite alternate; box-shadow: 0 0 0 3px #fff6c8, 0 0 14px 4px rgba(255,230,120,.8); }
+@keyframes nz-win { from { transform: scale(1); } to { transform: scale(.86); } }
+/* gdje bi pao žeton (prelazak mišem preko stupca) */
+.nz-board.my .nz-col.can:hover .nz-cell.tg::after { content: ''; position: absolute; width: 80%; height: 80%; border-radius: 50%; opacity: .45; }
+.nz-board.my.me0 .nz-col.can:hover .nz-cell.tg::after { background: #d8443c; }
+.nz-board.my.me1 .nz-col.can:hover .nz-cell.tg::after { background: #2f78d0; }
+.nz-cnt { font-size: 12px; padding-left: 4px; }
+.nz .sah-pi .nameplate { gap: 6px; }
+/* povijest partije */
+.nz-log span { display: inline-flex; align-items: center; gap: 3px; }
+.nz-board.mini { --bs: min(70vw, 260px); width: var(--bs); margin: 10px auto 0; padding: 5px; }

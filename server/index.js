@@ -710,7 +710,7 @@ function botMove(r) {
 // (KV.KRUG pitanja), a kad u sobi nema nikoga, soba miruje.
 const KV_ROOMS = new Map();
 const KVR_MAX = 30, KVR_AWAY = 30000;
-const KVR_MSGS = new Set(['play', 'chat', 'signal']);
+const KVR_MSGS = new Set(['play', 'chat', 'signal', 'chatReact']);
 for (const c of [{ id: 'mix', name: 'Miješano', icon: '🎲' }].concat(KV.CATS)) {
   KV_ROOMS.set(c.id, { id: c.id, name: c.name, icon: c.icon, game: KV.newEndless(c.id, { qTime: KV.QTIME * PACE_SCALE }), members: [], timer: null, due: null, chat: [], chatSeq: 0, signals: [], counted: 0 });
 }
@@ -776,7 +776,7 @@ function kvrView(kr, token) {
     code: kvCode(kr), mode: kr.members.length, kind: 'kviz', isPublic: true, host: false, you, wins: [], level: 'normal', low: false, target: 41, tour: null, turnTime: 0, turnLeft: null,
     seats, game: KV.viewFor(g, you),
     signals: kr.signals.map(x => ({ id: x.id, from: x.tok ? from(x.tok) : -1, text: x.text, team: null, t: x.t })).filter(x => x.from >= 0 || !x.tok).slice(-6),
-    chat: kr.chat.slice(-30).map(x => ({ id: x.id, from: from(x.tok), name: x.name, text: x.text, t: x.t })),
+    chat: kr.chat.slice(-30).map(x => Object.assign({ id: x.id, from: from(x.tok), name: x.name, text: x.text, t: x.t }, x.re ? { re: x.re } : {})),
     ready: [],
   };
 }
@@ -882,6 +882,8 @@ function kvrMessage(m, token, c, ws) {
     kr.chat.push({ id: ++kr.chatSeq, tok: token, name: c.name, text, t: now });
     if (kr.chat.length > CHAT_KEEP) kr.chat.shift();
     kvrBroadcast(kr);
+  } else if (m.type === 'chatReact') {
+    if (chatReact(kr.chat, m, c)) kvrBroadcast(kr);
   }
 }
 
@@ -1087,6 +1089,17 @@ const REP = Report.create({
 }
 ACC.ready.then(() => REP.start());
 // reakcije: najviše 5 u sekundi po vezi
+// emoji reakcija na poruku u chatu sobe (obične i kviz sobe); reakcije se šalju s ostatkom sobe
+function chatReact(list, m, c) {
+  const u = c.uid && ACC.user(c.uid), e = String(m.e || '');
+  const x = u && ACC.REACTS.includes(e) && list.find(y => y.id === +m.id);
+  if (!x || !reactOk(c)) return false;
+  const had = x.re && x.re[e] && x.re[e].includes(u.id), re = {};
+  for (const k in x.re || {}) { const a = x.re[k].filter(v => v !== u.id); if (a.length) re[k] = a; }
+  if (!had) (re[e] = re[e] || []).push(u.id);
+  if (Object.keys(re).length) x.re = re; else delete x.re;
+  return true;
+}
 function reactOk(c) { const now = Date.now(); c.reactT = (c.reactT || []).filter(t => now - t < 1000); if (c.reactT.length >= 5) return false; c.reactT.push(now); return true; }
 const DM_MSGS = new Set(['dmOpen', 'dmRead', 'dmSend', 'dmReact']);
 
@@ -1708,6 +1721,11 @@ wss.on('connection', (ws, req) => {
         r.chat.push({ id: ++r.chatSeq, from: p, name: r.seats[p].name, text, t: now });
         if (r.chat.length > CHAT_KEEP) r.chat.shift();
         broadcast(r); break;
+      }
+      case 'chatReact': {
+        if (!r || seatOf(r, token) < 0) return;
+        if (chatReact(r.chat, m, c)) broadcast(r);
+        break;
       }
     }
   });

@@ -7479,6 +7479,17 @@
     'dom|Daleka obala|Morska vila||ona se pretvara da|spava|pjeva|pliva|sanja',
     'dom|Daleka obala|Umorni mornari||Tri su litre iskapili, tri su|pisme otpivali|barke potopili|ribe ulovili|noći probdili',
     'dom|Hladno pivo|Nije sve tako sivo||Pod hitno ti sad treba par|promila|minuta|dana|prijatelja',
+    // prijedlog #21: Thompson
+    'dom|Thompson|Lijepa li si||Kad se sjetim suza|krene|potekne|stane|padne',
+    'dom|Thompson|Lijepa li si||ti se tada sjeti|mene|nas|doma|majke',
+    'dom|Thompson|Moj Ivane||Ivanova livada, Ivanova|trava|rijeka|šuma|njiva',
+    'dom|Thompson|Prijatelji||Rado bih vas sve vidio|zdrave|sretne|ovdje|opet',
+    'dom|Thompson|Prijatelji||i bili smo što smo|htjeli|mogli|znali|sanjali',
+    'dom|Thompson|Volim te||Tebe je lako voljeti, kao disati|zrak|more|san|dah',
+    'dom|Thompson|Volim te||I kad me ne diraš, kolaš mi|kroz vene|kroz srce|kroz misli|kroz dušu',
+    'dom|Thompson|Draga||U očima trepćem samo tvoje|ime|lice|oči|usne',
+    'dom|Thompson|Draga||prevarit’ će riba|more|mrežu|ribara|udicu',
+    'dom|Thompson|Ljubavna||Ej, kraljice zvjezdana, kraljuješ u mojim|pjesmama|snovima|mislima|očima',
   ];
   // na pisanje: 'podrijetlo|izvođač|pjesma|godina|stih (može sadržavati …)|odgovor|drugi prihvaćeni…'
   const STIH_W = [
@@ -7543,6 +7554,12 @@
     'str|The Beatles|Hey Jude|1968|Remember to let her into your|heart',
     'str|Queen|Don’t Stop Me Now|1978|I’m a shooting star leaping through the|sky',
     'str|Adele|Rolling in the Deep|2010|There’s a fire starting in my|heart',
+    // prijedlog #21: Thompson
+    'dom|Thompson|Lijepa li si||podignimo sve tri|boje',
+    'dom|Thompson|Prijatelji||je l’ nas vrijeme|pregazilo',
+    'dom|Thompson|Volim te||kad u oku zlatni|koralj',
+    'dom|Thompson|Draga||izgubit’ će lopov|zlato',
+    'dom|Thompson|Ljubavna||Mogu te zapaliti kao|šibicu',
   ];
 
   // pitanja na pisanje: 'Pitanje|odgovor (kako se prikazuje)|drugi prihvaćeni odgovori…'

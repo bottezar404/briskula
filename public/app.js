@@ -462,6 +462,8 @@
         else if (m.type === 'krizTop') { if (m.imgs) Object.assign(imgCache, m.imgs); kzTop[m.cat] = m; kzTopPaint(); }
         else if (m.type === 'skokSaved') { skTopAt = 0; if (m.rec) toast('🏆 Novi rekord u Skakavcu je spremljen na račun!'); }
         else if (m.type === 'kvTop') { if (m.imgs) Object.assign(imgCache, m.imgs); kvTop = m; kvTopPaint(); }
+        else if (m.type === 'poke') onPoke(m);
+        else if (m.type === 'poked') toast('👉 ' + m.name + ' je bocnut/a!');
         else if (m.type === 'dm' || m.type === 'dmMsg' || m.type === 'dmSeen' || m.type === 'dmRead' || m.type === 'dmReact') onDm(m);
         else if (m.type === 'lobbyDenied') { lobbyReset(); render(); }
         else if (m.type === 'lobby' || m.type === 'lobbyMsg' || m.type === 'lobbyDel' || m.type === 'lobbyWho' || m.type === 'lobbyReact') onLobby(m);
@@ -720,6 +722,25 @@
     el.querySelector('#dmX').onclick = hideDmNote;
     el.querySelector('#dmGo').onclick = () => openDm(f.id);
   }
+  // 👉 Bocni: prijatelj ti je zatresao ekran
+  function poke(id) { if (net && id) net.send({ type: 'poke', id }); }
+  function onPoke(m) {
+    const b = document.body;
+    b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake');
+    clearTimeout(onPoke.t); onPoke.t = setTimeout(() => b.classList.remove('shake'), 900);
+    try { navigator.vibrate && navigator.vibrate([120, 60, 120, 60, 200]); } catch { }
+    beep(300, .09, 'square'); setTimeout(() => beep(300, .09, 'square'), 140);
+    let el = document.getElementById('pokeNote');
+    if (!el) { el = document.createElement('div'); el.id = 'pokeNote'; el.className = 'invite poke-note'; document.body.appendChild(el); }
+    el.innerHTML = `<div>👉 <b>${esc(m.name)}</b> te bocka!</div>
+      <button class="small" id="pokeBack">👉 Bocni natrag</button>${friendById(m.from) ? '<button class="ghost small" id="pokeMsg" aria-label="Poruka">💬</button>' : ''}<button class="ghost small" id="pokeX" aria-label="Zatvori">✕</button>`;
+    el.hidden = false;
+    const hide = () => { el.hidden = true; };
+    clearTimeout(onPoke.h); onPoke.h = setTimeout(hide, 8000);
+    el.querySelector('#pokeX').onclick = hide;
+    el.querySelector('#pokeBack').onclick = () => { hide(); poke(m.from); };
+    const pm = el.querySelector('#pokeMsg'); if (pm) pm.onclick = () => { hide(); openDm(m.from); };
+  }
   function hideDmNote() { const el = document.getElementById('dmNote'); if (el) el.hidden = true; }
   function dmTime(t) {
     const d = new Date(t), now = new Date();
@@ -738,7 +759,7 @@
     if (!dm.el) {
       const el = dm.el = document.createElement('div');
       el.id = 'dm'; el.className = 'chat dm';
-      el.innerHTML = `<div class="chat-head"><span id="dmAv"></span><span class="dm-who"><b id="dmName"></b><span class="muted" id="dmSub"></span></span><button class="ghost small" id="dmBack" aria-label="Prijatelji">👥</button><button class="ghost small" id="dmClose" aria-label="Zatvori">✕</button></div>
+      el.innerHTML = `<div class="chat-head"><span id="dmAv"></span><span class="dm-who"><b id="dmName"></b><span class="muted" id="dmSub"></span></span><button class="ghost small" id="dmPoke" aria-label="Bocni" title="Bocni (zatrese mu/joj ekran)">👉</button><button class="ghost small" id="dmBack" aria-label="Prijatelji">👥</button><button class="ghost small" id="dmClose" aria-label="Zatvori">✕</button></div>
         <div class="chat-list" id="dmList"></div>
         <form class="chat-form" id="dmForm" autocomplete="off">
           <input id="dmIn" maxlength="${DM_MAX}" placeholder="Poruka…" enterkeyhint="send">
@@ -746,6 +767,7 @@
         </form>`;
       document.body.appendChild(el);
       el.querySelector('#dmClose').onclick = closeDm;
+      el.querySelector('#dmPoke').onclick = () => poke(dm.with);
       el.querySelector('#dmBack').onclick = () => { dm.with = null; modal = 'friends'; render(); };
       el.querySelector('#dmList').onclick = e => {
         const b = e.target.closest('[data-rx],[data-rxadd]'); if (!b || !dm.with) return;
@@ -769,6 +791,7 @@
       dm.el.querySelector('#dmAv').innerHTML = avatar({ av: f.av, name: f.name }, '', `<span class="pres ${f.at ? 'on' : ''}"></span>`);
       dm.el.querySelector('#dmName').textContent = f.name;
       dm.el.querySelector('#dmSub').textContent = friendWhere(f);
+      dm.el.querySelector('#dmPoke').hidden = !f.at;
     }
     const me = acc.user.id;
     const lastMine = cv.msgs.filter(x => x.f === me).pop();
@@ -2949,6 +2972,7 @@
         else if (b.dataset.sinv) { b.disabled = true; inviteFromMenu(+b.dataset.sinv); }
         else if (b.dataset.sjoin) { side.open = false; joinRoomCode(b.dataset.sjoin); }
         else if (b.dataset.swatch) { side.open = false; watchGame(b.dataset.swatch); }
+        else if (b.dataset.spoke) poke(+b.dataset.spoke);
         else if (b.dataset.smsg) { side.open = false; modal = null; openDm(+b.dataset.smsg); }
       };
     }
@@ -2969,7 +2993,7 @@
       if (!busy) btn += `<button class="small" data-sinv="${f.id}">Pozovi</button>`;
       return `<li class="${busy ? 'busy' : ''}">${avatar({ av: f.av, name: f.name, cos: f.cos }, 'md', '<span class="pres on"></span>')}
         <span class="n prof-link" data-prof="${esc(f.uname)}"><b>${esc(f.name)}</b>${f.st ? `<span class="fst" title="${stTitle(f.st)}">🏆 ${f.st.w} · ⏱ ${fmtHours(f.st.t)}</span>` : ''}<span class="sub">${esc(friendWhere(f))}</span></span>
-        <span class="sf-btns"><button class="ghost small msg-btn" data-smsg="${f.id}" aria-label="Poruka">💬${f.unread ? `<span class="badge">${f.unread > 9 ? '9+' : f.unread}</span>` : ''}</button>${btn}</span></li>`;
+        <span class="sf-btns"><button class="ghost small" data-spoke="${f.id}" aria-label="Bocni" title="Bocni (zatrese mu/joj ekran)">👉</button><button class="ghost small msg-btn" data-smsg="${f.id}" aria-label="Poruka">💬${f.unread ? `<span class="badge">${f.unread > 9 ? '9+' : f.unread}</span>` : ''}</button>${btn}</span></li>`;
     };
     const tabBadge = req + unread ? `<span class="badge">${req + unread > 9 ? '9+' : req + unread}</span>` : '';
     side.el.innerHTML = `<button class="sf-tab" id="sfTab" aria-label="Online prijatelji">👥<span class="on-n">${on.length}</span>${tabBadge}</button>
@@ -2998,7 +3022,7 @@
         else if (inRoom && f.at) btns += `<button class="small" data-finv="${f.id}">Pozovi</button>`;
         else if (f.at && f.at.open && f.at.code) btns += `<button class="small" data-fjoin="${esc(f.at.code)}">Pridruži se</button>`;
         else if (!f.at && f.tg) btns += `<button class="small" ${inRoom ? 'data-finv' : 'data-ftinv'}="${f.id}" title="Poziv stiže u Telegram">✈️ Pozovi</button>`;
-        btns = `<button class="ghost small msg-btn${f.unread ? ' new' : ''}" data-fmsg="${f.id}" aria-label="Poruke">💬${f.unread ? `<span class="badge">${f.unread > 9 ? '9+' : f.unread}</span>` : ''}</button>` + btns;
+        btns = (f.at ? `<button class="ghost small" data-fpoke="${f.id}" aria-label="Bocni" title="Bocni (zatrese mu/joj ekran)">👉</button>` : '') + `<button class="ghost small msg-btn${f.unread ? ' new' : ''}" data-fmsg="${f.id}" aria-label="Poruke">💬${f.unread ? `<span class="badge">${f.unread > 9 ? '9+' : f.unread}</span>` : ''}</button>` + btns;
         if (f.unread) sub = f.unread === 1 ? 'Nova poruka' : f.unread + (f.unread < 5 ? ' nove poruke' : ' novih poruka');
         btns += `<button class="ghost small" data-frem="${f.id}" data-fname="${esc(f.name)}" aria-label="Ukloni">✕</button>`;
       }
@@ -3010,7 +3034,7 @@
       <form id="fAdd" class="row" autocomplete="off"><input id="fName" maxlength="20" placeholder="Korisničko ime prijatelja" autocapitalize="off" spellcheck="false"><button type="submit" style="flex:0 0 auto">Dodaj</button></form>
       <p class="muted" style="margin:6px 0 10px">Tvoje korisničko ime je <b>${esc(acc.user.uname)}</b>, pošalji ga prijateljima.</p>
       ${list.length ? `<ul class="seats friends">${list.map(item).join('')}</ul>` : '<p class="muted" style="text-align:center">Još nemaš prijatelja na popisu.</p>'}
-      ${list.some(f => f.status === 'ok') ? '<p class="muted">💬 šalje poruku prijatelju, i kad nije online (vidjet će je kad uđe).</p>' : ''}
+      ${list.some(f => f.status === 'ok') ? '<p class="muted">💬 šalje poruku prijatelju, i kad nije online (vidjet će je kad uđe). 👉 bocne prijatelja koji je online i zatrese mu ekran.</p>' : ''}
       ${inRoom ? '<p class="muted">Prijatelji koji su online dobit će poziv u tvoju sobu.</p>' : ''}
       <button id="close" style="width:100%">Zatvori</button>`;
   }
@@ -3163,6 +3187,7 @@
     el.querySelectorAll('[data-ftinv]').forEach(b => b.onclick = () => { b.disabled = true; modal = null; inviteFromMenu(+b.dataset.ftinv); });
     el.querySelectorAll('[data-fjoin]').forEach(b => b.onclick = () => joinRoomCode(b.dataset.fjoin));
     el.querySelectorAll('[data-fmsg]').forEach(b => b.onclick = () => openDm(+b.dataset.fmsg));
+    el.querySelectorAll('[data-fpoke]').forEach(b => b.onclick = () => poke(+b.dataset.fpoke));
     const pm = el.querySelector('#profMine'); if (pm) pm.onclick = () => { modal = 'stats'; net && net.send({ type: 'account' }); render(); };
     const pd = el.querySelector('#profDm'); if (pd) pd.onclick = () => { modal = null; render(); openDm(+pd.dataset.id); };
   }

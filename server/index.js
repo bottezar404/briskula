@@ -1047,8 +1047,26 @@ function dmMessage(m, c, ws, u) {
       toUser(fid, { type: 'dmReact', with: u.id, mid: +m.mid, re });
       return;
     }
+    case 'poke': {
+      // 👉 Bocni: prijatelju koji je online zatrese ekran. Isti prijatelj najviše jednom u POKE_GAP, ukupno POKE_MAX u minuti.
+      if (u.friends[fid] !== 'ok') return err('Bocnuti možeš samo prijatelje.');
+      const f = ACC.user(fid);
+      if (!f || ![...tokensOf(fid)].some(t => { const x = clients.get(t); return x && x.ws; })) return err((f ? f.name || f.uname : 'Prijatelj') + ' trenutno nije online.');
+      const now = Date.now(), key = u.id + ':' + fid;
+      const wait = POKE_GAP - (now - (pokeAt.get(key) || 0));
+      if (wait > 0) return err('Polako! Istog prijatelja možeš opet bocnuti za ' + Math.ceil(wait / 1000) + ' s.');
+      c.pokeT = (c.pokeT || []).filter(t => now - t < 60000);
+      if (c.pokeT.length >= POKE_MAX) return err('Previše bockanja, pričekaj malo.');
+      c.pokeT.push(now); pokeAt.set(key, now);
+      toUser(fid, { type: 'poke', from: u.id, name: u.name || u.uname });
+      toUser(u.id, { type: 'poked', id: fid, name: f.name || f.uname });
+      return;
+    }
   }
 }
+const POKE_GAP = 30000, POKE_MAX = 6;
+const pokeAt = new Map(); // "od:komu" -> vrijeme zadnjeg bockanja
+setInterval(() => { const now = Date.now(); for (const [k, t] of pokeAt) if (now - t > POKE_GAP) pokeAt.delete(k); }, 60000).unref();
 /** pošalji direktnu poruku (sa stranice ili odgovor iz Telegrama); primatelju koji nije na stranici javi je i u Telegram */
 function deliverDm(u, fid, text, nonce) {
   const res = ACC.dmSend(u, fid, text);
@@ -1101,7 +1119,7 @@ function chatReact(list, m, c) {
   return true;
 }
 function reactOk(c) { const now = Date.now(); c.reactT = (c.reactT || []).filter(t => now - t < 1000); if (c.reactT.length >= 5) return false; c.reactT.push(now); return true; }
-const DM_MSGS = new Set(['dmOpen', 'dmRead', 'dmSend', 'dmReact']);
+const DM_MSGS = new Set(['dmOpen', 'dmRead', 'dmSend', 'dmReact', 'poke']);
 
 // ---------- grupni chat: jedna soba za sve koji su online ----------
 // samo za prijavljene: gosti ne dobivaju ni poruke ni popis tko je online, i ne mogu pisati.

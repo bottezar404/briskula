@@ -81,6 +81,18 @@ function create(hooks) {
     if (!b.n.includes(uid)) b.n.push(uid);
     if (!(uid in b.u)) b.u[uid] = 0;
     store.put('rep', d);
+    notifyNew(uid);
+  }
+  /** odmah javi adminima da se netko registrirao (u Telegramu se gasi/pali s /novi off | on) */
+  function notifyNew(uid) {
+    const u = ACC.user(+uid);
+    if (!u) return;
+    const total = ACC.docs ? ACC.docs().length : 0;
+    const html = '🆕 <b>Novi korisnik:</b> ' + esc(nameOf(uid)) + (total ? '\n👥 Ukupno računa: <b>' + total + '</b>' : '');
+    for (const a of hooks.admins()) {
+      if (!a || a.id === u.id || !a.tg || !a.tg.chat || a.tg.nov === false) continue;
+      Promise.resolve(hooks.send(a, html)).catch(e => console.error('izvještaj (novi):', e.message));
+    }
   }
   /** odigrana partija (zove se jednom za svakog igrača), ms = trajanje */
   function game(key, ms) {

@@ -210,7 +210,7 @@ function createRoom(mode, host, opts) {
   const r = {
     code: code(), mode, seats: Array(mode).fill(null), host, game: null, timer: null,
     level: ['easy', 'normal', 'hard'].includes(opts.level) ? opts.level : 'normal',
-    isPublic: !!opts.isPublic, kind: opts.kind || 'briskula', low: !!opts.low, tour: null, target: T.TARGETS.includes(+opts.target) ? +opts.target : 41, signals: [], chat: [], chatSeq: 0, wins: null, touched: Date.now(), awayTimer: null,
+    isPublic: !!opts.isPublic, kind: opts.kind || 'briskula', low: !!opts.low, tour: null, target: T.TARGETS.includes(+opts.target) ? +opts.target : 41, akuze: opts.akuze !== false, signals: [], chat: [], chatSeq: 0, wins: null, touched: Date.now(), awayTimer: null,
     turnTime: turnTimeOf(opts.turnTime), turnTimer: null, turnKey: null, turnEnds: 0,
     sahClock: sahClockOf(opts.sahClock), sahTimer: null,
     kvUsed: [], kvBots: [], kvQ: -1,
@@ -321,7 +321,7 @@ function roomView(r, token) {
   const tl = turnLeft(r);
   return {
     type: 'room', imgs, turnTime: r.turnTime, turnLeft: tl,
-    code: r.code, mode: r.mode, level: r.level, isPublic: r.isPublic, low: r.low, kind: r.kind, target: r.target, tour: r.tour, sahClock: r.sahClock,
+    code: r.code, mode: r.mode, level: r.level, isPublic: r.isPublic, low: r.low, kind: r.kind, target: r.target, akuze: r.akuze !== false, tour: r.tour, sahClock: r.sahClock,
     host: r.host === token, you, wins: r.wins,
     spec: you < 0 && r.watchers.has(token), watchers: watchersOf(r).map(c => c.name),
     seats,
@@ -442,7 +442,7 @@ function startGame(r) {
     r.kvUsed = r.kvUsed.concat(r.game.qs.map(q => q.id)).slice(-800);
     kvStop(r);
   }
-  else r.game = r.kind === 'treseta' ? T.newGame(r.mode, Object.assign(o, { target: r.target, low: r.low })) : E.newGame(r.mode, Object.assign(o, { low: r.low }));
+  else r.game = r.kind === 'treseta' ? T.newGame(r.mode, Object.assign(o, { target: r.target, low: r.low, akuze: r.tour ? true : r.akuze !== false })) : E.newGame(r.mode, Object.assign(o, { low: r.low }));
   r.signals = []; r.ready = new Set();
   r.lastDealer = (prevDealer + 1) % r.mode;
   // tko je za stolom s računom (za statistiku; tko izađe usred partije, upiše mu se poraz)
@@ -1684,7 +1684,7 @@ wss.on('connection', (ws, req) => {
         const mode = duo(kindOf(m)) ? 2 : +m.mode;
         if (![2, 3, 4].includes(mode)) return err('Neispravan način igre.');
         leaveCurrent(token);
-        const nr = createRoom(mode, token, { level: m.level, isPublic: false, kind: kindOf(m), low: lowOf(m), target: m.target, turnTime: m.turnTime, sahClock: m.sahClock });
+        const nr = createRoom(mode, token, { level: m.level, isPublic: false, kind: kindOf(m), low: lowOf(m), target: m.target, akuze: m.akuze !== false, turnTime: m.turnTime, sahClock: m.sahClock });
         joinRoom(nr, token);
         broadcast(nr); break;
       }
@@ -1728,6 +1728,7 @@ wss.on('connection', (ws, req) => {
         if (kindOf(m) === 'niz' && r.mode !== 2) return err('Četiri u nizu se igra samo u dvoje.');
         setKind(r, kindOf(m), lowOf(m)); clearGame(r); broadcast(r);
       } break;
+      case 'akuze': if (r && r.host === token && r.kind === 'treseta' && (!r.game || r.game.phase === 'over')) { r.akuze = m.akuze !== false; clearGame(r); broadcast(r); } break;
       case 'target': if (r && r.host === token && T.TARGETS.includes(+m.target) && (!r.game || r.game.phase === 'over')) { r.target = +m.target; clearGame(r); broadcast(r); } break;
       case 'next': {
         // kraj ruke: svatko pritisne "Dalje"; kad su svi spremni, odmah nova ruka (inače nakon HAND_PAUSE)

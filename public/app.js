@@ -485,7 +485,7 @@
     play(c) { this.send({ type: 'play', card: c }); }
     signal(text, team) { this.send({ type: 'signal', text, team }); }
     chat(text) { this.send({ type: 'chat', text }); }
-    rematch() { this.send({ type: 'start' }); }
+    rematch() { this.send({ type: 'start', fillBots: true }); } // tko je izašao, mjesto preuzima bot
     next() { this.send({ type: 'next' }); }
     leave() { this.send({ type: 'leave' }); }
   }
@@ -1898,7 +1898,7 @@
       return `<tr class="${k === 0 ? 'win' : ''}"><td>${k + 1}. <span class="cj-dot c${pl.color}"></span> ${esc(pl.name)}${p === me ? ' (ti)' : ''}
         <div class="muted ak">pojeo/la ${pl.caps} · ${pl.lost} puta vraćen/a</div></td><td>${pl.home}/4</td></tr>`;
     }).join('');
-    const tally = 'Pobjede: ' + r.seats.map((s, i) => esc(s.name) + ' ' + (r.wins[i] || 0)).join(' · ');
+    const tally = 'Pobjede: ' + r.seats.map((s, i) => esc(seatNm(r, i)) + ' ' + (r.wins[i] || 0)).join(' · ');
     const canRestart = r.local || r.host;
     return `<div class="result-big">${title}</div>
       <p class="muted" style="text-align:center">${res.winners[0] === me ? 'Doveo/la si' : esc(g.players[res.winners[0]].name) + ' je prvi/a doveo/la'} sve figure u cilj (kocka je bačena ${g.rolls} puta).</p>
@@ -2156,7 +2156,7 @@
     const r = room, g = r.game, res = g.result, me = g.you;
     const nm = p => p === me ? 'Ti' : esc(g.players[p].name);
     const title = res.draw ? 'Remi' : res.winners[0] === me ? 'Pobijedio/la si!' : me >= 0 ? 'Izgubio/la si' : esc(g.players[res.winners[0]].name) + ' pobjeđuje';
-    const tally = r.seats.map((s, i) => esc(s.name) + ' ' + (r.wins[i] || 0)).join(' : ');
+    const tally = r.seats.map((s, i) => esc(seatNm(r, i)) + ' ' + (r.wins[i] || 0)).join(' : ');
     const canRestart = r.local || r.host;
     return `<div class="result-big">${res.draw ? '½–½' : res.reason === 'mat' ? '♔ ' : ''}${title}</div>
       <p style="text-align:center">${sahReason(g, nm)}</p>
@@ -2322,7 +2322,7 @@
     const r = room, g = r.game, res = g.result, me = g.you;
     const nm = p => p === me ? 'Ti' : esc(g.players[p].name);
     const title = res.draw ? 'Neriješeno' : res.winners[0] === me ? 'Pobijedio/la si!' : me >= 0 ? 'Izgubio/la si' : esc(g.players[res.winners[0]].name) + ' pobjeđuje';
-    const tally = r.seats.map((s, i) => esc(s.name) + ' ' + (r.wins[i] || 0)).join(' : ');
+    const tally = r.seats.map((s, i) => esc(seatNm(r, i)) + ' ' + (r.wins[i] || 0)).join(' : ');
     const canRestart = r.local || r.host;
     return `<div class="result-big">${title}</div>
       <p style="text-align:center">${nizReason(g, nm)}</p>
@@ -2787,7 +2787,7 @@
       return `<tr class="${res.winners.includes(p) ? 'win' : ''}"><td><span class="kv-rk">${k + 1}.</span> ${avatar(seat, 'xs')} ${esc(g.players[p].name)}${p === me ? ' (ti)' : ''}
         <div class="muted ak">točno ${s.correct}/${res.total}${s.correct ? ` · prosjek ${kvSec(s.time / s.correct)}` : ''}${s.best >= 3 ? ` · niz ${s.best}` : ''}</div></td><td>${kvPts(s.points)}</td></tr>`;
     }).join('');
-    const tally = 'Pobjede: ' + r.seats.map((s, i) => esc(s.name) + ' ' + (r.wins[i] || 0)).join(' · ');
+    const tally = 'Pobjede: ' + r.seats.map((s, i) => esc(seatNm(r, i)) + ' ' + (r.wins[i] || 0)).join(' · ');
     const canRestart = r.local || r.host;
     const w = res.winners[0];
     return `<div class="result-big">${title}</div>
@@ -2855,7 +2855,7 @@
     const myPlace = res.place.indexOf(me) + 1;
     const title = me < 0 ? esc(g.players[res.winners[0]].name) + ' pobjeđuje' : myPlace === 1 ? 'Pobijedio/la si!' : placeText(myPlace);
     const rows = res.place.map((p, k) => `<tr class="${k === 0 ? 'win' : ''}"><td>${k + 1}. ${esc(g.players[p].name)}${p === me ? ' (ti)' : ''}</td><td>${g.players[p].chips}</td></tr>`).join('');
-    const tally = 'Pobjede: ' + r.seats.map((s, i) => esc(s.name) + ' ' + (r.wins[i] || 0)).join(' · ');
+    const tally = 'Pobjede: ' + r.seats.map((s, i) => esc(seatNm(r, i)) + ' ' + (r.wins[i] || 0)).join(' · ');
     const canRestart = r.local || r.host;
     return `<div class="result-big">${title}</div>
       ${res.forfeit != null ? forfeitNote(g, res) : `<p class="muted" style="text-align:center">${esc(g.players[res.winners[0]].name)} je pokupio/la sve žetone (${res.hands.length} ruku).</p>`}
@@ -2905,13 +2905,18 @@
     return `<div class="tour ${lobby ? 'lobby' : ''}"><div class="tour-h">${title}</div>
       <table class="scores small ttable"><tr class="th"><td></td>${head}<td>Ukupno</td></tr>${rows}</table></div>`;
   }
+  // ime igrača na mjestu i; ako je igrač izašao nakon partije (mjesto prazno), uzme se ime iz partije
+  function seatNm(r, i) {
+    const s = r.seats[i], gp = r.game && r.game.players && r.game.players[i];
+    return s ? s.name : gp ? gp.name : '–';
+  }
   function againHtml(r, canRestart) {
     const t = r.tour;
     let label = 'Nova partija', wait = 'Čeka se domaćin za novu partiju…', banner = '';
     if (t) {
       if (t.done) {
         const st = TR.standings(t), mine = st.find(x => x.p === r.you);
-        const winners = st.filter(x => x.place === 1).map(x => esc(r.seats[x.p].name));
+        const winners = st.filter(x => x.place === 1).map(x => esc(seatNm(r, x.p)));
         banner = `<div class="tour-win">🏆 ${mine && mine.place === 1 ? (winners.length > 1 ? 'Dijeliš pobjedu u turniru!' : 'Pobijedio/la si turnir!') : 'Turnir je osvojio/la ' + winners.join(' i ') + (mine ? ` · ti si ${mine.place}. mjesto` : '')}</div>`;
         label = 'Novi turnir'; wait = 'Čeka se domaćin za novi turnir…';
       } else {
@@ -2919,7 +2924,8 @@
         wait = 'Čeka se domaćin za sljedeću igru (' + TR.NAMES[TR.stageKind(t)] + ')…';
       }
     }
-    return banner + (canRestart ? `<button id="again" style="width:100%">${label}</button>` : `<p class="muted" style="text-align:center">${wait}</p>`);
+    const gone = !r.local && r.seats.some(x => !x) ? '<p class="muted" style="text-align:center">Netko je izašao iz sobe, pa će prazno mjesto u novoj partiji preuzeti bot.</p>' : '';
+    return banner + (canRestart ? `${gone}<button id="again" style="width:100%">${label}</button>` : `<p class="muted" style="text-align:center">${wait}</p>`);
   }
 
   function confirmLeave() {
@@ -3681,7 +3687,7 @@
       const mine = s.players.includes(me);
       return `<tr class="${isWinRow(res, s) ? 'win' : ''}"><td>${names}${mine ? ' (ti)' : ''}</td><td>${s.points}</td></tr>`;
     }).join('');
-    const tally = g.mode === 4 ? (me < 0 ? `Ukupno partija (par A : par B): <b>${r.wins[0]} : ${r.wins[1]}</b>` : `Ukupno partija: <b>${r.wins[myTeam]} : ${r.wins[1 - myTeam]}</b>`) : 'Pobjede: ' + r.seats.map((s, i) => esc(s.name) + ' ' + r.wins[i]).join(' · ');
+    const tally = g.mode === 4 ? (me < 0 ? `Ukupno partija (par A : par B): <b>${r.wins[0]} : ${r.wins[1]}</b>` : `Ukupno partija: <b>${r.wins[myTeam]} : ${r.wins[1 - myTeam]}</b>`) : 'Pobjede: ' + r.seats.map((s, i) => esc(seatNm(r, i)) + ' ' + r.wins[i]).join(' · ');
     const canRestart = r.local || r.host;
     const lowNote = res.forfeit != null ? forfeitNote(g, res) : !g.low ? '' : res.kapot
       ? `<p style="text-align:center"><b>Kapot!</b> ${esc(res.winners.map(p => g.players[p].name).join(' & '))} ${res.winners.length > 1 ? 'su pokupili' : 'je pokupio/la'} svih 120 bodova i pobjeđuje.</p>`
@@ -3726,7 +3732,7 @@
     const n = res.scores.length;
     const head = res.scores.map(s => `<td>${g.mode === 4 ? (me < 0 ? (s.team ? 'Par B' : 'Par A') : s.team === myTeam ? 'Mi' : 'Vi') : esc(g.players[s.team].name.replace(/^Bot /, ''))}</td>`).join('');
     const hist = res.hands.map(h => `<tr><td>${h.handNo}.</td>${h.points.map((p, t) => `<td>${p} <span class="muted">(${h.score[t]})</span></td>`).join('')}</tr>`).join('');
-    const tally = g.mode === 4 ? (me < 0 ? `Ukupno partija (par A : par B): <b>${r.wins[0]} : ${r.wins[1]}</b>` : `Ukupno partija: <b>${r.wins[myTeam]} : ${r.wins[1 - myTeam]}</b>`) : 'Pobjede: ' + r.seats.map((s, i) => esc(s.name) + ' ' + r.wins[i]).join(' · ');
+    const tally = g.mode === 4 ? (me < 0 ? `Ukupno partija (par A : par B): <b>${r.wins[0]} : ${r.wins[1]}</b>` : `Ukupno partija: <b>${r.wins[myTeam]} : ${r.wins[1 - myTeam]}</b>`) : 'Pobjede: ' + r.seats.map((s, i) => esc(seatNm(r, i)) + ' ' + r.wins[i]).join(' · ');
     const canRestart = r.local || r.host;
     return `<div class="result-big">${title}</div>
       ${res.forfeit != null ? forfeitNote(g, res) : g.low ? `<p class="muted" style="text-align:center">${LOW_NAME}: pobjeđuje tko ima manje bodova.</p>` : ''}

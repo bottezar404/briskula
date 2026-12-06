@@ -155,6 +155,20 @@ function create(hooks, env) {
     + '↩️ Na poruku prijatelja odgovori s <b>Reply</b> i odgovor mu stiže na stranicu. Ako samo napišeš poruku, ide onome tko ti je zadnji pisao.\n\n'
     + 'Obavijesti uključuješ i isključuješ na stranici u <b>Moj račun → Telegram</b>. Naredba /odspoji odspaja ovaj chat od računa.';
 
+  /** popis svih računa za admina (/korisnici), od najstarijeg; dijeli se u više poruka zbog Telegramova ograničenja */
+  function userList() {
+    const day = t => { try { return new Date(t).toLocaleDateString('hr-HR', { timeZone: 'Europe/Zagreb', day: 'numeric', month: 'numeric', year: 'numeric' }).replace(/\s/g, ''); } catch { return new Date(t).toISOString().slice(0, 10); } };
+    const all = ACC.docs().slice().sort((a, b) => (a.created || 0) - (b.created || 0) || a.id - b.id);
+    const lines = all.map((x, i) => (i + 1) + '. <b>' + esc(x.uname) + '</b>' + (x.name && x.name !== x.uname ? ' (' + esc(x.name) + ')' : '')
+      + (x.created ? ' · od ' + day(x.created) : '') + (x.seen ? ' · zadnji put ' + day(x.seen) : ''));
+    const parts = ['👥 <b>Svi korisnici: ' + all.length + '</b>'];
+    for (const l of lines) {
+      if (parts[parts.length - 1].length + l.length + 1 < 3900) parts[parts.length - 1] += '\n' + l;
+      else parts.push(l);
+    }
+    return parts;
+  }
+
   async function onMessage(m) {
     if (!m || !m.chat || m.chat.type !== 'private' || !m.from || m.from.is_bot) return;
     const chat = m.chat.id;
@@ -179,7 +193,7 @@ function create(hooks, env) {
       if (c === 'start' || c === 'pomoc' || c === 'help') {
         const u = userByChat(chat);
         if (!u) return say(chat, 'Bok! Da bi ti ovdje stizale poruke i pozivi, poveži račun: na stranici otvori <b>Moj račun → Poveži Telegram</b>.\n\n' + HELP, button('Otvori Shuffle', app + '/'));
-        return say(chat, `Povezan si s računom <b>${esc(u.uname)}</b>.\n\n` + HELP + (isAdmin(u) && hooks.report ? '\n\n🛠 Admin: /izvjestaj pokaže trenutni sat, /izvjestaj off | on gasi i pali satni izvještaj.' : ''));
+        return say(chat, `Povezan si s računom <b>${esc(u.uname)}</b>.\n\n` + HELP + (isAdmin(u) && hooks.report ? '\n\n🛠 Admin: /izvjestaj pokaže trenutni sat, /izvjestaj off | on gasi i pali satni izvještaj. /korisnici ispiše sve račune. /novi off | on gasi i pali obavijest o svakom novom korisniku.' : ''));
       }
       if (c === 'odspoji' || c === 'stop') {
         const u = userByChat(chat);
@@ -196,6 +210,20 @@ function create(hooks, env) {
           return say(chat, a === 'off' ? '🔕 Satni izvještaj je isključen. Uključuješ ga s /izvjestaj on' : '🔔 Satni izvještaj je uključen: stiže na početku svakog sata u kojem je netko bio na stranici.');
         }
         return say(chat, hooks.report() + '\n\n<i>Satni izvještaj je ' + (u.tg.rep === false ? 'isključen (/izvjestaj on)' : 'uključen (/izvjestaj off za isključiti)') + '.</i>');
+      }
+      if (c === 'novi') {
+        const u = userByChat(chat);
+        if (!isAdmin(u)) return say(chat, 'Ne znam tu naredbu. /pomoc');
+        const a = arg.toLowerCase();
+        if (a === 'off') { u.tg.nov = false; ACC.save(u); return say(chat, '🔕 Obavijesti o novim korisnicima su isključene. Uključuješ ih s /novi on'); }
+        if (a === 'on') { delete u.tg.nov; ACC.save(u); }
+        return say(chat, '🔔 Obavijesti o novim korisnicima su ' + (u.tg.nov === false ? 'isključene (/novi on).' : 'uključene: čim se netko registrira, stiže poruka (/novi off za isključiti).'));
+      }
+      if (c === 'korisnici') {
+        const u = userByChat(chat);
+        if (!isAdmin(u)) return say(chat, 'Ne znam tu naredbu. /pomoc');
+        for (const p of userList()) await say(chat, p);
+        return;
       }
       return say(chat, 'Ne znam tu naredbu. /pomoc');
     }

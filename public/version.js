@@ -7,6 +7,7 @@
 // test/version.js provjerava da se broj slaže s package.json.
 (function () {
   const NOTES = [
+    { v: '2.10.2', d: '2026-12-06', t: 'Update.' },
     { v: '2.10.1', d: '2026-12-06', t: 'U povijesti partija briškule i trešete vidi se koliko je briškula, asova i trica dobio svaki igrač.' },
     { v: '2.10.0', d: '2026-12-06', t: 'Trešeta se sad može igrati i bez akužanja: domaćin to bira u sobi, a možeš i protiv botova.' },
     { v: '2.9.1', d: '2026-12-04', t: 'Izbor igre u izborniku je sad pregledna mreža s ikonom za svaku igru.' },

@@ -44,6 +44,10 @@ async function unit() {
   assert.strictEqual(d.h[h0].u[3], 0);
   assert.deepStrictEqual(d.h[h0].n, [3]);
   assert.deepStrictEqual(d.h[h0].g, { briskula: 2, kviz: 1 });
+  // novi račun: odmah poruka adminima s Telegramom (ne igraču bez Telegrama)
+  assert.deepStrictEqual(out.map(x => x.to), [1, 4]);
+  assert.match(out[0].html, /Novi korisnik:<\/b> Marko \(marko\)/);
+  out.length = 0;
   console.log('brojanje ok');
 
   // usred sata nema ništa za poslati
@@ -190,7 +194,40 @@ async function server() {
   assert.match((await tgCall(x => x.method === 'sendMessage' && x.params.chat_id === 900001, n0, 'pomoc admin')).params.text, /\/izvjestaj/);
   assert.ok(!/\/izvjestaj/.test((await tgCall(x => x.method === 'sendMessage' && x.params.chat_id === 900002, n0, 'pomoc igrac')).params.text));
   console.log('Telegram /izvjestaj ok');
-  a.ws.close(); p.ws.close();
+
+  // novi korisnik: admin s povezanim Telegramom odmah dobije poruku
+  n0 = calls.length;
+  const q = client(port); await q.open;
+  await reg(q, 'novi_' + uniq);
+  m = await tgCall(x => x.method === 'sendMessage' && x.params.chat_id === 900001 && /Novi korisnik/.test(x.params.text), n0, 'novi korisnik');
+  assert.match(m.params.text, new RegExp('novi_' + uniq));
+  assert.match(m.params.text, /Ukupno računa: <b>\d+<\/b>/);
+  assert.ok(!calls.slice(n0).some(x => x.method === 'sendMessage' && x.params.chat_id === 900002 && /Novi korisnik/.test(x.params.text)), 'igrač ne dobije obavijest');
+  // /novi off → više ne stiže
+  n0 = calls.length;
+  await tgMsg(900001, '/novi off');
+  await tgCall(x => x.method === 'sendMessage' && /isključene/.test(x.params.text), n0, 'novi off');
+  assert.strictEqual(srv.accounts.byUname(admin).tg.nov, false);
+  const q2 = client(port); await q2.open;
+  n0 = calls.length;
+  await reg(q2, 'novi2_' + uniq);
+  await new Promise(r => setTimeout(r, 300));
+  assert.ok(!calls.slice(n0).some(x => x.method === 'sendMessage' && /Novi korisnik/.test(x.params.text)), 'isključeno');
+  n0 = calls.length;
+  await tgMsg(900001, '/novi on');
+  await tgCall(x => x.method === 'sendMessage' && /uključene/.test(x.params.text), n0, 'novi on');
+  assert.strictEqual(srv.accounts.byUname(admin).tg.nov, undefined);
+  // /korisnici: admin dobije popis svih računa, igrač ne
+  n0 = calls.length;
+  await tgMsg(900001, '/korisnici');
+  m = await tgCall(x => x.method === 'sendMessage' && x.params.chat_id === 900001 && /Svi korisnici/.test(x.params.text), n0, 'korisnici');
+  assert.match(m.params.text, new RegExp('Svi korisnici: ' + srv.accounts.docs().length));
+  for (const n of [admin, 'igrac_' + uniq, 'novi_' + uniq, 'novi2_' + uniq]) assert.match(m.params.text, new RegExp(n));
+  n0 = calls.length;
+  await tgMsg(900002, '/korisnici');
+  assert.match((await tgCall(x => x.method === 'sendMessage' && x.params.chat_id === 900002, n0, 'korisnici igrac')).params.text, /Ne znam tu naredbu/);
+  console.log('Telegram novi korisnici + /korisnici ok');
+  a.ws.close(); p.ws.close(); q.ws.close(); q2.ws.close();
 }
 
 (async () => {

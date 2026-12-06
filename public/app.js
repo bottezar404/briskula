@@ -3306,6 +3306,27 @@
     return `<span class="ic">${IT_RANK[r] || r} ${IT_SUIT[su] || su}</span>`;
   }
   const cardsTxt = cs => (cs || []).map(cardTxt).join(' ');
+  // koje je jake karte tko dobio u partiji (sve se karte odigraju, pa je to zbroj odigranih):
+  // briškula – briškule (adut) te asevi i trice; trešeta – asevi, dvice i trice
+  function cardSumHtml(g, nm) {
+    const n = g.players.length, got = g.players.map(() => []);
+    let trump = null; const trumps = g.players.map(() => []);
+    for (const x of g.moves) {
+      if (x.h != null) trump = x.trump ? String(x.trump).split('-')[0] : null;
+      else if (x.c && x.p >= 0 && x.p < n) { got[x.p].push(x.c); if (trump && String(x.c).split('-')[0] === trump) trumps[x.p].push(x.c); }
+    }
+    if (!got.some(c => c.length)) return '';
+    const rk = c => +String(c).split('-')[1], cnt = (cs, r) => cs.filter(c => rk(c) === r).length;
+    const ord = { 1: 0, 3: 1, 13: 2, 12: 3, 11: 4, 7: 5, 6: 6, 5: 7, 4: 8, 2: 9 };
+    const rows = got.map((cs, p) => {
+      if (g.kind === 'briskula') {
+        const t = trumps[p].slice().sort((a, b) => ord[rk(a)] - ord[rk(b)]);
+        return `<div class="ll"><b>${nm(p)}</b>: briškula ${t.length}${t.length ? ` (${cardsTxt(t)})` : ''} · asevi ${cnt(cs, 1)} · trice ${cnt(cs, 3)}</div>`;
+      }
+      return `<div class="ll"><b>${nm(p)}</b>: asevi ${cnt(cs, 1)} · dvice ${cnt(cs, 2)} · trice ${cnt(cs, 3)}</div>`;
+    }).join('');
+    return `<div class="lh">Karte po igraču (cijela partija)</div>${rows}`;
+  }
   function gameLogHtml(g) {
     const nm = p => p >= 0 && g.players[p] ? esc(g.players[p].name) : '?';
     const res = g.result;
@@ -3327,6 +3348,7 @@
         }
       }
       if (cur.length) body += `<div class="ll"><span class="n">${n + 1}.</span> ${cur.join(' · ')}</div>`;
+      body = cardSumHtml(g, nm) + body;
     } else if (g.kind === 'poker') {
       const A = { sb: 'mali blind', bb: 'veliki blind', call: 'prati', check: 'provjerava', fold: 'odustaje', raise: 'povisuje na', bet: 'ulaže' };
       const ST = ['', 'Flop', 'Turn', 'River'];

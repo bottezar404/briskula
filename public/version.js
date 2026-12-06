@@ -7,6 +7,7 @@
 // test/version.js provjerava da se broj slaže s package.json.
 (function () {
   const NOTES = [
+    { v: '2.10.0', d: '2026-12-06', t: 'Trešeta se sad može igrati i bez akužanja: domaćin to bira u sobi, a možeš i protiv botova.' },
     { v: '2.9.1', d: '2026-12-04', t: 'Izbor igre u izborniku je sad pregledna mreža s ikonom za svaku igru.' },
     { v: '2.9.0', d: '2026-12-04', t: 'Nova igra: Četiri u nizu! Ubacuj žetone u stupce i prvi složi četiri u nizu – protiv prijatelja online ili protiv botova.' },
     { v: '2.8.0', d: '2026-12-04', t: 'Nova igra Galeb: dodirom zamahni krilima, proleti između jarbola i tereta na dizalicama i hvataj ribe.' },

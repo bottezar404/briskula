@@ -68,6 +68,7 @@
     kind: store.get('kind', store.get('low', false) ? 'meno' : 'briskula'),
     naManje: store.get('naManje', store.get('kind', null) === 'meno' || (store.get('kind', null) == null && store.get('low', false)) ? 1 : 0),
     target: store.get('target', 41), // trešeta: do koliko bodova
+    akuze: store.get('akuze', 1), // trešeta: igra se s akužanjem (1) ili bez (0)
     // profil: generički avatar 'eN' ili 'img' (vlastita slika)
     avatar: store.get('avatar', 'e' + Math.floor(Math.random() * AV.N)),
     avatarImg: store.get('avatarImg', ''),
@@ -81,6 +82,8 @@
   if (!KIND_NAMES[S.kind]) S.kind = 'briskula'; // stari 'meno' = briškula na manje
   S.naManje = S.naManje ? 1 : 0;
   if (![21, 31, 41].includes(S.target)) S.target = 41;
+  S.akuze = S.akuze === 0 ? 0 : 1;
+  const AKUZE_OPTS = [[1, 'S akužanjem'], [0, 'Bez akužanja']];
   if (![0, 15, 30, 60].includes(S.turnTime)) S.turnTime = 30;
   const TURN_OPTS = [[15, '15 s'], [30, '30 s'], [60, '60 s'], [0, 'Bez']];
   if (![0, 3, 5, 10, 15].includes(S.sahClock)) S.sahClock = 10;
@@ -302,8 +305,8 @@
 
   // ---------- lokalna igra protiv botova ----------
   class LocalGame {
-    constructor(mode, level, name, kind, target, low) {
-      this.mode = mode; this.level = level; this.local = true; this.kind = kind || 'briskula'; this.low = !!low; this.target = target || 41;
+    constructor(mode, level, name, kind, target, low, akuze) {
+      this.mode = mode; this.level = level; this.local = true; this.kind = kind || 'briskula'; this.low = !!low; this.target = target || 41; this.akuze = akuze !== false;
       // turnir: briškula → trešeta → poker, ukupni bodovi po mjestu u svakoj igri
       this.tour = this.kind === 'turnir' ? TR.newTour(mode) : null;
       if (this.tour) { this.kind = TR.stageKind(this.tour); this.low = false; }
@@ -328,7 +331,7 @@
       this.kvStop();
       // kviz: pitanja iz zadnjih partija se ne ponavljaju odmah (pamti se u pregledniku)
       const kvUsed = this.kind === 'kviz' ? store.get('kvUsed', []) : undefined;
-      this.st = this.E.newGame(this.mode, { names: this.names, bots: this.names.map((_, i) => i > 0), dealer: this.dealer, low: this.low, target: this.target, blindEvery: this.tour ? TOUR_BLINDS : undefined, exclude: kvUsed });
+      this.st = this.E.newGame(this.mode, { names: this.names, bots: this.names.map((_, i) => i > 0), dealer: this.dealer, low: this.low, target: this.target, akuze: this.tour ? true : this.akuze, blindEvery: this.tour ? TOUR_BLINDS : undefined, exclude: kvUsed });
       if (this.kind === 'kviz') store.set('kvUsed', kvUsed.concat(this.st.qs.map(q => q.id)).slice(-800));
       this.counted = false; this.t0 = Date.now(); // trajanje partije (sati igranja u statistici)
       this.signals = [];
@@ -1087,6 +1090,7 @@
         ${kindGrid('kind', MENU_KINDS, S.kind)}
         ${hasLow(S.kind) ? seg('naManje', LOWS, S.naManje) : ''}
         ${S.kind === 'treseta' || S.kind === 'turnir' ? seg('target', [[21, 'Do 21'], [31, 'Do 31'], [41, 'Do 41']], S.target) : ''}
+        ${S.kind === 'treseta' && !S.naManje ? seg('akuze', AKUZE_OPTS, S.akuze) : ''}
         <p class="muted" style="margin:0">${kindDesc(S.kind, S.naManje)}</p>
       </div>
       ${S.kind === 'skok' ? skokPanelHtml() : S.kind === 'galeb' ? galebPanelHtml() : S.kind === 'kriz' ? krizPanelHtml() : `<div class="panel">
@@ -1136,11 +1140,11 @@
       needName();
       const low = hasLow(S.kind) && !!S.naManje;
       if (loggedIn() && net) net.send({ type: 'botGame', kind: S.kind, low, mode: modeOf(S.kind, S.botMode) }); // prijatelji vide u kojoj si igri
-      ctrl = new LocalGame(modeOf(S.kind, S.botMode), S.botLevel, S.name, S.kind, S.target, low);
+      ctrl = new LocalGame(modeOf(S.kind, S.botMode), S.botLevel, S.name, S.kind, S.target, low, !!S.akuze);
     };
     if (!window.BRK_OFFLINE && S.kind === 'kviz') { kvListSub(); kvListPaint(); kvTopAsk(); kvTopPaint(); }
     if (!window.BRK_OFFLINE && !soloMenu(S.kind)) {
-    $app.querySelector('#create').onclick = () => { needName(); ctrl = getNet(); ctrl.send(profileMsg()); ctrl.send({ type: 'create', mode: modeOf(S.kind, S.onMode), level: 'normal', kind: S.kind, low: !!S.naManje, target: S.target, turnTime: S.turnTime, sahClock: S.sahClock }); };
+    $app.querySelector('#create').onclick = () => { needName(); ctrl = getNet(); ctrl.send(profileMsg()); ctrl.send({ type: 'create', mode: modeOf(S.kind, S.onMode), level: 'normal', kind: S.kind, low: !!S.naManje, target: S.target, akuze: !!S.akuze, turnTime: S.turnTime, sahClock: S.sahClock }); };
     $app.querySelector('#quick').onclick = () => { needName(); ctrl = getNet(); ctrl.send(profileMsg()); ctrl.send({ type: 'quick', mode: modeOf(S.kind, S.onMode), kind: S.kind, low: !!S.naManje }); };
     const join = () => {
       const c = $app.querySelector('#code').value.trim().toUpperCase();
@@ -1205,6 +1209,7 @@
           ${hasLow(r.kind) && !r.tour ? seg('roomLow', LOWS, r.low ? 1 : 0) : ''}
           ${r.tour ? `<p class="muted" style="margin-top:-4px">${KIND_DESC.turnir}</p>` : ''}
           ${r.kind === 'treseta' || r.tour ? seg('roomTarget', [[21, 'Do 21'], [31, 'Do 31'], [41, 'Do 41']], r.target) : ''}
+          ${r.kind === 'treseta' && !r.tour && !r.low ? seg('roomAkuze', AKUZE_OPTS, r.akuze === false ? 0 : 1) : ''}
           ${r.kind === 'kviz' ? '' : r.kind === 'sah' ? `<div class="muted" style="margin-bottom:6px">Šahovski sat (minute + sekunde po potezu)</div>
           ${seg('roomClock', SAH_OPTS, r.sahClock || 0)}` : `<div class="muted" style="margin-bottom:6px">Vrijeme za potez</div>
           ${seg('roomTime', TURN_OPTS, r.turnTime || 0)}`}
@@ -1216,7 +1221,7 @@
         : r.kind === 'sah' ? `<p class="muted">Igra se <b>šah</b>, jedan na jedan. Boje se izmjenjuju svake partije.</p>`
         : r.kind === 'niz' ? `<p class="muted">Igra se <b>Četiri u nizu</b>, jedan na jedan. Boje (i tko počinje) se izmjenjuju svake partije.</p>`
         : r.kind === 'kviz' ? `<p class="muted">Igra se <b>${KV_NAME}</b>: ${KV.ROUNDS * KV.PER_ROUND} pitanja, svi odgovaraju u isto vrijeme, brži točan odgovor nosi više bodova.</p>`
-        : r.kind === 'treseta' ? `<p class="muted">Igra se <b>trešeta</b>${r.low ? ' ' + LOW_NAME + ' (pobjeđuje tko ima manje)' : ''} do ${r.target} bodova.</p>`
+        : r.kind === 'treseta' ? `<p class="muted">Igra se <b>trešeta</b>${r.low ? ' ' + LOW_NAME + ' (pobjeđuje tko ima manje)' : r.akuze === false ? ' bez akužanja' : ''} do ${r.target} bodova.</p>`
         : r.low ? `<p class="muted">Igra se <b>${LOW_NAME}</b>: pobjeđuje tko skupi manje bodova.</p>` : ''}
         ${!r.host || r.isPublic ? `<p class="muted">${turnTimeDesc(r.turnTime, r.kind)}</p>` : ''}
         ${r.host ? `
@@ -1246,6 +1251,7 @@
       $app.querySelectorAll('[data-seg="roomKind"] button').forEach(b => b.onclick = () => { if (b.dataset.v !== (r.tour ? 'turnir' : r.kind)) ctrl.send({ type: 'variant', kind: b.dataset.v, low: !!r.low }); });
       $app.querySelectorAll('[data-seg="roomLow"] button').forEach(b => b.onclick = () => ctrl.send({ type: 'variant', kind: r.kind || 'briskula', low: b.dataset.v === '1' }));
       $app.querySelectorAll('[data-seg="roomTarget"] button').forEach(b => b.onclick = () => ctrl.send({ type: 'target', target: +b.dataset.v }));
+      $app.querySelectorAll('[data-seg="roomAkuze"] button').forEach(b => b.onclick = () => { S.akuze = +b.dataset.v; save(); ctrl.send({ type: 'akuze', akuze: b.dataset.v === '1' }); });
       $app.querySelectorAll('[data-seg="roomClock"] button').forEach(b => b.onclick = () => { S.sahClock = +b.dataset.v; save(); ctrl.send({ type: 'sahClock', sahClock: +b.dataset.v }); });
       $app.querySelectorAll('[data-seg="roomTime"] button').forEach(b => b.onclick = () => { S.turnTime = +b.dataset.v; save(); ctrl.send({ type: 'turnTime', turnTime: +b.dataset.v }); });
       $app.querySelectorAll('[data-seg="roomLevel"] button').forEach(b => b.onclick = () => ctrl.send({ type: 'level', level: b.dataset.v }));
@@ -3176,7 +3182,7 @@
     pendingInv = [id];
     side.open = false;
     ctrl = getNet(); ctrl.send(profileMsg());
-    ctrl.send({ type: 'create', mode: modeOf(S.kind, S.onMode), level: 'normal', kind: S.kind, low: !!S.naManje, target: S.target, turnTime: S.turnTime, sahClock: S.sahClock });
+    ctrl.send({ type: 'create', mode: modeOf(S.kind, S.onMode), level: 'normal', kind: S.kind, low: !!S.naManje, target: S.target, akuze: !!S.akuze, turnTime: S.turnTime, sahClock: S.sahClock });
   }
   function sideWhat() {
     const k = S.kind;
@@ -3721,6 +3727,7 @@
         <li><b>U parovima</b> (2 na 2) suigrači sjede nasuprot, svatko dobije 10 karata. Smiju se reći znakovi „Kucam” (uzmi najjačom), „Strišo” (imam još te boje) i „Volo” (to mi je zadnja te boje).</li>
         <li><b>U dvoje</b> svatko dobije 10 karata, a ostalih 20 su špil: nakon svakog štiha svatko vuče jednu kartu (prvi tko je nosio štih) i <b>pokaže je</b>, pa se te karte vide licem prema gore.</li>
         <li><b>U troje</b> se izbacuje četvorka dinara (39 karata), svatko dobije 13 i igra za sebe.</li>
+        <li><b>Bez akužanja</b>: u trešeti se može isključiti akužanje, pa se broje samo bodovi iz karata.</li>
         <li><b>${LOW_NAME}</b> (trešeta „na manje”): iste karte i pravila, ali bez akuža, a cilj je skupiti što <b>manje</b> bodova. Tko u jednoj ruci pokupi sve bodove (<b>kapot</b>), dobije 0, a ostali po 11. Kad netko dođe do cilja (npr. 41), pobjeđuje tko ima najmanje bodova.</li>
       </ul>
       <button id="close" style="width:100%">Zatvori</button></div>`;

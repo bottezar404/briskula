@@ -408,7 +408,7 @@
         <p class="muted">${rec ? (best ? `Prijašnji rekord: ${best}` : 'Prvi rezultat je zapisan.') : `Tvoj rekord: ${best}`} · ${zoneOf(res.masts).name}</p>
         <div class="sk-extra"></div>
         <div class="row"><button data-sk="again">Igraj ponovno</button><button class="ghost" data-sk="exit">Izbornik</button></div>
-        <p class="muted sk-hint">${isTouch ? '' : 'Ili pritisni razmak za novu igru'}</p>
+        <p class="muted sk-hint">${isTouch ? 'Ili dodirni ekran za novu igru' : 'Ili pritisni razmak ili Enter za novu igru'}</p>
       </div>`;
       ov.classList.remove('hid');
       if (rec) opts.best = res.score;
@@ -427,13 +427,14 @@
     // ---------- upravljanje: dodir / klik / razmak = zamah krilima ----------
     const flap = () => { if (!dead && !paused) flapQ = true; };
     wrap.addEventListener('pointerdown', e => {
+      if (!e.target.closest('button') && canRestart()) { e.preventDefault(); start(); return; } // dodir = nova igra (prijedlog #29)
       if (e.target.closest('button') || !ov.classList.contains('hid')) return;
       e.preventDefault(); flap();
     });
     const onKey = e => {
       if (e.target && /INPUT|TEXTAREA/.test(e.target.tagName)) return;
       if (e.code === 'KeyP' || e.code === 'Escape') { e.preventDefault(); if (!dead) setPause(!paused); return; }
-      if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW' || e.code === 'Enter') {
+      if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW' || e.code === 'Enter' || e.code === 'NumpadEnter') {
         e.preventDefault();
         if (e.repeat) return;
         if (canRestart()) return start();

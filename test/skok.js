@@ -2,7 +2,8 @@
 // te spremanje rekorda, ljestvica i dukati preko servera.
 // Pokreni: node test/skok.js
 'use strict';
-process.env.PORT = 0; process.env.BRK_DATA_FILE = ':memory:'; delete process.env.DATABASE_URL;
+const tick = () => new Promise(r => setTimeout(r, 5)); // s BRK_SCORE_SCALE=100000 to je kao 500 s igre
+process.env.PORT = 0; process.env.BRK_SCORE_SCALE = '100000'; process.env.BRK_DATA_FILE = ':memory:'; delete process.env.DATABASE_URL;
 const assert = require('assert');
 const WebSocket = require('ws');
 const SK = require('../public/skok.js');
@@ -164,7 +165,7 @@ const uniq = 'k' + Date.now().toString(36).slice(-6);
   const ua = ACC.byUname('ana_' + uniq), ub = ACC.byUname('bruno_' + uniq);
   const duk0 = ua.duk;
 
-  a.send({ type: 'skokEnd', score: 1700, floor: 120, ms: 90000, combo: 30 });
+  a.send({ type: 'skokStart' }); await tick(); a.send({ type: 'skokEnd', score: 1700, floor: 120, ms: 90000, combo: 30 });
   const s1 = await a.until(m => m.type === 'skokSaved', 'spremljeno');
   assert(s1.rec && s1.best === 1700);
   const ac = await a.until(m => m.type === 'account' && m.user && m.user.skok.n === 1, 'račun nakon igre');
@@ -172,16 +173,23 @@ const uniq = 'k' + Date.now().toString(36).slice(-6);
   assert.strictEqual(ua.duk - duk0, Math.min(Shop.EARN.skokMax, Math.floor(120 / Shop.EARN.skokPer)), 'dukati po katovima');
 
   // nemogući rezultati se ne spremaju
-  b.send({ type: 'skokEnd', score: 999999, floor: 50, ms: 60000, combo: 10 }); // previše bodova
-  b.send({ type: 'skokEnd', score: 5000, floor: 500, ms: 20000, combo: 10 });  // prebrzo
-  b.send({ type: 'skokEnd', score: 'x', floor: 10, ms: 9000 });
-  b.send({ type: 'skokEnd', score: 400, floor: 30, ms: 40000, combo: 6 });
+  b.send({ type: 'skokStart' }); await tick(); b.send({ type: 'skokEnd', score: 999999, floor: 50, ms: 60000, combo: 10 }); // previše bodova
+  b.send({ type: 'skokStart' }); await tick(); b.send({ type: 'skokEnd', score: 5000, floor: 500, ms: 20000, combo: 10 });  // prebrzo
+  b.send({ type: 'skokStart' }); await tick(); b.send({ type: 'skokEnd', score: 'x', floor: 10, ms: 9000 });
+  b.send({ type: 'skokStart' }); await tick(); b.send({ type: 'skokEnd', score: 400, floor: 30, ms: 40000, combo: 6 });
   await b.until(m => m.type === 'skokSaved', 'B spremljeno');
   assert.strictEqual(ub.skok.n, 1, 'samo ispravan rezultat'); assert.strictEqual(ub.skok.best, 400);
   // prebrzo ponovno slanje se ignorira
-  b.send({ type: 'skokEnd', score: 600, floor: 40, ms: 40000, combo: 6 });
+  b.send({ type: 'skokStart' }); await tick(); b.send({ type: 'skokEnd', score: 600, floor: 40, ms: 40000, combo: 6 });
   await new Promise(r => setTimeout(r, 150));
   assert.strictEqual(ub.skok.n, 1, 'razmak između igara');
+
+  // bez početka igre (skokStart) ili s izmišljeno dugom igrom (server je izmjerio puno kraće) se ne sprema
+  await new Promise(r => setTimeout(r, 3100));
+  b.send({ type: 'skokEnd', score: 600, floor: 40, ms: 40000, combo: 6 });
+  b.send({ type: 'skokStart' }); b.send({ type: 'skokEnd', score: 40000 * 35, floor: 40000, ms: 3600000, combo: 0 });
+  await new Promise(r => setTimeout(r, 150));
+  assert.strictEqual(ub.skok.n, 1, 'bez početka i lažno trajanje'); assert.strictEqual(ub.skok.best, 400);
 
   // lošiji rezultat ne mijenja rekord
   ACC.addSkok(ua, 100, 10, 2, 5000);
@@ -198,7 +206,7 @@ const uniq = 'k' + Date.now().toString(36).slice(-6);
   await guest.until(m => m.type === 'needLogin', 'gost bez ljestvice');
   assert(!guest.msgs.some(m => m.type === 'skokTop'));
   // gost ne može spremiti rezultat
-  guest.send({ type: 'skokEnd', score: 100, floor: 10, ms: 9000 });
+  guest.send({ type: 'skokStart' }); await tick(); guest.send({ type: 'skokEnd', score: 100, floor: 10, ms: 9000 });
   await new Promise(r => setTimeout(r, 100));
   assert(!guest.msgs.some(m => m.type === 'skokSaved'));
   console.log('server: rekord, ljestvica i dukati ok');

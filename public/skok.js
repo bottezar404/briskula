@@ -364,6 +364,7 @@
       msgs.push({ t: '↑ Penji se što više!', y: H * 0.42, life: 120, size: 26, col: '#fff' });
       last = performance.now(); acc = 0;
       sync();
+      if (opts.onStart) opts.onStart(); // server pamti početak igre (provjera trajanja rezultata)
     }
     function say(t, col, size, life) { msgs.push({ t, y: H * 0.36, life: life || 90, size: size || 30, col: col || '#fff' }); }
     function handle(ev) {

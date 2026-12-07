@@ -2,7 +2,8 @@
 // te spremanje rekorda, ljestvica i dukati preko servera.
 // Pokreni: node test/galeb.js
 'use strict';
-process.env.PORT = 0; process.env.BRK_DATA_FILE = ':memory:'; delete process.env.DATABASE_URL;
+const tick = () => new Promise(r => setTimeout(r, 5)); // s BRK_SCORE_SCALE=100000 to je kao 500 s igre
+process.env.PORT = 0; process.env.BRK_SCORE_SCALE = '100000'; process.env.BRK_DATA_FILE = ':memory:'; delete process.env.DATABASE_URL;
 const assert = require('assert');
 const WebSocket = require('ws');
 const GB = require('../public/galeb.js');
@@ -91,7 +92,7 @@ const uniq = 'g' + Date.now().toString(36).slice(-6);
   const ua = ACC.byUname('ana_' + uniq), ub = ACC.byUname('bruno_' + uniq);
   const duk0 = ua.duk;
 
-  a.send({ type: 'galebEnd', score: 54, masts: 40, fish: 7, ms: 60000 });
+  a.send({ type: 'galebStart' }); await tick(); a.send({ type: 'galebEnd', score: 54, masts: 40, fish: 7, ms: 60000 });
   const s1 = await a.until(m => m.type === 'galebSaved', 'spremljeno');
   assert(s1.rec && s1.best === 54);
   const ac = await a.until(m => m.type === 'account' && m.user && m.user.galeb.n === 1, 'račun nakon igre');
@@ -99,17 +100,24 @@ const uniq = 'g' + Date.now().toString(36).slice(-6);
   assert.strictEqual(ua.duk - duk0, Math.min(Shop.EARN.galebMax, Math.floor(40 / Shop.EARN.galebPer)), 'dukati po jarbolima');
 
   // nemogući rezultati se ne spremaju
-  b.send({ type: 'galebEnd', score: 99, masts: 50, fish: 2, ms: 60000 });   // bodovi se ne slažu
-  b.send({ type: 'galebEnd', score: 300, masts: 300, fish: 0, ms: 20000 }); // prebrzo
-  b.send({ type: 'galebEnd', score: 50, masts: 10, fish: 20, ms: 30000 });  // previše riba
-  b.send({ type: 'galebEnd', score: 'x', masts: 1, fish: 0, ms: 9000 });
-  b.send({ type: 'galebEnd', score: 24, masts: 20, fish: 2, ms: 30000 });
+  b.send({ type: 'galebStart' }); await tick(); b.send({ type: 'galebEnd', score: 99, masts: 50, fish: 2, ms: 60000 });   // bodovi se ne slažu
+  b.send({ type: 'galebStart' }); await tick(); b.send({ type: 'galebEnd', score: 300, masts: 300, fish: 0, ms: 20000 }); // prebrzo
+  b.send({ type: 'galebStart' }); await tick(); b.send({ type: 'galebEnd', score: 50, masts: 10, fish: 20, ms: 30000 });  // previše riba
+  b.send({ type: 'galebStart' }); await tick(); b.send({ type: 'galebEnd', score: 'x', masts: 1, fish: 0, ms: 9000 });
+  b.send({ type: 'galebStart' }); await tick(); b.send({ type: 'galebEnd', score: 24, masts: 20, fish: 2, ms: 30000 });
   await b.until(m => m.type === 'galebSaved', 'B spremljeno');
   assert.strictEqual(ub.galeb.n, 1, 'samo ispravan rezultat'); assert.strictEqual(ub.galeb.best, 24);
   // prebrzo ponovno slanje se ignorira
-  b.send({ type: 'galebEnd', score: 30, masts: 30, fish: 0, ms: 40000 });
+  b.send({ type: 'galebStart' }); await tick(); b.send({ type: 'galebEnd', score: 30, masts: 30, fish: 0, ms: 40000 });
   await new Promise(r => setTimeout(r, 150));
   assert.strictEqual(ub.galeb.n, 1, 'razmak između igara');
+
+  // bez početka igre (galebStart) ili s izmišljeno dugom igrom (server je izmjerio puno kraće) se ne sprema
+  await new Promise(r => setTimeout(r, 2100));
+  b.send({ type: 'galebEnd', score: 30, masts: 30, fish: 0, ms: 40000 });
+  b.send({ type: 'galebStart' }); b.send({ type: 'galebEnd', score: 3000, masts: 3000, fish: 0, ms: 3600000 });
+  await new Promise(r => setTimeout(r, 150));
+  assert.strictEqual(ub.galeb.n, 1, 'bez početka i lažno trajanje'); assert.strictEqual(ub.galeb.best, 24);
 
   // lošiji rezultat ne mijenja rekord
   ACC.addGaleb(ua, 5, 5, 0, 5000);
@@ -125,7 +133,7 @@ const uniq = 'g' + Date.now().toString(36).slice(-6);
   // gost: nema ljestvice ni spremanja
   guest.send({ type: 'galebTop' });
   await guest.until(m => m.type === 'needLogin', 'gost bez ljestvice');
-  guest.send({ type: 'galebEnd', score: 10, masts: 10, fish: 0, ms: 20000 });
+  guest.send({ type: 'galebStart' }); await tick(); guest.send({ type: 'galebEnd', score: 10, masts: 10, fish: 0, ms: 20000 });
   await new Promise(r => setTimeout(r, 100));
   assert(!guest.msgs.some(m => m.type === 'galebTop' || m.type === 'galebSaved'));
   console.log('server: rekord, ljestvica i dukati ok');

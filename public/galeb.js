@@ -270,6 +270,7 @@
       g = newGame((Math.random() * 1e9) | 0);
       fx = []; msgs = []; dead = false; paused = false; flapQ = false; ov.classList.add('hid');
       last = performance.now(); acc = 0;
+      if (opts.onStart) opts.onStart(); // server pamti početak igre (provjera trajanja rezultata)
     }
     function say(t, col, size, life) { msgs.push({ t, y: H * 0.3, life: life || 90, size: size || 30, col: col || '#fff' }); }
     function handle(ev) {

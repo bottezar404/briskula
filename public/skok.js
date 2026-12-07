@@ -516,7 +516,7 @@
         <p class="muted">${rec ? (best ? `Prijašnji rekord: ${best}` : 'Prvi rezultat je zapisan.') : `Tvoj rekord: ${best}`} · ${zoneOf(res.floor).name}</p>
         <div class="sk-extra"></div>
         <div class="row"><button data-sk="again">Igraj ponovno</button><button class="ghost" data-sk="exit">Izbornik</button></div>
-        <p class="muted sk-hint">${isTouch ? (drag ? '' : 'Ili dodirni SKOK za novu igru') : 'Ili pritisni razmak za novu igru'}</p>
+        <p class="muted sk-hint">${isTouch ? 'Ili dodirni ekran za novu igru' : 'Ili pritisni razmak ili Enter za novu igru'}</p>
       </div>`;
       ov.classList.remove('hid');
       if (rec) opts.best = res.score;
@@ -581,11 +581,15 @@
       if (e.target && /INPUT|TEXTAREA/.test(e.target.tagName)) return;
       const k = KEYMAP[e.code];
       if (e.type === 'keydown' && (e.code === 'KeyP' || e.code === 'Escape')) { e.preventDefault(); if (!dead) setPause(!paused); return; }
+      // nova igra tipkovnicom: razmak, Enter, ↑ ili W (prijedlog #29)
+      if (e.type === 'keydown' && (e.code === 'Enter' || e.code === 'NumpadEnter') && canRestart()) { e.preventDefault(); if (!e.repeat) start(); return; }
       if (!k) return;
       e.preventDefault();
       if (e.type === 'keydown') { if (k === 'j' && canRestart()) return start(); keys.add(k); } else keys.delete(k);
       sync();
     };
+    // dodir bilo gdje na kartici s rezultatom (osim gumba) = nova igra
+    ov.addEventListener('pointerdown', e => { if (!e.target.closest('button') && canRestart()) { e.preventDefault(); start(); } });
     const padKeys = new Set(), ptrs = new Map();
     pad.addEventListener('pointerdown', e => {
       const b = e.target.closest('[data-k]'); if (!b) return;

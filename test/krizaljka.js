@@ -144,7 +144,7 @@ const uniq = 'z' + Date.now().toString(36).slice(-6);
   const almost = sol.slice(); almost[idx[5]] = almost[idx[5]] === 'A' ? 'E' : 'A';
   a.send({ type: 'krizSolve', g: almost });
   const wr = await a.until(m => m.type === 'krizWrong', 'krivo');
-  assert.strictEqual(wr.wrong, 1);
+  assert.strictEqual(wr.wrong, undefined, 'broj krivih slova se ne javlja');
   assert.strictEqual(ua.kriz.day.pen, ACC.KRIZ.chk + ACC.KRIZ.hint);
   // točno (mala slova i smeće se očiste)
   const duk0 = ua.duk;

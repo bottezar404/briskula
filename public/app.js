@@ -2399,6 +2399,7 @@
     renderSideF();
     skokRun = SK.play($app, {
       sound: S.sound, beep, best: skBest(), ctrl: S.skCtrl, auto: !!S.skAuto,
+      onStart() { if (loggedIn() && net && !window.BRK_OFFLINE) net.send({ type: 'skokStart' }); },
       onEnd(res, extra) {
         store.set('skokN', (store.get('skokN', 0) || 0) + 1);
         if (res.floor > (store.get('skokFloor', 0) || 0)) store.set('skokFloor', res.floor);
@@ -2450,6 +2451,7 @@
     renderSideF();
     galebRun = GB.play($app, {
       sound: S.sound, beep, best: gbBest(),
+      onStart() { if (loggedIn() && net && !window.BRK_OFFLINE) net.send({ type: 'galebStart' }); },
       onEnd(res, extra) {
         store.set('galebN', (store.get('galebN', 0) || 0) + 1);
         if (res.masts > (store.get('galebMasts', 0) || 0)) store.set('galebMasts', res.masts);

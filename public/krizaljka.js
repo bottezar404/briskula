@@ -227,7 +227,7 @@
           pen = m.pen; rev[m.i] = m.ch; g[m.i] = m.ch; bad.delete(m.i); save(); paint(); tick(); maybeSolve();
         } else if (m.type === 'krizWrong') {
           solving = false;
-          opts.toast(`Križaljka je popunjena, ali ${m.wrong === 1 ? 'jedno slovo nije točno' : 'neka slova nisu točna'}. Probaj ✔ Provjeri.`, 4000);
+          opts.toast('Križaljka je popunjena, ali nešto nije točno. Probaj ✔ Provjeri.', 4000);
         } else if (m.type === 'krizDone') {
           solving = false;
           done = { ms: m.ms, pen: m.pen, pts: m.pts, tot: m.tot };

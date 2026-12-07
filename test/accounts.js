@@ -1,7 +1,7 @@
 // Korisnički računi: registracija, prijava, profil, prijatelji, tko je online, poziv i statistika.
 // Pokreni: node test/accounts.js   (bez baze, sve u memoriji; s DATABASE_URL koristi Postgres)
 'use strict';
-process.env.PORT = 0; process.env.BRK_PACE_SCALE = '0.01';
+process.env.PORT = 0; process.env.BRK_PACE_SCALE = '0.01'; process.env.BRK_SCORE_SCALE = '1000';
 if (!process.env.DATABASE_URL) process.env.BRK_DATA_FILE = ':memory:';
 const assert = require('assert');
 const WebSocket = require('ws');
@@ -165,11 +165,18 @@ const uniq = 'u' + Date.now().toString(36).slice(-6);
   // žetoni za poker: novi račun ima 5000; partija protiv botova (pobjeda u troje +2000, poraz −1000)
   assert.strictEqual(accA.user.chips, 5000);
   const ub0 = server.accounts.byUname('bruno_' + uniq);
+  // lažna pobjeda bez partije (server nije dobio botGame za poker) ne donosi žetone
+  b.send({ type: 'stat', kind: 'poker', res: 'w', mode: 3 });
+  a.send({ type: 'botGame', kind: 'poker', mode: 3 });
+  await new Promise(r => setTimeout(r, 80)); // s BRK_SCORE_SCALE=1000 to je kao 80 s igre
+  assert.strictEqual(server.accounts.chipsOf(ub0), 5000, 'pobjeda bez partije se ne plaća');
   a.send({ type: 'stat', kind: 'poker', res: 'w', mode: 3 });
   await a.until(m => m.type === 'account' && m.user.chips === 7000, 'pobjeda protiv botova');
   assert.strictEqual(ua.chipsLast.d, 2000);
+  assert.strictEqual(ua.chipDay.n, 1, 'brojač pobjeda u danu');
   a.send({ type: 'stat', kind: 'poker', res: 'l', mode: 3 }); // poraz se upiše i odmah nakon pobjede
   await a.until(m => m.type === 'account' && m.user.chips === 6000, 'poraz protiv botova');
+  a.send({ type: 'botGame', off: true });
   // online poker u dvoje: pobjednik dobije ulog drugoga, u sobi se vide žetoni
   b.send({ type: 'variant', kind: 'poker' });
   const pl = await b.until(m => m.type === 'room' && m.kind === 'poker' && m.seats.every(x => x), 'poker soba');
@@ -204,6 +211,21 @@ const uniq = 'u' + Date.now().toString(36).slice(-6);
   await b.until(m => m.type === 'account' && m.friends.length === 0);
   assert.deepStrictEqual(ua.friends, {});
   console.log('odjava i uklanjanje prijatelja ok');
+
+  // pogađanje lozinke: najviše 20 pogrešnih pokušaja po računu u 10 minuta, i kad svaki dolazi s druge IP adrese
+  for (let i = 0; i < 19; i++) assert(/Pogrešno/.test(server.accounts.login('ana_' + uniq, 'krivo' + i, '10.9.0.' + i).error)); // (1 krivi pokušaj je bio gore)
+  assert(/Previše/.test(server.accounts.login('ana_' + uniq, 'tajna123', '10.9.1.1').error), 'račun privremeno zaključan');
+  console.log('ograničenje pogađanja lozinke po računu ok');
+  // IP za ograničenje: prva adresa u X-Forwarded-For (lažira je preglednik) se ne gleda, nego zadnja (dodaje je proxy)
+  const tryLogin = (xff, i) => new Promise(res => {
+    const w = new WebSocket(`ws://localhost:${port}/ws`, { headers: { 'x-forwarded-for': xff } });
+    w.on('open', () => { w.send(JSON.stringify({ type: 'hello' })); w.send(JSON.stringify({ type: 'login', uname: 'nitko_' + uniq, pass: 'x' + i })); });
+    w.on('message', d => { const m = JSON.parse(d); if (m.type === 'authError') { w.close(); res(m.msg); } });
+  });
+  const msgs = [];
+  for (let i = 0; i < 12; i++) msgs.push(await tryLogin('10.7.0.' + i + ', 203.0.113.9', i));
+  assert(/Previše/.test(msgs[11]), 'lažna prva adresa ne zaobilazi ograničenje: ' + msgs[11]);
+  console.log('IP adresa za ograničenje prijava ok');
 
   await server.accounts.flush();
   server.close(); process.exit(0);

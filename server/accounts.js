@@ -74,7 +74,9 @@ function create(store) {
   // neuspjele prijave po IP adresi (zaštita od pogađanja lozinke)
   const fails = new Map();
   const FAIL_MAX = 10, FAIL_WIN = 10 * 60 * 1000;
-  const blocked = ip => { const f = fails.get(ip); return f && Date.now() - f.t < FAIL_WIN && f.n >= FAIL_MAX; };
+  // i po računu (ključ "u:ime"): IP adresa se može mijenjati, pa jedan račun ne smije dobiti više od FAIL_USER pogrešnih lozinki u 10 minuta
+  const FAIL_USER = 20;
+  const blocked = (ip, max) => { const f = fails.get(ip); return f && Date.now() - f.t < FAIL_WIN && f.n >= (max || FAIL_MAX); };
   const failed = ip => { const f = fails.get(ip); if (!f || Date.now() - f.t > FAIL_WIN) fails.set(ip, { n: 1, t: Date.now() }); else f.n++; };
   setInterval(() => { const now = Date.now(); for (const [k, f] of fails) if (now - f.t > FAIL_WIN) fails.delete(k); }, 60000).unref();
 
@@ -105,7 +107,9 @@ function create(store) {
     login(uname, pass, ip) {
       if (blocked(ip)) return { error: 'Previše pokušaja, pokušaj ponovno za nekoliko minuta.' };
       const u = api.byUname(uname);
-      if (!u || !checkPass(String(pass || ''), u.pass)) { failed(ip); return { error: 'Pogrešno korisničko ime ili lozinka.' }; }
+      const uk = u && 'u:' + u.id;
+      if (uk && blocked(uk, FAIL_USER)) return { error: 'Previše pogrešnih pokušaja za ovaj račun, pokušaj ponovno za nekoliko minuta.' };
+      if (!u || !checkPass(String(pass || ''), u.pass)) { failed(ip); if (uk) failed(uk); return { error: 'Pogrešno korisničko ime ili lozinka.' }; }
       return { user: u, token: newSession(u.id) };
     },
 
@@ -392,6 +396,13 @@ function create(store) {
     },
 
     // ---------- žetoni (poker) ----------
+    /** koliko je puta danas plaćena pobjeda u pokeru protiv botova (inc: dodaj jednu) */
+    chipWinDay(u, inc) {
+      const day = today();
+      if (!u.chipDay || u.chipDay.d !== day) u.chipDay = { d: day, n: 0 };
+      if (inc) { u.chipDay.n++; save(u); }
+      return u.chipDay.n;
+    },
     chipsOf: u => (u && Number.isFinite(u.chips) ? u.chips : WALLET_START),
     /** promjena stanja žetona nakon partije pokera; vraća novo stanje */
     addChips(u, d) {

@@ -478,10 +478,12 @@ function recordStats(r, g) {
   r.uids.forEach((uid, i) => {
     const u = uid && ACC.user(uid);
     if (!u) return;
-    const out = res.draw ? 'd' : res.winners.includes(i) ? 'w' : 'l';
+    // tko je napustio partiju (umjesto njega igra bot), upiše mu se poraz, i kad njegov bot ili par pobijedi
+    const left = !r.seats[i] || r.seats[i].bot;
+    const out = left ? 'l' : res.draw ? 'd' : res.winners.includes(i) ? 'w' : 'l';
     ACC.record(u, section, key, out, ms);
-    // dukati: tko je napustio partiju (umjesto njega igra bot) ili nije odigrao na vrijeme, ne dobiva ništa
-    const stayed = r.seats[i] && !r.seats[i].bot && res.forfeit !== i;
+    // dukati: tko je napustio partiju ili nije odigrao na vrijeme, ne dobiva ništa
+    const stayed = !left && res.forfeit !== i;
     if (stayed) {
       const E$ = Shop.EARN;
       if (r.kind === 'kviz') ACC.addKvizGame(u, 'mix'); // kviz s prijateljima: pitanja iz svih kategorija
@@ -490,7 +492,7 @@ function recordStats(r, g) {
     }
     if (st) {
       const firsts = st.filter(x => x.place === 1).length;
-      const tw = firsts === st.length ? 'd' : st.find(x => x.p === i).place === 1 ? 'w' : 'l';
+      const tw = left ? 'l' : firsts === st.length ? 'd' : st.find(x => x.p === i).place === 1 ? 'w' : 'l';
       ACC.record(u, section, 'turnir', tw);
       if (stayed && tw === 'w' && section === 'online') ACC.addDuk(u, Shop.EARN.tourWin, 'pobjeda u turniru');
     }
@@ -1352,8 +1354,27 @@ function lobbyWhoTick() {
     send(sc.ws, { type: 'lobbyWho', who: w.who, guests: w.guests, users: ux.users, imgs: ux.imgs });
   }
 }
-const ipOf = req => String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() || req.socket.remoteAddress || '';
+// IP adresa igrača (za ograničenje krivih prijava). Prvu adresu u X-Forwarded-For upisuje sam preglednik pa se
+// lako lažira; Cloudflare (ispred stranice) šalje pravu adresu u CF-Connecting-IP, a inače se uzima zadnja adresa
+// koju je dodao Renderov proxy. (Uz to postoji i ograničenje po korisničkom imenu, vidi accounts.js.)
+function ipOf(req) {
+  const cf = String(req.headers['cf-connecting-ip'] || '').trim();
+  if (cf) return cf;
+  const xs = String(req.headers['x-forwarded-for'] || '').split(',').map(x => x.trim()).filter(Boolean);
+  return xs[xs.length - 1] || req.socket.remoteAddress || '';
+}
 const STAT_GAP = 8000; // partija protiv botova ne može trajati kraće
+// rezultati iz preglednika (poker protiv botova, Skakavac, Galeb): server sam mjeri koliko je igra trajala
+const SCORE_SCALE = +process.env.BRK_SCORE_SCALE || 1; // samo za testove (ubrzava provjeru vremena)
+const SCORE_SLACK = 3000; // tolerancija za kašnjenje mreže (ms)
+// poker protiv botova: pobjeda se priznaje tek nakon barem POKER_BOT_MIN igre i najviše POKER_BOT_DAY puta na dan
+const POKER_BOT_MIN = 45000, POKER_BOT_DAY = 10;
+// koliko je stvarno prošlo od početka igre (poruka skokStart/galebStart); početak vrijedi za jedan rezultat
+function playedMs(c, key) {
+  const t0 = c[key];
+  c[key] = 0;
+  return t0 ? (Date.now() - t0) * SCORE_SCALE + SCORE_SLACK : -1;
+}
 
 function accountMessage(m, token, c, ws, ip) {
   const err = msg => send(ws, { type: 'error', msg });
@@ -1525,17 +1546,22 @@ function accountMessage(m, token, c, ws, ip) {
       }
       const res = ACC.krizSolve(u, g);
       if (!res) return;
-      if (!res.ok) return send(ws, { type: 'krizWrong', wrong: res.wrong });
+      // koliko je slova krivo se ne javlja (inače bi se rješenje moglo pogađati slovo po slovo bez kazne; za to je ✔ Provjeri)
+      if (!res.ok) return send(ws, { type: 'krizWrong' });
       REP.game('krizaljka', res.ms);
       const n = ACC.addDuk(u, Shop.EARN.kriz, 'riješena križaljka');
       send(ws, Object.assign({ type: 'krizDone', duk: n }, res));
       pushAccount(u.id);
       return;
     }
+    case 'skokStart': c.skokT0 = Date.now(); return;
+    case 'galebStart': c.galebT0 = Date.now(); return;
     case 'skokEnd': {
       // završena igra Skakavca (igra se u pregledniku, pa server samo provjeri je li rezultat moguć)
       if (!u) return;
-      const floor = Math.floor(+m.floor), score = Math.floor(+m.score), ms = Math.floor(+m.ms), combo = Math.floor(+m.combo) || 0;
+      const floor = Math.floor(+m.floor), score = Math.floor(+m.score), combo = Math.floor(+m.combo) || 0;
+      // trajanje igre ne može biti dulje od vremena koje je server izmjerio od početka igre
+      const ms = Math.min(Math.floor(+m.ms), playedMs(c, 'skokT0'));
       if (![floor, score, ms].every(Number.isFinite) || floor < 0 || score < 0 || ms < 1000) return;
       // najviše ~12 katova u sekundi; bodovi = 10 po katu + zvjezdice (25, najviše jedna po katu) + kvadrati kombo skokova (ne više od kat²)
       if (floor > 20 + ms / 80 || score > floor * 35 + floor * floor || combo > floor) return;
@@ -1553,7 +1579,8 @@ function accountMessage(m, token, c, ws, ip) {
     case 'galebEnd': {
       // završena igra Galeba (igra se u pregledniku, pa server samo provjeri je li rezultat moguć)
       if (!u) return;
-      const masts = Math.floor(+m.masts), fish = Math.floor(+m.fish), score = Math.floor(+m.score), ms = Math.floor(+m.ms);
+      const masts = Math.floor(+m.masts), fish = Math.floor(+m.fish), score = Math.floor(+m.score);
+      const ms = Math.min(Math.floor(+m.ms), playedMs(c, 'galebT0')); // vidi skokEnd
       if (![masts, fish, score, ms].every(Number.isFinite) || masts < 0 || fish < 0 || ms < 1000) return;
       // najviše jedan jarbol u ~0,9 s (najveća brzina), riba najviše jedna između dva jarbola, bodovi = jarboli + 2 po ribi
       if (masts > 2 + ms / 900 || fish > masts + 1 || score !== masts + fish * GB.FISH_PTS) return;
@@ -1580,7 +1607,13 @@ function accountMessage(m, token, c, ws, ip) {
       if (bank && m.res === 'l') ACC.addChips(u, -P.START_CHIPS);
       if (now - (c.statAt[key] || 0) < STAT_GAP) { if (bank && m.res === 'l') pushAccount(u.id); return; }
       c.statAt[key] = now;
-      if (bank && m.res === 'w') ACC.addChips(u, (m.mode - 1) * P.START_CHIPS);
+      // pobjeda se plaća samo ako je partija pokera protiv botova stvarno trajala (server zna kad je počela, poruka botGame)
+      // i najviše POKER_BOT_DAY puta na dan, inače bi se lažnim porukama moglo skupiti beskonačno žetona
+      if (bank && m.res === 'w' && c.pokerT0 && (now - c.pokerT0) * SCORE_SCALE >= POKER_BOT_MIN && ACC.chipWinDay(u) < POKER_BOT_DAY) {
+        ACC.chipWinDay(u, true);
+        ACC.addChips(u, (m.mode - 1) * P.START_CHIPS);
+      }
+      if (key === 'poker' && c.pokerT0) c.pokerT0 = now; // sljedeća partija (npr. "Nova partija") broji se od sad
       ACC.record(u, 'bots', key, m.res, Math.min(+m.ms || 0, now - (c.botT || now)));
       c.botT = now; // sljedeća partija se broji od sad
       const lv = ['easy', 'normal', 'hard'].includes(m.level) ? m.level : 'easy';
@@ -1590,7 +1623,7 @@ function accountMessage(m, token, c, ws, ip) {
     }
   }
 }
-const ACCOUNT_MSGS = new Set(['krizOpen', 'krizCheck', 'krizHint', 'krizSolve', 'tgLink', 'tgOff', 'tgSet', 'skokEnd', 'galebEnd', 'register', 'login', 'logout', 'account', 'password', 'friendAdd', 'friendAccept', 'friendRemove', 'invite', 'stat', 'adminReset', 'history', 'game', 'userInfo', 'shopBuy', 'shopEquip', ...DM_MSGS, ...SUG_MSGS]);
+const ACCOUNT_MSGS = new Set(['skokStart', 'galebStart', 'krizOpen', 'krizCheck', 'krizHint', 'krizSolve', 'tgLink', 'tgOff', 'tgSet', 'skokEnd', 'galebEnd', 'register', 'login', 'logout', 'account', 'password', 'friendAdd', 'friendAccept', 'friendRemove', 'invite', 'stat', 'adminReset', 'history', 'game', 'userInfo', 'shopBuy', 'shopEquip', ...DM_MSGS, ...SUG_MSGS]);
 
 const GUEST_MSGS = new Set(['register', 'login', 'logout', 'profile', 'setName']);
 
@@ -1668,6 +1701,8 @@ wss.on('connection', (ws, req) => {
       case 'botGame':
         if (!m.off) c.botT = Date.now() - (m.ago > 0 && !c.botT ? Math.min(+m.ago, 3 * 3600e3) : 0); // ago: igra je počela prije ponovnog spajanja
         c.bots = m.off ? null : { kind: kindOf(m), low: lowOf(m), mode: [2, 3, 4].includes(+m.mode) ? +m.mode : 2 };
+        // početak pokera protiv botova mjeri server (ne vjeruje "ago" iz preglednika); ponovno spajanje ga ne mijenja
+        if (c.bots && (c.bots.kind === 'poker' || c.bots.kind === 'turnir')) { if (!c.pokerT0) c.pokerT0 = Date.now(); } else c.pokerT0 = 0;
         presenceSoon(); break;
       case 'profile': {
         const before = c.name;

@@ -109,6 +109,8 @@ const uniq = 's' + Date.now().toString(36).slice(-6);
   b.send({ type: 'start' });
   await a.until(x => x.type === 'room' && x.game && x.game.phase === 'play', 'nova partija');
   const dA2 = ua.duk, dB2 = ub.duk;
+  const onl = () => Object.values(ua.stats.online || {}).reduce((x, y) => ({ p: x.p + y.p, w: x.w + y.w, d: x.d + y.d }), { p: 0, w: 0, d: 0 });
+  const sA2 = onl();
   a.send({ type: 'leave' });
   b.autoplay = true; b.send({ type: 'ping' });
   // Bruno odigra do kraja protiv bota
@@ -117,6 +119,8 @@ const uniq = 's' + Date.now().toString(36).slice(-6);
   await b.until(x => x.type === 'room' && x.game && x.game.phase === 'over', 'kraj s botom');
   await new Promise(r => setTimeout(r, 100));
   assert.strictEqual(ua.duk, dA2, 'napustio/la: bez dukata');
+  const sA3 = onl();
+  assert.deepStrictEqual([sA3.p - sA2.p, sA3.w - sA2.w, sA3.d - sA2.d], [1, 0, 0], 'napustio/la: upisan poraz i kad bot pobijedi');
   assert(ub.duk > dB2, 'tko je ostao, dobije dukate (protiv bota)');
   console.log('napuštanje partije ok');
 

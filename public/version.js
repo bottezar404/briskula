@@ -7,6 +7,7 @@
 // test/version.js provjerava da se broj slaže s package.json.
 (function () {
   const NOTES = [
+    { v: '2.12.0', d: '2026-12-08', t: 'Turnir sada ide briškula → trešeta → chi fa meno (umjesto pokera), i dalje tri igre.' },
     { v: '2.11.2', d: '2026-12-08', t: 'Trešeta na mobitelu: karte u ruci su u dva reda pa se vidi svaka karta, a ne samo broj u kutu.' },
     { v: '2.11.1', d: '2026-12-08', t: 'Na mobitelu su karte veće, a brojevi u kutu krupniji pa se lakše čitaju (briškula, trešeta, poker).' },
     { v: '2.11.0', d: '2026-12-08', t: 'Nastavi stihove: 79 novih stranih stihova, puno metala (Rammstein, Linkin Park, Metallica, Iron Maiden, AC/DC…).' },

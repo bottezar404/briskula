@@ -1,9 +1,10 @@
-/* Turnir: niz igara (briškula → trešeta → poker) s ukupnim poretkom.
+/* Turnir: niz igara (briškula → trešeta → chi fa meno) s ukupnim poretkom.
  * Dijeli se između preglednika i servera.
  *
  * Bodovanje: u svakoj igri dobiješ 1 bod za svakog protivnika kojeg si nadigrao
- * (izjednačeno = ½). U dvoje je to 1 ili 0, u troje 2/1/0, u pokeru u četvero 3/2/1/0,
- * a u parovima (briškula, trešeta) pobjednički par dobije po 2 boda.
+ * (izjednačeno = ½). U dvoje je to 1 ili 0, u troje 2/1/0,
+ * a u parovima pobjednički par dobije po 2 boda.
+ * Etapa 'meno' je briškula u inačici Chi fa meno (pobjeđuje tko ima manje bodova).
  * Na kraju pobjeđuje tko ima najviše bodova; ako je izjednačeno, odlučuje bolji plasman u zadnjoj igri.
  */
 (function (root, factory) {
@@ -12,13 +13,19 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
-  const STAGES = ['briskula', 'treseta', 'poker'];
-  const NAMES = { briskula: 'Briškula', treseta: 'Trešeta', poker: 'Poker' };
+  const STAGES = ['briskula', 'treseta', 'meno'];
+  const NAMES = { briskula: 'Briškula', treseta: 'Trešeta', meno: 'Chi fa meno', poker: 'Poker' };
+  // etapa → igra i inačica (meno = briškula, manje bodova pobjeđuje)
+  const KIND_OF = { meno: 'briskula' };
+  const kindOf = stage => KIND_OF[stage] || stage;
+  const lowOf = stage => stage === 'meno';
 
   function newTour(mode) {
     return { stages: STAGES.slice(), idx: 0, mode, points: Array(mode).fill(0), results: [], done: false };
   }
-  const stageKind = t => t.stages[Math.min(t.idx, t.stages.length - 1)];
+  const stage = t => t.stages[Math.min(t.idx, t.stages.length - 1)];
+  const stageKind = t => kindOf(stage(t));
+  const stageLow = t => lowOf(stage(t));
   // u parovima (4 igrača) briškula i trešeta su par protiv para; poker je uvijek svatko za sebe
   const mateOf = (kind, mode, p, q) => kind !== 'poker' && mode === 4 && p % 2 === q % 2;
 
@@ -51,7 +58,7 @@
       return s;
     });
     pts.forEach((x, p) => { t.points[p] += x; });
-    t.results.push({ kind, places: pl, pts });
+    t.results.push({ kind: t.stages[t.idx] || kind, places: pl, pts });
     t.idx++;
     if (t.idx >= t.stages.length) t.done = true;
     return pts;
@@ -72,5 +79,5 @@
 
   const fmt = x => (Math.floor(x) || (x % 1 ? '' : '0')) + (x % 1 ? '½' : '');
 
-  return { STAGES, NAMES, newTour, stageKind, places, record, standings, fmt };
+  return { STAGES, NAMES, newTour, stage, stageKind, stageLow, places, record, standings, fmt };
 });

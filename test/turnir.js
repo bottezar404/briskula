@@ -1,4 +1,4 @@
-// Turnir: bodovanje po mjestu i cijeli turnir online (briškula → trešeta → poker) s botovima
+// Turnir: bodovanje po mjestu i cijeli turnir online (briškula → trešeta → chi fa meno) s botovima
 'use strict';
 process.env.PORT = 0; process.env.BRK_PACE_SCALE = '0.002';
 if (!process.env.DATABASE_URL) process.env.BRK_DATA_FILE = ':memory:';
@@ -11,13 +11,15 @@ TR.record(t, 'briskula', { scores: [{ team: 0, players: [0, 2], points: 70 }, { 
 assert.deepStrictEqual(t.points, [2, 0, 2, 0]); // par: po 2 boda (nadigrali oba protivnika)
 TR.record(t, 'treseta', { scores: [{ team: 0, players: [0, 2], points: 30 }, { team: 1, players: [1, 3], points: 41 }], winners: [1, 3], draw: false });
 assert.deepStrictEqual(t.points, [2, 2, 2, 2]);
-TR.record(t, 'poker', { place: [3, 1, 0, 2], winners: [3] });
-assert.deepStrictEqual(t.points, [3, 4, 2, 5]); // poker u četvero: 3/2/1/0
+assert.strictEqual(TR.stageKind(t), 'briskula'); assert.strictEqual(TR.stageLow(t), true); // treća igra: chi fa meno
+TR.record(t, 'briskula', { scores: [{ team: 0, players: [0, 2], points: 40 }, { team: 1, players: [1, 3], points: 80 }], winners: [0, 2], draw: false, low: true });
+assert.deepStrictEqual(t.points, [4, 2, 4, 2]); // manje bodova pobjeđuje
 assert(t.done);
-assert.deepStrictEqual(TR.standings(t).map(x => x.p), [3, 1, 0, 2]);
+assert.deepStrictEqual(t.results.map(x => x.kind), ['briskula', 'treseta', 'meno']);
+assert.deepStrictEqual(TR.standings(t).map(x => x.place), [1, 1, 3, 3]);
 // izjednačeno po bodovima: odlučuje plasman u zadnjoj igri
 t = TR.newTour(2); t.idx = 2; t.points = [1, 1];
-TR.record(t, 'poker', { place: [1, 0], winners: [1] });
+TR.record(t, 'briskula', { scores: [{ team: 0, players: [0], points: 70 }, { team: 1, players: [1], points: 50 }], winners: [1], draw: false, low: true });
 t.points = [2, 2];
 const st = TR.standings(t);
 assert.deepStrictEqual(st.map(x => x.p), [1, 0]);
@@ -32,7 +34,7 @@ console.log('turnir bodovanje ok');
 
 // cijeli turnir online: jedan čovjek (igra botovski potez) + 2 bota
 const WebSocket = require('ws');
-const B = require('../public/bot.js'), TB = require('../public/treseta-bot.js'), PB = require('../public/poker-bot.js');
+const B = require('../public/bot.js'), TB = require('../public/treseta-bot.js');
 const server = require('../server/index.js');
 (async () => {
   await new Promise(r => server.listening ? r() : server.on('listening', r));
@@ -45,7 +47,7 @@ const server = require('../server/index.js');
     last = m; waiters = waiters.filter(w => !w(m));
     const g = m.game; if (!g) return;
     if (g.phase === 'play' && g.turn === g.you) {
-      const card = g.kind === 'poker' ? PB.choose(g, 'easy') : (g.kind === 'treseta' ? TB : B).choose(g, 'easy');
+      const card = (g.kind === 'treseta' ? TB : B).choose(g, 'easy');
       send({ type: 'play', card });
     }
     if (g.phase === 'hand' && !m.ready.includes(g.you)) send({ type: 'next' });
@@ -60,18 +62,18 @@ const server = require('../server/index.js');
   send({ type: 'start', fillBots: true });
   for (let i = 0; i < 3; i++) {
     const m = await until(x => x.game && x.game.phase === 'over' && x.tour.results.length === i + 1, 120000);
-    kinds.push(m.kind);
+    kinds.push(m.kind + (m.low ? '_meno' : ''));
     if (i < 2) send({ type: 'start' });
     else {
       assert(m.tour.done);
       assert.strictEqual(m.tour.points.reduce((a, b) => a + b, 0), 9); // 3 igre × 3 boda (2+1+0)
     }
   }
-  assert.deepStrictEqual(kinds, ['briskula', 'treseta', 'poker']);
+  assert.deepStrictEqual(kinds, ['briskula', 'treseta', 'briskula_meno']);
   console.log('turnir online ok:', kinds.join(' → '), 'bodovi', last.tour.points);
   // novi turnir kreće od briškule
   send({ type: 'start' });
   const n = await until(x => x.game && x.game.phase === 'play' && x.tour.idx === 0);
-  assert.strictEqual(n.kind, 'briskula');
+  assert.strictEqual(n.kind, 'briskula'); assert.strictEqual(n.low, false);
   server.close(); process.exit(0);
 })().catch(e => { console.error(e); process.exit(1); });

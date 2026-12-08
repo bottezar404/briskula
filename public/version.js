@@ -7,6 +7,7 @@
 // test/version.js provjerava da se broj slaže s package.json.
 (function () {
   const NOTES = [
+    { v: '2.11.0', d: '2026-12-08', t: 'Nastavi stihove: 79 novih stranih stihova, puno metala (Rammstein, Linkin Park, Metallica, Iron Maiden, AC/DC…).' },
     { v: '2.10.5', d: '2026-12-07', t: 'Skakavac i Galeb: nakon pada nova igra kreće razmakom ili Enterom, a na mobitelu dodirom ekrana.' },
     { v: '2.10.4', d: '2026-12-07', t: 'Poštenije ljestvice: zatvorene rupe kroz koje se moglo varati u pokeru protiv botova, Skakavcu, Galebu i križaljci, i bolja zaštita lozinke.' },
     { v: '2.10.3', d: '2026-12-07', t: 'Popravljen gumb „Nova partija” kad netko izađe iz sobe nakon partije: sad radi, a prazno mjesto preuzme bot.' },

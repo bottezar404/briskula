@@ -1476,6 +1476,7 @@
       const n = g.players[0].handCount;
       handHtml = known.map(c => `<div class="card">${Art.face(c)}</div>`).join('') + Array.from({ length: Math.max(0, n - known.length) }, () => `<div class="card">${Art.back()}</div>`).join('');
     }
+    const handN = spec ? g.players[0].handCount : hand.length;
     const many = tre ? (spec ? g.players[0].handCount : hand.length) > 1 : (spec ? g.players[0].handCount : hand.length) > 5;
 
     let sigList = [];
@@ -1504,7 +1505,7 @@
         <div class="status">${status}</div>
       </div>
       <div class="me ${tre ? 'tre' : ''}">
-        <div class="hand ${myTurn ? 'myturn' : ''} ${many ? 'many' : ''} ${spec ? 'spec' : ''}" style="--n:${spec ? g.players[0].handCount : hand.length}">${handHtml}</div>
+        <div class="hand ${myTurn ? 'myturn' : ''} ${many ? 'many' : ''} ${tre && handN >= 7 ? 'rows2' : ''} ${spec ? 'spec' : ''}" style="--n:${handN};--r:${Math.ceil(handN / 2)};--r1:${Math.ceil(handN / 2) - 1}">${handHtml}</div>
         <div class="mypl">${plate(me)}</div>
         ${sigs}
       </div>`;

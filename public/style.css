@@ -1423,3 +1423,16 @@ body.kz-on .sf-tab, body.kz-on #sideF { display: none; }
 /* povijest partije */
 .nz-log span { display: inline-flex; align-items: center; gap: 3px; }
 .nz-board.mini { --bs: min(70vw, 260px); width: var(--bs); margin: 10px auto 0; padding: 5px; }
+
+/* ---------- mobitel: veće karte (čitljivije, v2.11.1) ----------
+   ruka i karte na stolu veće; stol ima dosta praznog prostora po visini */
+@media (max-width: 899px) {
+  :root { --cw: min(30vw, 16.5vh, 140px); --sw: min(11vw, 6.4vh, 50px); }
+  .mode4 { --sw: min(9vw, 5vh, 42px); }
+  .me.tre { --cw: min(27vw, 15vh, 130px); }
+  .trick .card { width: calc(var(--cw) * .82); height: calc(var(--ch) * .82); left: calc(var(--cw) * -0.41); top: calc(var(--ch) * -0.41); }
+}
+@media (max-width: 899px) and (max-height: 760px) {
+  :root { --cw: min(29vw, 15vh, 130px); }
+  .me.tre { --cw: min(26vw, 14vh, 120px); }
+}

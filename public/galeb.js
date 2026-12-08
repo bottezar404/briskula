@@ -131,19 +131,9 @@
   const Engine = { W, H, SEA, BX, BR, HIT_R, G, FLAP, SPACING, MAST_W, YARD_W, CRATE_W, CRATE_H, FISH_PTS, ZONES, zoneOf, speedOf, gapOf, newGame, step, score, rects };
 
   // ================= crtanje (samo preglednik) =================
-  function lerpHex(a, b, t) {
-    const pa = parseInt(a.slice(1), 16), pb = parseInt(b.slice(1), 16);
-    const ch = s => Math.round(((pa >> s) & 255) * (1 - t) + ((pb >> s) & 255) * t);
-    return '#' + ((1 << 24) | (ch(16) << 16) | (ch(8) << 8) | ch(0)).toString(16).slice(1);
-  }
-  function colorsAt(n) {
-    // glatki prijelaz između zona (zadnjih 6 jarbola zone)
-    let zi = 0; ZONES.forEach((z, i) => { if (n >= z.from) zi = i; });
-    const z = ZONES[zi], nx = ZONES[zi + 1];
-    if (!nx) return z;
-    const t = clamp((n - (nx.from - 6)) / 6, 0, 1);
-    const mix = k => [lerpHex(z[k][0], nx[k][0], t), lerpHex(z[k][1], nx[k][1], t)];
-    return { sky: mix('sky'), sea: mix('sea'), night: zi >= 3 || (zi === 2 && t > 0.5) };
+  function colorsAt() {
+    // prijedlog #30: pozadina se više ne mijenja (jutro, noć, bura...) jer je promjena boja smetala očima
+    return { sky: ZONES[0].sky, sea: ZONES[0].sea, night: false };
   }
   function rr(ctx, x, y, w, h, r) {
     ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
@@ -279,7 +269,7 @@
       else if (ev.e === 'pass') {
         beep(ev.n % 10 === 0 ? 880 : 660, 0.06, 'sine');
         if (ev.n % 10 === 0) say(`${ev.n} jarbola!`, '#ffe45c', 28, 80);
-      } else if (ev.e === 'zone') { say(ev.name, '#fff', 34, 110); beep(990, 0.15, 'sine'); }
+      } else if (ev.e === 'zone') { /* bez natpisa doba dana: pozadina je uvijek ista */ }
       else if (ev.e === 'fish') {
         say('+' + FISH_PTS + ' 🐟', '#bfe9ff', 24, 50);
         beep(1100, 0.06, 'sine'); setTimeout(() => beep(1400, 0.06, 'sine'), 60);
@@ -405,7 +395,7 @@
       ov.innerHTML = `<div class="sk-card">
         <h2>${rec ? '🏆 Novi rekord!' : 'Pljus!'}</h2>
         <div class="sk-res"><div><b>${res.score}</b><small>bodova</small></div><div><b>${res.masts}</b><small>jarbola</small></div><div><b>${res.fish}</b><small>riba</small></div></div>
-        <p class="muted">${rec ? (best ? `Prijašnji rekord: ${best}` : 'Prvi rezultat je zapisan.') : `Tvoj rekord: ${best}`} · ${zoneOf(res.masts).name}</p>
+        <p class="muted">${rec ? (best ? `Prijašnji rekord: ${best}` : 'Prvi rezultat je zapisan.') : `Tvoj rekord: ${best}`}</p>
         <div class="sk-extra"></div>
         <div class="row"><button data-sk="again">Igraj ponovno</button><button class="ghost" data-sk="exit">Izbornik</button></div>
         <p class="muted sk-hint">${isTouch ? 'Ili dodirni ekran za novu igru' : 'Ili pritisni razmak ili Enter za novu igru'}</p>

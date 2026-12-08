@@ -7,6 +7,7 @@
 // test/version.js provjerava da se broj slaže s package.json.
 (function () {
   const NOTES = [
+    { v: '2.12.0', d: '2026-12-08', t: 'Turnir sada ide briškula → trešeta → chi fa meno (umjesto pokera), i dalje tri igre.' },
     { v: '2.11.0', d: '2026-12-08', t: 'Nastavi stihove: 79 novih stranih stihova, puno metala (Rammstein, Linkin Park, Metallica, Iron Maiden, AC/DC…).' },
     { v: '2.10.6', d: '2026-12-08', t: 'Galeb: pozadina više ne mijenja boje (jutro, noć, bura), nebo i more ostaju mirni cijelu igru.' },
     { v: '2.10.5', d: '2026-12-07', t: 'Skakavac i Galeb: nakon pada nova igra kreće razmakom ili Enterom, a na mobitelu dodirom ekrana.' },

@@ -223,13 +223,12 @@ function createRoom(mode, host, opts) {
   return r;
 }
 
-// vrsta igre u sobi; 'turnir' = niz igara (briškula → trešeta → poker), r.kind je trenutna igra
+// vrsta igre u sobi; 'turnir' = niz igara (briškula → trešeta → chi fa meno), r.kind je trenutna igra
 function setKind(r, kind, low) {
-  if (kind === 'turnir') { r.tour = TR.newTour(r.mode); r.kind = TR.stageKind(r.tour); r.low = false; }
+  if (kind === 'turnir') { r.tour = TR.newTour(r.mode); r.kind = TR.stageKind(r.tour); r.low = TR.stageLow(r.tour); }
   else { r.tour = null; r.kind = kind; r.low = !!low; }
   r.wins = Array(sideCount(r)).fill(0);
 }
-const TOUR_BLINDS = 4; // u turniru blindovi u pokeru rastu brže
 const tourBusy = r => r.tour && r.tour.idx > 0 && !r.tour.done;
 
 function seatOf(r, token) { return r.seats.findIndex(s => s && s.token === token); }
@@ -423,12 +422,12 @@ function startGame(r) {
   // turnir: sljedeća igra u nizu (nakon zadnje počinje novi turnir)
   if (r.tour) {
     if (r.tour.done) r.tour = TR.newTour(r.mode);
-    const k = TR.stageKind(r.tour);
-    if (k !== r.kind) { r.kind = k; r.wins = Array(sideCount(r)).fill(0); }
+    const k = TR.stageKind(r.tour), low = TR.stageLow(r.tour);
+    if (k !== r.kind || low !== r.low) { r.kind = k; r.low = low; r.wins = Array(sideCount(r)).fill(0); }
   }
   const prevDealer = r.game && r.game.dealer != null ? r.game.dealer : r.lastDealer;
   r.gameAt = Date.now();
-  const o = { names: r.seats.map(s => s.name), bots: r.seats.map(s => !!s.bot), dealer: (prevDealer + 1) % r.mode, blindEvery: r.tour ? TOUR_BLINDS : undefined };
+  const o = { names: r.seats.map(s => s.name), bots: r.seats.map(s => !!s.bot), dealer: (prevDealer + 1) % r.mode };
   if (r.kind === 'poker') r.game = P.newGame(r.mode, o);
   else if (r.kind === 'covjece') r.game = CJ.newGame(r.mode, o);
   else if (r.kind === 'niz') r.game = NZ.newGame(2, o);
@@ -1103,7 +1102,7 @@ const KIND_TITLES = { briskula: 'Briškula', treseta: 'Trešeta', poker: 'Poker'
 function roomTitle(r) {
   const k = r.tour ? 'turnir' : r.kind;
   const lowOk = k === 'briskula' || k === 'treseta';
-  const mode = r.mode === 4 ? (solo(r) || r.tour ? 'Četvero' : 'Parovi') : r.mode === 3 ? 'Troje' : 'Dvoje';
+  const mode = r.mode === 4 ? (solo(r) ? 'Četvero' : 'Parovi') : r.mode === 3 ? 'Troje' : 'Dvoje';
   return (KIND_TITLES[k] || 'Briškula') + (r.low && lowOk ? ' · Chi fa meno' : '') + ' · ' + mode;
 }
 // Telegram (uključen samo ako postoji TELEGRAM_BOT_TOKEN)

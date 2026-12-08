@@ -39,14 +39,13 @@
   const whatName = (k, low) => k === 'turnir' ? 'Turnir' : (KIND_NAMES[k] || 'Briškula') + (low && hasLow(k) ? ' · ' + LOW_NAME : '');
   // u pokeru i Čovječe se u četvero ne igra u parovima
   const modeName = (kind, mode, short) => solo(kind) && mode === 4 ? 'Četvero' : (short ? MODE_SHORT : MODE_NAMES)[mode];
-  const modeSeg = kind => duo(kind) ? [[2, 'Dvoje (jedan na jedan)']] : [[2, 'Dvoje'], [3, 'Troje'], [4, solo(kind) || kind === 'turnir' ? 'Četvero' : 'Parovi']];
+  const modeSeg = kind => duo(kind) ? [[2, 'Dvoje (jedan na jedan)']] : [[2, 'Dvoje'], [3, 'Troje'], [4, solo(kind) ? 'Četvero' : 'Parovi']];
   // šah se igra samo u dvoje
   const modeOf = (kind, m) => duo(kind) ? 2 : +m;
   // naslov za turnir, npr. "Turnir 2/3 · Trešeta"
-  const TOUR_BLINDS = 4; // u turniru blindovi u pokeru rastu brže (svake 4 ruke)
   // redni broj igre u turniru (kad je igra gotova, već je upisana u rezultate)
   const tourLabel = (t, g) => t ? `Turnir ${Math.min(g && g.phase === 'over' ? t.results.length : t.idx + 1, t.stages.length)}/${t.stages.length} · ` : '';
-  const TOUR_ABBR = { briskula: 'Briš.', treseta: 'Treš.', poker: 'Poker' };
+  const TOUR_ABBR = { briskula: 'Briš.', treseta: 'Treš.', meno: 'Meno', poker: 'Poker' };
 
   // ---------- postavke ----------
   const store = {
@@ -307,9 +306,9 @@
   class LocalGame {
     constructor(mode, level, name, kind, target, low, akuze) {
       this.mode = mode; this.level = level; this.local = true; this.kind = kind || 'briskula'; this.low = !!low; this.target = target || 41; this.akuze = akuze !== false;
-      // turnir: briškula → trešeta → poker, ukupni bodovi po mjestu u svakoj igri
+      // turnir: briškula → trešeta → chi fa meno, ukupni bodovi po mjestu u svakoj igri
       this.tour = this.kind === 'turnir' ? TR.newTour(mode) : null;
-      if (this.tour) { this.kind = TR.stageKind(this.tour); this.low = false; }
+      if (this.tour) { this.kind = TR.stageKind(this.tour); this.low = TR.stageLow(this.tour); }
       this.E = engOf(this.kind); this.B = botOf(this.kind);
       const botNames = E.shuffle(['Jure', 'Mare', 'Ante', 'Luce', 'Frane', 'Tonka']);
       this.names = [name || 'Ti'].concat(botNames.slice(0, mode - 1).map(n => 'Bot ' + n));
@@ -322,6 +321,7 @@
       if (this.tour) {
         if (this.tour.done) this.tour = TR.newTour(this.mode);
         const k = TR.stageKind(this.tour);
+        this.low = TR.stageLow(this.tour);
         if (k !== this.kind) {
           this.kind = k; this.E = engOf(k); this.B = botOf(k);
           this.wins = Array(this.mode === 4 && !solo(k) ? 2 : this.mode).fill(0);
@@ -331,7 +331,7 @@
       this.kvStop();
       // kviz: pitanja iz zadnjih partija se ne ponavljaju odmah (pamti se u pregledniku)
       const kvUsed = this.kind === 'kviz' ? store.get('kvUsed', []) : undefined;
-      this.st = this.E.newGame(this.mode, { names: this.names, bots: this.names.map((_, i) => i > 0), dealer: this.dealer, low: this.low, target: this.target, akuze: this.tour ? true : this.akuze, blindEvery: this.tour ? TOUR_BLINDS : undefined, exclude: kvUsed });
+      this.st = this.E.newGame(this.mode, { names: this.names, bots: this.names.map((_, i) => i > 0), dealer: this.dealer, low: this.low, target: this.target, akuze: this.tour ? true : this.akuze, exclude: kvUsed });
       if (this.kind === 'kviz') store.set('kvUsed', kvUsed.concat(this.st.qs.map(q => q.id)).slice(-800));
       this.counted = false; this.t0 = Date.now(); // trajanje partije (sati igranja u statistici)
       this.signals = [];
@@ -1061,7 +1061,7 @@
     galeb: GB.NAME + ': galeb leti iznad luke, a dodirom zamahne krilima. Proleti kroz procjep između jarbola brodova i tereta na dizalicama, hvataj ribe i ne diraj more. Što dalje letiš, to je brže.',
     kriz: 'Križaljka: svaki dan nova, ista za sve igrače. Upiši pojmove vodoravno i okomito što brže možeš i usporedi vrijeme s ostalima na dnevnoj ljestvici.',
     kviz: KV_NAME + ': kviz općeg znanja. Svi odgovaraju na ista pitanja u isto vrijeme, a tko točno odgovori brže, dobije više bodova. Tri runde po pet pitanja, u finalu dvostruki bodovi.',
-    turnir: 'Turnir: tri igre zaredom, <b>briškula → trešeta → poker</b>. U svakoj igri dobiješ bod za svakog protivnika kojeg nadigraš; pobjeđuje tko na kraju ima najviše bodova. U četvero se briškula i trešeta igraju u parovima, a poker svatko za sebe.',
+    turnir: 'Turnir: tri igre zaredom, <b>briškula → trešeta → chi fa meno</b> (briškula u kojoj pobjeđuje tko skupi manje bodova). U svakoj igri dobiješ bod za svakog protivnika kojeg nadigraš; pobjeđuje tko na kraju ima najviše bodova. U četvero se sve tri igraju u parovima.',
   };
   function kindDesc(kind, low) {
     if (kind === 'turnir') return KIND_DESC.turnir + ` Trešeta se igra do ${S.target}.`;
@@ -1192,7 +1192,7 @@
         <h2>Igrači</h2>
         <ul class="seats">${r.seats.map((s, i) => `<li>
           ${s && s.uname && loggedIn() ? `<button class="prof-link" data-prof="${esc(s.uname)}" title="Profil igrača">${avatar(s, 'md')}</button>` : avatar(s, 'md')}
-          <span class="n">${s ? esc(s.name) + (i === r.you ? ' (ti)' : '') + ' ' + tiHtml(s.cos) : '<span class="muted">čeka se igrač…</span>'}${s && s.st ? `<span class="cmt">🏆 ${s.st.w} pobjeda · ⏱ ${fmtHours(s.st.t)} odigrano</span>` : ''}${s && s.wallet != null && (r.kind === 'poker' || r.tour) ? `<span class="cmt">${walletHtml(s.wallet)}</span>` : ''}</span>
+          <span class="n">${s ? esc(s.name) + (i === r.you ? ' (ti)' : '') + ' ' + tiHtml(s.cos) : '<span class="muted">čeka se igrač…</span>'}${s && s.st ? `<span class="cmt">🏆 ${s.st.w} pobjeda · ⏱ ${fmtHours(s.st.t)} odigrano</span>` : ''}${s && s.wallet != null && r.kind === 'poker' && !r.tour ? `<span class="cmt">${walletHtml(s.wallet)}</span>` : ''}</span>
           ${r.mode === 4 && !solo(r.kind) ? `<span class="tag team${i % 2}">${i % 2 ? 'Par B' : 'Par A'}</span>` : ''}
           ${r.kind === 'covjece' ? `<span class="cj-dot c${CJ.COLORS[r.mode][i]}" title="${CJ.COLOR_NAMES[CJ.COLORS[r.mode][i]]}"></span>` : ''}
           ${s && s.bot ? '<span class="tag">bot</span>' : ''}
@@ -1238,7 +1238,7 @@
     const sh = $app.querySelector('#share');
     if (sh) sh.onclick = async () => {
       const url = link();
-      if (navigator.share) { try { await navigator.share({ title: 'Shuffle', text: (r.tour ? 'Dođi na turnir (briškula, trešeta, poker)' : (r.kind === 'sah' ? 'Dođi na partiju šaha' : r.kind === 'covjece' || r.kind === 'kviz' || r.kind === 'niz' ? 'Dođi igrati ' + KIND_NAMES[r.kind] : 'Dođi na partiju ' + ({ treseta: 'trešete', poker: 'pokera' }[r.kind] || 'briškule'))) + '! Kod: ' + r.code, url }); return; } catch { } }
+      if (navigator.share) { try { await navigator.share({ title: 'Shuffle', text: (r.tour ? 'Dođi na turnir (briškula, trešeta, chi fa meno)' : (r.kind === 'sah' ? 'Dođi na partiju šaha' : r.kind === 'covjece' || r.kind === 'kviz' || r.kind === 'niz' ? 'Dođi igrati ' + KIND_NAMES[r.kind] : 'Dođi na partiju ' + ({ treseta: 'trešete', poker: 'pokera' }[r.kind] || 'briškule'))) + '! Kod: ' + r.code, url }); return; } catch { } }
       try { await navigator.clipboard.writeText(url); toast('Link kopiran'); } catch { toast(url); }
     };
     $app.querySelectorAll('[data-seat]').forEach(b => b.onclick = () => ctrl.send({ type: 'seat', seat: +b.dataset.seat }));
@@ -2922,8 +2922,8 @@
         banner = `<div class="tour-win">🏆 ${mine && mine.place === 1 ? (winners.length > 1 ? 'Dijeliš pobjedu u turniru!' : 'Pobijedio/la si turnir!') : 'Turnir je osvojio/la ' + winners.join(' i ') + (mine ? ` · ti si ${mine.place}. mjesto` : '')}</div>`;
         label = 'Novi turnir'; wait = 'Čeka se domaćin za novi turnir…';
       } else {
-        label = 'Sljedeća igra: ' + TR.NAMES[TR.stageKind(t)];
-        wait = 'Čeka se domaćin za sljedeću igru (' + TR.NAMES[TR.stageKind(t)] + ')…';
+        label = 'Sljedeća igra: ' + TR.NAMES[TR.stage(t)];
+        wait = 'Čeka se domaćin za sljedeću igru (' + TR.NAMES[TR.stage(t)] + ')…';
       }
     }
     const gone = !r.local && r.seats.some(x => !x) ? '<p class="muted" style="text-align:center">Netko je izašao iz sobe, pa će prazno mjesto u novoj partiji preuzeti bot.</p>' : '';
@@ -3174,7 +3174,7 @@
       ${acc.user && acc.user.kriz && acc.user.kriz.n ? `<div class="wallet-box"><div>✏️ Križaljka: riješeno</div><b>${acc.user.kriz.n}</b></div><p class="muted">Ukupno ${acc.user.kriz.pts} bodova, najbolje vrijeme ${KZ.fmt(acc.user.kriz.best)}, najduži niz ${acc.user.kriz.bs} ${acc.user.kriz.bs === 1 ? 'dan' : 'dana'} zaredom.</p>` : ''}
       ${table('online', 'Online (s drugim igračima)')}
       ${table('bots', 'Protiv botova')}
-      <p class="muted">Turnir se broji kao jedna partija (pobjeda = prvo mjesto), a njegove igre se broje i pod briškulom, trešetom i pokerom. Tko napusti online partiju prije kraja, upiše mu se poraz.</p>
+      <p class="muted">Turnir se broji kao jedna partija (pobjeda = prvo mjesto), a njegove igre se broje i pod briškulom, trešetom i chi fa meno. Tko napusti online partiju prije kraja, upiše mu se poraz.</p>
       <button id="close" style="width:100%">Zatvori</button>`;
   }
 
@@ -3772,7 +3772,7 @@
     if (rk === 'niz') return nizRulesHtml();
     if (rk === 'kviz') return kvizRulesHtml();
     if (rk === 'turnir') return `<div class="rules"><h2>Turnir</h2><p>${KIND_DESC.turnir}</p>
-      <p>Na kraju pobjeđuje tko ima najviše bodova; ako je izjednačeno, odlučuje bolji plasman u pokeru. U turniru blindovi u pokeru rastu svake ${TOUR_BLINDS} ruke.</p>
+      <p>Na kraju pobjeđuje tko ima najviše bodova; ako je izjednačeno, odlučuje bolji plasman u zadnjoj igri (chi fa meno).</p>
       <p class="muted">Pravila pojedine igre vidiš tijekom te igre (⚙ → Pravila) ili kad u izborniku odabereš tu igru.</p>
       <button id="close" style="width:100%">Zatvori</button></div>`;
     return `<div class="rules"><h2>Pravila briškule</h2>

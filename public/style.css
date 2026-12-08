@@ -1436,3 +1436,17 @@ body.kz-on .sf-tab, body.kz-on #sideF { display: none; }
   :root { --cw: min(29vw, 15vh, 130px); }
   .me.tre { --cw: min(26vw, 14vh, 120px); }
 }
+/* trešeta na mobitelu: 7+ karata u ruci u dva reda (donji red malo preko gornjeg),
+   da se vidi boja svake karte, a ne samo broj u kutu (v2.11.2) */
+@media (max-width: 899px) {
+  .me.tre .hand.many.rows2 {
+    --cw: max(19vw, min(calc((100vw - 16px) / var(--r) - 5px), 11vh, 110px));
+    display: grid; grid-template-columns: repeat(var(--r1), minmax(0, calc(var(--cw) + 5px))) var(--cw);
+    grid-template-rows: calc(var(--ch) * .7) var(--ch);
+    justify-content: center; width: 100%; max-width: none; min-height: 0; gap: 0; padding: 0 4px;
+  }
+  .me.tre .hand.many.rows2 .card { margin: 0; }
+  .me.tre .hand.many.rows2 .card + .card { margin-left: 0; }
+  /* ruka je viša, pa su karte na stolu u trešeti malo manje da ne idu preko igrača */
+  .table.tre .trick .card { width: calc(var(--cw) * .7); height: calc(var(--ch) * .7); left: calc(var(--cw) * -0.35); top: calc(var(--ch) * -0.35); }
+}

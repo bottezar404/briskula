@@ -7,6 +7,7 @@
 // test/version.js provjerava da se broj slaže s package.json.
 (function () {
   const NOTES = [
+    { v: '2.11.2', d: '2026-12-08', t: 'Trešeta na mobitelu: karte u ruci su u dva reda pa se vidi svaka karta, a ne samo broj u kutu.' },
     { v: '2.11.1', d: '2026-12-08', t: 'Na mobitelu su karte veće, a brojevi u kutu krupniji pa se lakše čitaju (briškula, trešeta, poker).' },
     { v: '2.11.0', d: '2026-12-08', t: 'Nastavi stihove: 79 novih stranih stihova, puno metala (Rammstein, Linkin Park, Metallica, Iron Maiden, AC/DC…).' },
     { v: '2.10.6', d: '2026-12-08', t: 'Galeb: pozadina više ne mijenja boje (jutro, noć, bura), nebo i more ostaju mirni cijelu igru.' },

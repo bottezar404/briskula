@@ -1423,3 +1423,30 @@ body.kz-on .sf-tab, body.kz-on #sideF { display: none; }
 /* povijest partije */
 .nz-log span { display: inline-flex; align-items: center; gap: 3px; }
 .nz-board.mini { --bs: min(70vw, 260px); width: var(--bs); margin: 10px auto 0; padding: 5px; }
+
+/* ---------- mobitel: veće karte (čitljivije, v2.11.1) ----------
+   ruka i karte na stolu veće; stol ima dosta praznog prostora po visini */
+@media (max-width: 899px) {
+  :root { --cw: min(30vw, 16.5vh, 140px); --sw: min(11vw, 6.4vh, 50px); }
+  .mode4 { --sw: min(9vw, 5vh, 42px); }
+  .me.tre { --cw: min(27vw, 15vh, 130px); }
+  .trick .card { width: calc(var(--cw) * .82); height: calc(var(--ch) * .82); left: calc(var(--cw) * -0.41); top: calc(var(--ch) * -0.41); }
+}
+@media (max-width: 899px) and (max-height: 760px) {
+  :root { --cw: min(29vw, 15vh, 130px); }
+  .me.tre { --cw: min(26vw, 14vh, 120px); }
+}
+/* trešeta na mobitelu: 7+ karata u ruci u dva reda (donji red malo preko gornjeg),
+   da se vidi boja svake karte, a ne samo broj u kutu (v2.11.2) */
+@media (max-width: 899px) {
+  .me.tre .hand.many.rows2 {
+    --cw: max(19vw, min(calc((100vw - 16px) / var(--r) - 5px), 11vh, 110px));
+    display: grid; grid-template-columns: repeat(var(--r1), minmax(0, calc(var(--cw) + 5px))) var(--cw);
+    grid-template-rows: calc(var(--ch) * .7) var(--ch);
+    justify-content: center; width: 100%; max-width: none; min-height: 0; gap: 0; padding: 0 4px;
+  }
+  .me.tre .hand.many.rows2 .card { margin: 0; }
+  .me.tre .hand.many.rows2 .card + .card { margin-left: 0; }
+  /* ruka je viša, pa su karte na stolu u trešeti malo manje da ne idu preko igrača */
+  .table.tre .trick .card { width: calc(var(--cw) * .7); height: calc(var(--ch) * .7); left: calc(var(--cw) * -0.35); top: calc(var(--ch) * -0.35); }
+}

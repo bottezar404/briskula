@@ -202,7 +202,9 @@ function create({ store, ACC, send, toUser, userRow, newImgs, day, tg, pushAccou
         const lv = levelReward(u, me, res.lvUp);
         send(ws, Object.assign(friendsMsg(u), { msg: `🎁 Dar je poslan susjedu ${nameOf(fu)}.` + (lv ? ' ' + lv : '') }));
         toUser(u.id, view(u.id, me));
-        push(fid, { note: `🎁 ${nameOf(u)} ti je poslao/la dar na Stanciji!` });
+        const note = `🎁 ${nameOf(u)} ti je poslao/la dar na Stanciji!`;
+        push(fid, { note });
+        if (tg && tg.can && tg.can(fu) && !tg.active(fid)) tg.send(fu, '🌾 <b>Stancija</b>: ' + note.replace(/[<>&]/g, ''));
         return true;
       }
     }

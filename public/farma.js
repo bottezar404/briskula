@@ -598,15 +598,16 @@
       }
       case 'openBox': {
         if (!f.box.length) return { err: 'Nema darova.' };
-        const got = {}; let coins = 0, n = 0;
+        const got = {}, from = []; let coins = 0, n = 0;
         while (f.box.length) {
           const b = f.box[0];
+          if (b.f && !from.includes(b.f)) from.push(b.f);
           if (b.it === 'c') { coins += b.n; f.c += b.n; }
           else { if (invCount(f) + b.n > f.cap) break; put(f, b.it, b.n); got[b.it] = (got[b.it] || 0) + b.n; }
           f.box.shift(); n++;
         }
         if (!n) return { err: 'Spremište je puno!' };
-        return done(coins ? `Iz darova: +${coins} 🪙` : null, got);
+        return done(`🎁 ${n === 1 ? 'Dar' : 'Darovi'} od: ${from.join(', ') || 'susjeda'}.` + (coins ? ` +${coins} 🪙` : ''), got);
       }
     }
     return { err: 'Nepoznata radnja.' };

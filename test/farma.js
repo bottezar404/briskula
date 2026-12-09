@@ -59,8 +59,8 @@ F.setWeather('oblak'); // vrijeme (kiša, sunce) se posebno provjerava
   assert(F.act(f, { type: 'animal', k: 'kokos', x: 6, y: 6 }, t).ok);
   assert(F.act(f, { type: 'collect', i: [0] }, t).err, 'gladna kokoš ne nese');
   assert(F.act(f, { type: 'feed', i: 'all' }, t).ok);
-  assert(F.act(f, { type: 'collect', i: 'all' }, t + 19 * MIN).err);
-  assert.strictEqual(F.act(f, { type: 'collect', i: 'all' }, t + 20 * MIN).got.jaje, 2);
+  assert(F.act(f, { type: 'collect', i: 'all' }, t + (F.ANIMALS.kokos.m - 1) * MIN).err);
+  assert.strictEqual(F.act(f, { type: 'collect', i: 'all' }, t + F.ANIMALS.kokos.m * MIN).got.jaje, 2);
   assert.strictEqual(f.pens[0].t, 0, 'nakon jaja opet gladna');
   // košnica ne treba hranu
   assert(F.act(f, { type: 'animal', k: 'kosnica', x: 7, y: 6 }, t).ok);

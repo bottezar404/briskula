@@ -362,12 +362,14 @@
     }
     // 🎯 hvatanje divlje životinje: krug se smanjuje, dodirni kad je u zlatnom prstenu
     let catchRaf = 0;
+    // v2.25.4: širi zlatni prsten; nacrtan je točno koliko je širok (oko pola veličine kruga)
+    const CT1 = l => 0.16 - l * 0.015, CT2 = l => 0.06 - l * 0.006;
     function catchSheet() {
       const w = f.wild; if (!w) return '';
       const W = F.WILD[w.k], l = F.wildTier(w), R = F.RARITY[l], left = F.HUNT.tries - w.n;
       setTimeout(startCatch, 0);
       return `<div class="fm-sbg" data-a="closeSheet"></div><div class="fm-sp fm-catch"><div class="fm-sph"><b>${W.e} ${W.n} <small class="fm-rar r${l}">${R.n}</small></b><button class="fm-ib" data-a="closeSheet" aria-label="Zatvori">✕</button></div>
-        <div class="fm-ctw t${l}"><div class="fm-ctg"></div><div class="fm-ctr"></div><span class="fm-cte">${W.e}</span></div>
+        <div class="fm-ctw t${l}"><div class="fm-ctg" style="width:${Math.round(220 * (0.5 + CT1(l)))}px;height:${Math.round(220 * (0.5 + CT1(l)))}px;margin:-${Math.round(110 * (0.5 + CT1(l)))}px 0 0 -${Math.round(110 * (0.5 + CT1(l)))}px;border-width:${Math.round(220 * CT1(l))}px"></div><div class="fm-ctr"></div><span class="fm-cte">${W.e}</span></div>
         <p class="muted fm-note" style="text-align:center">Dodirni kad je bijeli krug u zlatnom prstenu. Što točnije, to je veća šansa! Pokušaja: <b>${left}</b> · nagrada <b>${num(F.wildCoins(w.k, l))} 🪙</b> · ${(f.alb && f.alb[w.k]) ? '📖 već je u albumu' : '📖 nova za album (dupla nagrada)'}</p>
         <button class="fm-ctb" data-a="throw">🥅 Baci mrežu</button></div>`;
     }
@@ -382,7 +384,7 @@
       const ring = wrap.querySelector('.fm-ctr'); if (!ring || busy) return;
       cancelAnimationFrame(catchRaf);
       const s = +ring.style.getPropertyValue('--s') || 1, d = Math.abs(s - 0.5); // zlatni prsten je na pola veličine
-      const l = f.wild ? F.wildTier(f.wild) : 0, q = d < 0.045 - l * 0.006 ? 2 : d < 0.12 - l * 0.015 ? 1 : 0; // rjeđe = uži prsten
+      const l = f.wild ? F.wildTier(f.wild) : 0, q = d < CT2(l) ? 2 : d < CT1(l) ? 1 : 0; // rjeđe = uži prsten
       fx(q === 2 ? '🎯 Savršeno!' : q === 1 ? '👍 Dobro!' : '💨 Promašaj…');
       send({ type: 'catch', q });
       setTimeout(() => { if (sheet && sheet.k === 'catch') render(true); }, 700);

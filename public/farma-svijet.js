@@ -1,0 +1,496 @@
+/* Stancija – 2D (izometrijski) svijet imanja na canvasu.
+ * FarmaWorld.create(host, opts) → { set(farm, now, opts), setMode(m), center(), zoomBy(k), destroy() }
+ *  opts.onTap(hit): hit = { o } (komad s karte, vidi Farma.objects) ili { x, y, land (kupljena zemlja?), map (unutar najveće zemlje?) }
+ *  mode: null | { place: { sw, sh, emoji, ok(x, y) } }   (duh komada koji se postavlja)
+ * Sve se crta kodom (bez slika), emoji se spremaju u mali cache.
+ */
+(function () {
+  'use strict';
+  const F = window.Farma;
+  const HW = 32, HH = 16;          // pola širine i pola visine pločice
+  const SEA = 7;                   // koliko pločica mora oko otoka
+  const EMOJI_FONT = '"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji","Segoe UI Symbol",sans-serif';
+  const iso = (u, v) => [(u - v) * HW, (u + v) * HH];
+  // stabilni "slučajni" broj po pločici (za nijanse trave)
+  const hash = (x, y) => { let h = (x * 374761393 + y * 668265263) ^ 0x5bd1e995; h = (h ^ (h >>> 13)) * 1274126177; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+
+  const emoCache = new Map();
+  function emo(e) {
+    let c = emoCache.get(e);
+    if (c) return c;
+    c = document.createElement('canvas'); c.width = c.height = 72;
+    const x = c.getContext('2d');
+    x.font = `56px ${EMOJI_FONT}`; x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.fillText(e, 36, 40);
+    emoCache.set(e, c);
+    return c;
+  }
+
+  function create(host, opts) {
+    const cv = document.createElement('canvas');
+    cv.className = 'fm-cv';
+    host.prepend(cv);
+    const ctx = cv.getContext('2d');
+    let W = 0, Hh = 0, dpr = 1;
+    let farm = null, nowFn = () => Date.now(), ro = null, mode = null;
+    let cam = { x: 0, y: 0, z: 1 }, camSet = false;
+    let ground = null, groundKey = '';
+    let hover = null, dead = false, dirty = true, lastDraw = 0, sel = null;
+
+    const rrect = (x, y, w, h, r) => { if (ctx.roundRect) ctx.roundRect(x, y, w, h, r); else ctx.rect(x, y, w, h); };
+    function resize() {
+      const r = host.getBoundingClientRect();
+      dpr = Math.min(2, window.devicePixelRatio || 1);
+      W = Math.max(1, r.width); Hh = Math.max(1, r.height);
+      cv.width = Math.round(W * dpr); cv.height = Math.round(Hh * dpr);
+      cv.style.width = W + 'px'; cv.style.height = Hh + 'px';
+      dirty = true;
+    }
+    const ro_ = new ResizeObserver(() => { resize(); if (!camSet && farm) center(); });
+    ro_.observe(host);
+    resize();
+
+    // ---------- tlo (otok, more, trava) – crta se jednom u pozadinski canvas ----------
+    function buildGround() {
+      const land = farm.land, M = F.LAND.max;
+      const key = land + ':' + M;
+      if (key === groundKey && ground) return;
+      groundKey = key;
+      const lo = -SEA, hi = M + SEA;
+      // granice u svjetskim koordinatama
+      const minX = (lo - hi) * HW - HW, maxX = (hi - lo) * HW + HW, minY = (lo + lo) * HH - HH, maxY = (hi + hi) * HH + HH;
+      const S = 2; // oštrina
+      const g = document.createElement('canvas');
+      g.width = Math.ceil((maxX - minX) * S); g.height = Math.ceil((maxY - minY) * S);
+      const x = g.getContext('2d');
+      x.setTransform(S, 0, 0, S, -minX * S, -minY * S);
+      const dia = (u, v, fill, stroke) => {
+        const [cx, cy] = iso(u + 0.5, v + 0.5);
+        x.beginPath(); x.moveTo(cx, cy - HH); x.lineTo(cx + HW, cy); x.lineTo(cx, cy + HH); x.lineTo(cx - HW, cy); x.closePath();
+        x.fillStyle = fill; x.fill();
+        if (stroke) { x.strokeStyle = stroke; x.lineWidth = 0.6; x.stroke(); }
+      };
+      for (let v = lo; v < hi; v++) for (let u = lo; u < hi; u++) {
+        const inMap = u >= 0 && v >= 0 && u < M && v < M, inLand = u < land && v < land && u >= 0 && v >= 0;
+        const d = Math.max(-u, -v, u - M + 1, v - M + 1); // udaljenost od ruba otoka
+        const h = hash(u, v);
+        if (inLand) dia(u, v, `hsl(${88 + h * 10}, ${36 + h * 8}%, ${44 + h * 5}%)`, 'rgba(0,0,0,.025)');
+        else if (inMap) dia(u, v, `hsl(${80 + h * 8}, ${30 + h * 6}%, ${42 + h * 5}%)`, 'rgba(0,0,0,.06)');
+        else if (d === 1) dia(u, v, `hsl(42, ${30 + h * 10}%, ${74 + h * 6}%)`); // šljunčana plaža
+        else if (d === 2) dia(u, v, `hsl(190, 55%, ${52 + h * 4}%)`);         // plićak
+        else dia(u, v, `hsl(204, ${58 + h * 6}%, ${38 + h * 4 - Math.min(8, d)}%)`);
+      }
+      // nekupljena zemlja: makija (grmlje) i kamenje
+      for (let v = 0; v < M; v++) for (let u = 0; u < M; u++) {
+        if (u < land && v < land) continue;
+        const h = hash(u + 99, v + 7);
+        if (h < 0.35) {
+          const [cx, cy] = iso(u + 0.3 + h, v + 0.6 - h / 2);
+          x.fillStyle = h < 0.12 ? '#b7ad99' : '#4f6b2c';
+          x.beginPath(); x.ellipse(cx, cy - 3, 7 + h * 8, 4 + h * 4, 0, 0, Math.PI * 2); x.fill();
+        }
+      }
+      // suhozid oko kupljene zemlje
+      x.lineCap = 'round';
+      const wall = (u1, v1, u2, v2) => {
+        const [a, b] = iso(u1, v1), [c, d] = iso(u2, v2);
+        x.strokeStyle = '#9d9480'; x.lineWidth = 7; x.beginPath(); x.moveTo(a, b + 1); x.lineTo(c, d + 1); x.stroke();
+        x.strokeStyle = '#d8cfba'; x.lineWidth = 5; x.beginPath(); x.moveTo(a, b - 2); x.lineTo(c, d - 2); x.stroke();
+        const n = Math.round(Math.hypot(c - a, d - b) / 9);
+        x.strokeStyle = 'rgba(110,100,80,.45)'; x.lineWidth = 0.8;
+        for (let i = 1; i < n; i++) { const t = i / n; x.beginPath(); x.moveTo(a + (c - a) * t, b + (d - b) * t - 4); x.lineTo(a + (c - a) * t, b + (d - b) * t + 1); x.stroke(); }
+      };
+      wall(0, 0, land, 0); wall(0, 0, 0, land); wall(land, 0, land, land); wall(0, land, land, land);
+      ground = { c: g, minX, minY, S };
+    }
+
+    // ---------- kamera ----------
+    function center() {
+      if (!farm) return;
+      if (W < 50 || Hh < 50) { camSet = false; return; } // svijet još nije vidljiv: centrira se kad dobije veličinu
+      const L = farm.land, os = F.objects(farm);
+      // sredina onoga što je na imanju (a ako je prazno, sredina zemlje)
+      const mx = os.length ? os.reduce((a, o) => a + o.x + o.sw / 2, 0) / os.length : L / 2;
+      const my = os.length ? os.reduce((a, o) => a + o.y + o.sh / 2, 0) / os.length : L / 2;
+      const [cx, cy] = iso((mx + L / 2) / 2, (my + L / 2) / 2);
+      const fit = Math.min(W / ((L + 1) * HW * 2), (Hh - 60) / ((L + 1) * HH * 2 + 60));
+      cam = { x: cx, y: cy - 10, z: Math.max(W < 600 ? 0.8 : 0.5, Math.min(1.8, fit)) };
+      camSet = true; dirty = true;
+    }
+    const toWorld = (sx, sy) => [(sx - W / 2) / cam.z + cam.x, (sy - Hh / 2) / cam.z + cam.y];
+    const toTile = (wx, wy) => [Math.floor((wx / HW + wy / HH) / 2), Math.floor((wy / HH - wx / HW) / 2)];
+    function zoomAt(k, sx, sy) {
+      const [wx, wy] = toWorld(sx, sy);
+      cam.z = Math.max(0.35, Math.min(2.6, cam.z * k));
+      cam.x = wx - (sx - W / 2) / cam.z; cam.y = wy - (sy - Hh / 2) / cam.z;
+      clampCam(); dirty = true;
+    }
+    function clampCam() {
+      if (!farm) return;
+      const M = F.LAND.max, [ax] = iso(0, M), [bx] = iso(M, 0), [, by] = iso(M, M);
+      cam.x = Math.max(ax - HW * 2, Math.min(bx + HW * 2, cam.x));
+      cam.y = Math.max(-HH * 4, Math.min(by + HH * 2, cam.y));
+    }
+
+    // ---------- crtanje komada ----------
+    function bubble(x, y, e, t) {
+      const b = Math.sin(t / 300) * 2;
+      ctx.fillStyle = 'rgba(255,255,255,.95)'; ctx.strokeStyle = 'rgba(0,0,0,.18)'; ctx.lineWidth = 1;
+      ctx.beginPath(); rrect(x - 13, y - 30 + b, 26, 24, 9); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(x - 4, y - 7 + b); ctx.lineTo(x, y - 1 + b); ctx.lineTo(x + 4, y - 7 + b); ctx.fill();
+      ctx.drawImage(emo(e), x - 10, y - 28 + b, 20, 20);
+    }
+    function bar(x, y, p, col) {
+      ctx.fillStyle = 'rgba(0,0,0,.45)'; ctx.fillRect(x - 13, y, 26, 4);
+      ctx.fillStyle = col || '#9be15d'; ctx.fillRect(x - 13, y, 26 * Math.max(0, Math.min(1, p)), 4);
+    }
+    function diamond(cx, cy, k, fill, stroke) {
+      ctx.beginPath(); ctx.moveTo(cx, cy - HH * k); ctx.lineTo(cx + HW * k, cy); ctx.lineTo(cx, cy + HH * k); ctx.lineTo(cx - HW * k, cy); ctx.closePath();
+      if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+      if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 1.5; ctx.stroke(); }
+    }
+    const shadow = (cx, cy, rx) => { ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.beginPath(); ctx.ellipse(cx, cy + 3, rx, rx / 2, 0, 0, Math.PI * 2); ctx.fill(); };
+
+    function drawPlot(o, t) {
+      const p = farm.plots[o.i], [cx, cy] = iso(o.x + 0.5, o.y + 0.5), now = nowFn();
+      const st = F.plotState(p, now);
+      diamond(cx, cy, 0.92, p && p.w ? '#55361c' : '#7a4f2a');
+      ctx.strokeStyle = p && p.w ? 'rgba(20,10,0,.35)' : 'rgba(40,20,5,.35)'; ctx.lineWidth = 1.4;
+      for (let k = -2; k <= 2; k++) { const dx = k * HW * 0.3, dy = k * HH * 0.3; ctx.beginPath(); ctx.moveTo(cx + dx - HW * 0.42 + HW * 0.12, cy - dy - HH * 0.42 + HH * 0.12 - HH * 0.1); ctx.lineTo(cx + dx + HW * 0.32, cy - dy + HH * 0.32 - HH * 0.1); ctx.stroke(); }
+      if (st === 'empty') {
+        if (sel && sel.w === 'p' && sel.i === o.i) diamond(cx, cy, 0.92, null, '#fff');
+        return;
+      }
+      const it = F.ITEMS[p.c];
+      if (st === 'grow') {
+        const end = F.readyAt(p), pr = Math.max(0, Math.min(1, (now - p.t) / (end - p.t)));
+        const s = 14 + 16 * pr;
+        // nekoliko biljčica u redovima
+        const e = pr < 0.25 ? '🌱' : it.e;
+        for (const [ox, oy] of [[-9, -2], [9, -2], [0, 4]]) ctx.drawImage(emo(e), cx + ox - s / 2, cy + oy - s * 0.85, s, s);
+        bar(cx, cy + 6, pr);
+        if (p.w) ctx.drawImage(emo('💧'), cx - HW * 0.75, cy - 14, 12, 12);
+        if (ro && !p.w && ro.left > 0) bubble(cx, cy - 10, '🚿', t);
+      } else if (st === 'ready') {
+        const b = Math.sin(t / 260 + o.i) * 1.5;
+        for (const [ox, oy] of [[-10, -1], [10, -1], [0, 5]]) ctx.drawImage(emo(it.e), cx + ox - 15, cy + oy - 26 + b, 30, 30);
+        if (Math.sin(t / 400 + o.i * 2) > 0.3) ctx.drawImage(emo('✨'), cx + 10, cy - 30, 14, 14);
+      } else {
+        for (const [ox, oy] of [[-9, -1], [9, -1], [0, 5]]) ctx.drawImage(emo('🥀'), cx + ox - 11, cy + oy - 20, 22, 22);
+      }
+    }
+    function drawTree(o, t) {
+      const tr = farm.trees[o.i], [cx, cy] = iso(o.x + 0.5, o.y + 0.5), now = nowFn();
+      const T = F.TREES[tr.k], end = F.treeReady(tr), ok = now >= end;
+      shadow(cx, cy, 20);
+      const sway = Math.sin(t / 900 + o.x) * 1.2;
+      if (tr.k === 'loza') {
+        // loza na drvenoj odrini
+        ctx.fillStyle = '#7a5532';
+        ctx.fillRect(cx - 17, cy - 30, 3, 32); ctx.fillRect(cx + 14, cy - 30, 3, 32); ctx.fillRect(cx - 17, cy - 31, 34, 3);
+        for (const [ox, oy, r] of [[-11, -30, 8], [-1, -33, 9], [10, -30, 8], [-6, -24, 7], [6, -24, 7]]) { ctx.fillStyle = '#4f8a2c'; ctx.beginPath(); ctx.arc(cx + ox + sway, cy + oy, r, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = 'rgba(255,255,255,.08)'; ctx.beginPath(); ctx.arc(cx + ox - 2 + sway, cy + oy - 2, r / 2, 0, Math.PI * 2); ctx.fill(); }
+      } else {
+        ctx.fillStyle = tr.k === 'maslina' ? '#6e5a44' : '#6b4a2c';
+        ctx.beginPath(); ctx.moveTo(cx - 3, cy + 2); ctx.quadraticCurveTo(cx - 5, cy - 14, cx - 1, cy - 24); ctx.lineTo(cx + 3, cy - 24); ctx.quadraticCurveTo(cx + 1, cy - 12, cx + 4, cy + 2); ctx.fill();
+        const col = tr.k === 'maslina' ? ['#8b9b62', '#a4b27c'] : tr.k === 'limun' ? ['#3f7a35', '#5b9a46'] : ['#356f31', '#4f8c3e'];
+        const blobs = tr.k === 'maslina' ? [[-10, -30, 11], [8, -32, 12], [0, -40, 11], [-3, -27, 10]] : [[-9, -32, 12], [9, -32, 12], [0, -42, 13], [0, -28, 11]];
+        for (const [ox, oy, r] of blobs) { ctx.fillStyle = col[0]; ctx.beginPath(); ctx.arc(cx + ox + sway, cy + oy, r, 0, Math.PI * 2); ctx.fill(); }
+        for (const [ox, oy, r] of blobs) { ctx.fillStyle = col[1]; ctx.beginPath(); ctx.arc(cx + ox - 3 + sway, cy + oy - 3, r * 0.5, 0, Math.PI * 2); ctx.fill(); }
+      }
+      const it = F.ITEMS[T.it].e;
+      if (ok) {
+        const b = Math.sin(t / 300 + o.i) * 1.5;
+        for (const [ox, oy] of [[-10, -34], [8, -38], [0, -26]]) ctx.drawImage(emo(it), cx + ox - 8 + sway, cy + oy - 8 + b, 16, 16);
+        if (Math.sin(t / 400 + o.i * 2) > 0.3) ctx.drawImage(emo('✨'), cx + 12, cy - 54, 14, 14);
+      } else bar(cx, cy + 8, 1 - (end - now) / (T.h * F.H), '#ffd65a');
+    }
+    function fence(cx, cy) {
+      const k = 0.86, pts = [[cx, cy - HH * k], [cx + HW * k, cy], [cx, cy + HH * k], [cx - HW * k, cy]];
+      ctx.strokeStyle = '#8a6136'; ctx.lineWidth = 2;
+      for (let i = 0; i < 4; i++) { const [a, b] = pts[i], [c, d] = pts[(i + 1) % 4]; ctx.beginPath(); ctx.moveTo(a, b - 6); ctx.lineTo(c, d - 6); ctx.stroke(); }
+      ctx.fillStyle = '#6f4b27';
+      for (const [a, b] of pts) ctx.fillRect(a - 1.5, b - 10, 3, 10);
+    }
+    function drawPen(o, t) {
+      const pn = farm.pens[o.i], [cx, cy] = iso(o.x + 0.5, o.y + 0.5), now = nowFn();
+      const A = F.ANIMALS[pn.k];
+      diamond(cx, cy, 0.86, pn.k === 'kosnica' ? '#a7c46a' : '#cfae6e');
+      if (pn.k !== 'kosnica') {
+        // malo sijena
+        ctx.fillStyle = '#e8cf7a'; ctx.beginPath(); ctx.ellipse(cx + 12, cy + 3, 7, 3, 0, 0, Math.PI * 2); ctx.fill();
+        // stražnji dio ograde, životinja, prednji dio
+        fence(cx, cy);
+      }
+      const walk = pn.k === 'kosnica' ? 0 : Math.sin(t / 1200 + o.i * 3) * 5;
+      const hop = Math.abs(Math.sin(t / 220 + o.i)) * (pn.k === 'kokos' ? 2 : 1);
+      if (pn.k === 'kosnica') {
+        // drvena košnica i pčele
+        ctx.fillStyle = '#c99a4f'; ctx.fillRect(cx - 9, cy - 22, 18, 20); ctx.fillStyle = '#a77a35'; ctx.fillRect(cx - 11, cy - 25, 22, 5); ctx.fillRect(cx - 9, cy - 12, 18, 2);
+        ctx.fillStyle = '#3d2a14'; ctx.fillRect(cx - 2, cy - 6, 4, 3);
+        for (let k = 0; k < 3; k++) { const a = t / 500 + k * 2.1; ctx.drawImage(emo('🐝'), cx + Math.cos(a) * 14 - 5, cy - 26 + Math.sin(a * 1.3) * 6 - 5, 10, 10); }
+      } else {
+        ctx.save(); ctx.translate(cx + walk, cy - 4 - hop); if (Math.cos(t / 1200 + o.i * 3) < 0) ctx.scale(-1, 1);
+        const s = pn.k === 'kokos' ? 26 : 32;
+        ctx.drawImage(emo(A.e), -s / 2, -s + 4, s, s); ctx.restore();
+      }
+      const end = F.penReady(pn);
+      if (!end) bubble(cx, cy - 26, F.ITEMS[Object.keys(A.f)[0]].e, t);
+      else if (now >= end) bubble(cx, cy - 26, F.ITEMS[A.it].e, t);
+      else bar(cx, cy + 8, 1 - (end - now) / (A.m * F.MIN), '#ffd65a');
+    }
+    // izometrijska kućica: zidovi, krov, ikona
+    function box(x, y, sw, sh, wall, roof, hgt, rh) {
+      const [cx, cy] = iso(x + sw / 2, y + sh / 2), k = 0.84;
+      const Lp = [cx - HW * sw * k, cy], Rp = [cx + HW * sw * k, cy], Bp = [cx, cy + HH * sh * k], Tp = [cx, cy - HH * sh * k];
+      shadow(cx, cy + 4, HW * sw * 0.9);
+      const up = p => [p[0], p[1] - hgt];
+      const poly = (pts, c) => { ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]); for (const q of pts.slice(1)) ctx.lineTo(q[0], q[1]); ctx.closePath(); ctx.fillStyle = c; ctx.fill(); };
+      poly([Lp, Bp, up(Bp), up(Lp)], wall[0]);
+      poly([Bp, Rp, up(Rp), up(Bp)], wall[1]);
+      // kamenje u zidu
+      ctx.strokeStyle = 'rgba(90,75,55,.18)'; ctx.lineWidth = 1;
+      for (let r = 1; r < hgt / 7; r++) { ctx.beginPath(); ctx.moveTo(Lp[0], Lp[1] - r * 7); ctx.lineTo(Bp[0], Bp[1] - r * 7); ctx.lineTo(Rp[0], Rp[1] - r * 7); ctx.stroke(); }
+      const apex = [cx, cy - hgt - rh];
+      const o = 4; // strehe
+      const L2 = [Lp[0] - o, Lp[1] - hgt + 1], R2 = [Rp[0] + o, Rp[1] - hgt + 1], B2 = [Bp[0], Bp[1] - hgt + o], T2 = [Tp[0], Tp[1] - hgt - o];
+      poly([L2, T2, apex], roof[1]); poly([T2, R2, apex], roof[1]);
+      poly([L2, B2, apex], roof[0]); poly([B2, R2, apex], roof[1]);
+      ctx.strokeStyle = 'rgba(80,25,10,.25)';
+      for (let i = 1; i < 4; i++) { ctx.beginPath(); ctx.moveTo(L2[0] + (apex[0] - L2[0]) * i / 4, L2[1] + (apex[1] - L2[1]) * i / 4); ctx.lineTo(B2[0] + (apex[0] - B2[0]) * i / 4, B2[1] + (apex[1] - B2[1]) * i / 4); ctx.stroke(); }
+      return { cx, cy, Lp, Rp, Bp, apex, hgt };
+    }
+    function drawBld(o, t) {
+      const k = o.i, B = F.BUILDINGS[k], b = farm.bld[k], now = nowFn();
+      const walls = k === 'konoba' ? ['#d8c7a2', '#bfae88'] : k === 'mlin' ? ['#efe6d2', '#d6cab0'] : ['#eadfc6', '#cfc2a3'];
+      const g = box(o.x, o.y, 2, 2, walls, k === 'uljara' ? ['#8b6a4a', '#6f533a'] : ['#c8553b', '#a3402b'], k === 'mlin' ? 40 : 30, 22);
+      // vrata i prozor
+      ctx.fillStyle = '#6b4a2c';
+      const dx = (g.Bp[0] + g.Rp[0]) / 2, dy = (g.Bp[1] + g.Rp[1]) / 2;
+      ctx.beginPath(); ctx.moveTo(dx - 5, dy + 2.5); ctx.lineTo(dx + 5, dy - 2.5); ctx.lineTo(dx + 5, dy - 18); ctx.lineTo(dx - 5, dy - 13); ctx.fill();
+      // ikona na lijevom zidu
+      const ix = (g.Lp[0] + g.Bp[0]) / 2, iy = (g.Lp[1] + g.Bp[1]) / 2 - g.hgt / 2;
+      ctx.fillStyle = 'rgba(255,250,235,.85)'; ctx.beginPath(); ctx.arc(ix, iy, 10, 0, Math.PI * 2); ctx.fill();
+      ctx.drawImage(emo(B.e), ix - 8, iy - 8, 16, 16);
+      if (k === 'mlin') {
+        // krila mlina se vrte kad nešto melje
+        const spin = b && b.q.length && now < b.q[b.q.length - 1].e ? t / 600 : 0.3;
+        ctx.save(); ctx.translate(g.apex[0] + 6, g.apex[1] + 14); ctx.rotate(spin);
+        for (let i = 0; i < 4; i++) { ctx.rotate(Math.PI / 2); ctx.fillStyle = '#7a5532'; ctx.fillRect(0, -1.5, 28, 3); ctx.fillStyle = 'rgba(250,245,230,.95)'; ctx.fillRect(9, 1.5, 19, 7); }
+        ctx.restore();
+        ctx.fillStyle = '#5a3f22'; ctx.beginPath(); ctx.arc(g.apex[0] + 6, g.apex[1] + 14, 3, 0, Math.PI * 2); ctx.fill();
+      } else if (b && b.q.length && now < b.q[b.q.length - 1].e) {
+        // dim iz dimnjaka dok radi
+        for (let i = 0; i < 3; i++) { const p = ((t / 1600) + i / 3) % 1; ctx.fillStyle = `rgba(240,240,240,${0.55 * (1 - p)})`; ctx.beginPath(); ctx.arc(g.apex[0] + 8 + p * 6, g.apex[1] - 4 - p * 22, 4 + p * 5, 0, Math.PI * 2); ctx.fill(); }
+      }
+      if (b) {
+        const done = b.q.filter(j => now >= j.e);
+        if (done.length && !ro) bubble(g.cx, g.apex[1] + 4, F.ITEMS[done[0].r].e, t);
+        else if (b.q.length) { const j = b.q[0], R = F.RECIPES[j.r]; bar(g.cx, g.cy + 14, 1 - (j.e - now) / (R.m * F.MIN), '#ffd65a'); }
+      }
+    }
+    function drawHouse(o) {
+      const g = box(o.x, o.y, 2, 2, ['#f1e8d4', '#d9ccb0'], ['#c8553b', '#a3402b'], 34, 24);
+      // prozori s plavim škurama, vrata, dimnjak
+      const win = (px, py) => { ctx.fillStyle = '#3d6f97'; ctx.beginPath(); ctx.moveTo(px - 4, py + 2); ctx.lineTo(px + 4, py - 2); ctx.lineTo(px + 4, py - 11); ctx.lineTo(px - 4, py - 7); ctx.fill(); };
+      const lx = (g.Lp[0] + g.Bp[0]) / 2, ly = (g.Lp[1] + g.Bp[1]) / 2;
+      ctx.fillStyle = '#4e86b0'; ctx.beginPath(); ctx.moveTo(lx - 12, ly - 16); ctx.lineTo(lx - 4, ly - 12); ctx.lineTo(lx - 4, ly - 22); ctx.lineTo(lx - 12, ly - 26); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(lx + 4, ly - 12); ctx.lineTo(lx + 12, ly - 8); ctx.lineTo(lx + 12, ly - 18); ctx.lineTo(lx + 4, ly - 22); ctx.fill();
+      const rx = (g.Bp[0] + g.Rp[0]) / 2, ry = (g.Bp[1] + g.Rp[1]) / 2;
+      ctx.fillStyle = '#6b4a2c'; ctx.beginPath(); ctx.moveTo(rx - 5, ry + 2.5); ctx.lineTo(rx + 5, ry - 2.5); ctx.lineTo(rx + 5, ry - 20); ctx.lineTo(rx - 5, ry - 15); ctx.fill();
+      win(rx + 15, ry - 9); win(rx - 15, ry - 1);
+      ctx.fillStyle = '#b8aa8c'; ctx.fillRect(g.apex[0] + 10, g.apex[1] + 6, 7, 14);
+    }
+    function drawDeco(o, t) {
+      const [cx, cy] = iso(o.x + 0.5, o.y + 0.5), k = o.k;
+      if (k === 'staza') {
+        diamond(cx, cy, 0.95, '#cfc6b2');
+        ctx.strokeStyle = 'rgba(120,110,90,.5)'; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(cx - 14, cy - 2); ctx.lineTo(cx + 4, cy + 7); ctx.moveTo(cx - 4, cy - 9); ctx.lineTo(cx + 14, cy); ctx.moveTo(cx - 2, cy - 4); ctx.lineTo(cx + 6, cy - 8); ctx.stroke();
+      } else if (k === 'cvijece') {
+        diamond(cx, cy, 0.7, '#6d9a3b');
+        const cols = ['#ff6b8a', '#ffd34e', '#ffffff', '#c77dff', '#ff8c42'];
+        for (let i = 0; i < 9; i++) { const h = hash(o.x * 7 + i, o.y * 5 - i); ctx.fillStyle = cols[i % 5]; ctx.beginPath(); ctx.arc(cx + (h - 0.5) * 34, cy + (hash(i, o.x + o.y) - 0.5) * 14 - 2, 2.6, 0, Math.PI * 2); ctx.fill(); }
+      } else if (k === 'suhozid') {
+        const g = box(o.x, o.y, 1, 1, ['#cfc6b2', '#b5ab95'], ['#d8cfba', '#c4baa3'], 9, 0);
+        void g;
+      } else if (k === 'lavanda') {
+        for (const [ox, oy] of [[-10, -2], [8, -3], [-1, 4], [0, -7]]) {
+          ctx.fillStyle = '#5f7f45'; ctx.beginPath(); ctx.ellipse(cx + ox, cy + oy, 7, 4, 0, 0, Math.PI * 2); ctx.fill();
+          for (let i = 0; i < 5; i++) { ctx.strokeStyle = '#9b7fd1'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(cx + ox + i * 2.5 - 5, cy + oy - 1); ctx.lineTo(cx + ox + i * 3 - 6 + Math.sin(t / 700 + i) , cy + oy - 11); ctx.stroke(); }
+        }
+      } else if (k === 'cempres') {
+        shadow(cx, cy, 9);
+        ctx.fillStyle = '#5b3f22'; ctx.fillRect(cx - 2, cy - 6, 4, 8);
+        const sway = Math.sin(t / 1100 + o.x) * 1;
+        ctx.fillStyle = '#244f27'; ctx.beginPath(); ctx.moveTo(cx - 8, cy - 4); ctx.quadraticCurveTo(cx - 10, cy - 34, cx + sway, cy - 62); ctx.quadraticCurveTo(cx + 10, cy - 34, cx + 8, cy - 4); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#336b34'; ctx.beginPath(); ctx.moveTo(cx - 3, cy - 8); ctx.quadraticCurveTo(cx - 5, cy - 34, cx + sway, cy - 58); ctx.quadraticCurveTo(cx - 1, cy - 30, cx + 1, cy - 8); ctx.closePath(); ctx.fill();
+      } else if (k === 'klupa') {
+        box(o.x + 0.2, o.y + 0.2, 0.6, 0.6, ['#d6ccb6', '#bcb29b'], ['#e3dac6', '#d0c6b0'], 8, 0);
+      } else if (k === 'bunar') {
+        shadow(cx, cy, 16);
+        ctx.fillStyle = '#b9af99'; ctx.beginPath(); ctx.ellipse(cx, cy - 2, 15, 8, 0, 0, Math.PI); ctx.lineTo(cx - 15, cy - 14); ctx.ellipse(cx, cy - 14, 15, 8, 0, Math.PI, 0, true); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#d7cfbb'; ctx.beginPath(); ctx.ellipse(cx, cy - 14, 15, 8, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#2e6f95'; ctx.beginPath(); ctx.ellipse(cx, cy - 14, 10, 5, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#6b4a2c'; ctx.fillRect(cx - 14, cy - 38, 3, 24); ctx.fillRect(cx + 11, cy - 38, 3, 24);
+        ctx.fillStyle = '#c8553b'; ctx.beginPath(); ctx.moveTo(cx - 19, cy - 34); ctx.lineTo(cx, cy - 46); ctx.lineTo(cx + 19, cy - 34); ctx.closePath(); ctx.fill();
+      } else {
+        const D = F.DECOS[k]; if (!D) return;
+        const s = k === 'palma' ? 52 : 30;
+        shadow(cx, cy, s / 3);
+        if (k === 'fenjer') { const gl = ctx.createRadialGradient(cx, cy - 14, 2, cx, cy - 14, 26); gl.addColorStop(0, 'rgba(255,210,120,.5)'); gl.addColorStop(1, 'rgba(255,210,120,0)'); ctx.fillStyle = gl; ctx.beginPath(); ctx.arc(cx, cy - 14, 26, 0, Math.PI * 2); ctx.fill(); }
+        ctx.drawImage(emo(D.e), cx - s / 2, cy - s + 4, s, s);
+      }
+    }
+
+    function drawGhost(x, y, P, t) {
+      const ok = P.ok(x, y);
+      for (let v = 0; v < P.sh; v++) for (let u = 0; u < P.sw; u++) { const [cx, cy] = iso(x + u + 0.5, y + v + 0.5); diamond(cx, cy, 1, ok ? 'rgba(120,230,120,.45)' : 'rgba(240,80,60,.45)', ok ? '#e8ffe0' : '#ffd0c8'); }
+      const [cx, cy] = iso(x + P.sw / 2, y + P.sh / 2);
+      ctx.globalAlpha = 0.85 + Math.sin(t / 250) * 0.1;
+      const s = P.sw > 1 ? 44 : 30;
+      ctx.drawImage(emo(P.emoji), cx - s / 2, cy - s - 2, s, s);
+      ctx.globalAlpha = 1;
+    }
+
+    function draw(t) {
+      if (!farm) return;
+      buildGround();
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.fillStyle = '#1f5f86'; ctx.fillRect(0, 0, cv.width, cv.height);
+      ctx.setTransform(dpr * cam.z, 0, 0, dpr * cam.z, dpr * (W / 2 - cam.x * cam.z), dpr * (Hh / 2 - cam.y * cam.z));
+      ctx.imageSmoothingEnabled = true;
+      ctx.drawImage(ground.c, ground.minX, ground.minY, ground.c.width / ground.S, ground.c.height / ground.S);
+      // valovi
+      const M = F.LAND.max;
+      ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = 1.2;
+      for (let i = 0; i < 14; i++) {
+        const side = i % 2, k = (i * 0.137 + t / 9000) % 1, d = 3 + (i % 3);
+        const [a, b] = side ? iso(M + d, k * M) : iso(k * M, M + d);
+        ctx.globalAlpha = Math.sin(k * Math.PI) * 0.8;
+        ctx.beginPath(); ctx.moveTo(a - 8, b); ctx.quadraticCurveTo(a, b - 3, a + 8, b); ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+      // nekupljena zemlja: oznaka za prodaju
+      if (!ro && farm.land < M) {
+        const [sx, sy] = iso(farm.land + 1, farm.land / 2);
+        ctx.fillStyle = '#7a5532'; ctx.fillRect(sx - 1, sy - 22, 3, 22);
+        ctx.fillStyle = '#fff3cf'; ctx.beginPath(); rrect(sx - 28, sy - 36, 58, 16, 4); ctx.fill();
+        ctx.fillStyle = '#5a3d12'; ctx.font = 'bold 9px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.fillText('PRODAJE SE', sx + 1, sy - 25);
+      }
+      const objs = F.objects(farm).sort((a, b) => (a.x + a.sw + a.y + a.sh) - (b.x + b.sw + b.y + b.sh) || a.x - b.x);
+      // istaknuta pločica ispod miša
+      if (hover && !mode && hover.x >= 0 && hover.y >= 0 && hover.x < farm.land && hover.y < farm.land) { const [cx, cy] = iso(hover.x + 0.5, hover.y + 0.5); diamond(cx, cy, 1, 'rgba(255,255,255,.12)', 'rgba(255,255,255,.5)'); }
+      // plosnato prvo (polja, staze), pa ono što strši
+      const flat = o => o.w === 'p' || (o.w === 'd' && (o.k === 'staza' || o.k === 'cvijece'));
+      for (const o of objs) if (flat(o)) drawObj(o, t, true);
+      for (const o of objs) if (!flat(o)) drawObj(o, t, false);
+      if (mode && mode.place && hover) drawGhost(hover.x, hover.y, mode.place, t);
+    }
+    function drawObj(o, t, flatPass) {
+      const moving = mode && mode.place && mode.place.move && mode.place.move.w === o.w && mode.place.move.i === o.i;
+      if (moving) ctx.globalAlpha = 0.35;
+      if (o.w === 'p') drawPlot(o, t);
+      else if (o.w === 't') drawTree(o, t);
+      else if (o.w === 'a') drawPen(o, t);
+      else if (o.w === 'b') drawBld(o, t);
+      else if (o.w === 'h') drawHouse(o);
+      else if (o.w === 'd') drawDeco(o, t);
+      ctx.globalAlpha = 1;
+      void flatPass;
+    }
+
+    function loop(t) {
+      if (dead) return;
+      requestAnimationFrame(loop);
+      if (document.hidden || host.offsetParent === null) return;
+      if (t - lastDraw < 33 && !dirty) return;
+      lastDraw = t; dirty = false;
+      draw(t);
+    }
+    requestAnimationFrame(loop);
+
+    // ---------- pogađanje (što je pod prstom) ----------
+    function hitAt(sx, sy) {
+      const [wx, wy] = toWorld(sx, sy);
+      const objs = F.objects(farm).sort((a, b) => (b.x + b.sw + b.y + b.sh) - (a.x + a.sw + a.y + a.sh) || b.x - a.x);
+      // visoki komadi (stabla, zgrade, kuća, životinje) – i po svom obrisu, ne samo po pločici
+      for (const o of objs) {
+        if (o.w === 'p' || (o.w === 'd' && o.k === 'staza')) continue;
+        const [cx, cy] = iso(o.x + o.sw / 2, o.y + o.sh / 2);
+        const hw = HW * o.sw * 0.8, top = o.sw > 1 ? 80 : o.w === 'd' && o.k !== 'cempres' && o.k !== 'palma' && o.k !== 'bunar' ? 20 : 50;
+        if (wx > cx - hw && wx < cx + hw && wy > cy - top && wy < cy + HH * o.sh * 0.7) return { o };
+      }
+      const [x, y] = toTile(wx, wy);
+      const o = objs.find(q => x >= q.x && x < q.x + q.sw && y >= q.y && y < q.y + q.sh);
+      if (o) return { o, x, y };
+      return { x, y, land: x >= 0 && y >= 0 && x < farm.land && y < farm.land, map: x >= 0 && y >= 0 && x < F.LAND.max && y < F.LAND.max };
+    }
+
+    // ---------- miš i prsti: povlačenje, zumiranje, dodir ----------
+    const ptrs = new Map();
+    let drag = null, pinch = null;
+    const local = e => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+    cv.addEventListener('pointerdown', e => {
+      cv.setPointerCapture(e.pointerId);
+      ptrs.set(e.pointerId, local(e));
+      if (ptrs.size === 1) { const [sx, sy] = local(e); drag = { sx, sy, cx: cam.x, cy: cam.y, moved: false, type: e.pointerType }; }
+      else if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), z: cam.z }; drag = null; }
+    });
+    cv.addEventListener('pointermove', e => {
+      const p = local(e);
+      if (ptrs.has(e.pointerId)) ptrs.set(e.pointerId, p);
+      if (pinch && ptrs.size === 2) {
+        const [a, b] = [...ptrs.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]);
+        const k = (pinch.z * d / pinch.d) / cam.z;
+        zoomAt(k, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2);
+        return;
+      }
+      if (drag && ptrs.size === 1) {
+        const dx = p[0] - drag.sx, dy = p[1] - drag.sy;
+        if (!drag.moved && Math.hypot(dx, dy) > 7) drag.moved = true;
+        if (drag.moved) { cam.x = drag.cx - dx / cam.z; cam.y = drag.cy - dy / cam.z; clampCam(); dirty = true; }
+      }
+      if (e.pointerType === 'mouse' && farm) {
+        const [wx, wy] = toWorld(p[0], p[1]); const [x, y] = toTile(wx, wy);
+        if (!hover || hover.x !== x || hover.y !== y) { hover = { x, y }; dirty = true; }
+        const h = hitAt(p[0], p[1]);
+        cv.style.cursor = drag && drag.moved ? 'grabbing' : (mode && mode.place) || h.o ? 'pointer' : 'grab';
+      }
+    });
+    const up = e => {
+      const wasDrag = drag, p = local(e);
+      ptrs.delete(e.pointerId);
+      if (ptrs.size < 2) pinch = null;
+      if (wasDrag && !wasDrag.moved && ptrs.size === 0 && farm) {
+        const h = hitAt(p[0], p[1]);
+        if (mode && mode.place) { hover = { x: h.x != null ? h.x : h.o.x, y: h.y != null ? h.y : h.o.y }; if (h.x == null) { const [wx, wy] = toWorld(p[0], p[1]); const [x, y] = toTile(wx, wy); hover = { x, y }; } }
+        else if (wasDrag.type !== 'mouse') { const [wx, wy] = toWorld(p[0], p[1]); const [x, y] = toTile(wx, wy); hover = { x, y }; }
+        dirty = true;
+        opts.onTap(h, hover, [e.clientX, e.clientY]);
+      }
+      if (ptrs.size === 0) drag = null;
+    };
+    cv.addEventListener('pointerup', up);
+    cv.addEventListener('pointercancel', e => { ptrs.delete(e.pointerId); drag = null; pinch = null; });
+    cv.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse' && !mode) { hover = null; dirty = true; } });
+    cv.addEventListener('wheel', e => { e.preventDefault(); const [sx, sy] = local(e); zoomAt(Math.exp(-e.deltaY * 0.0015), sx, sy); }, { passive: false });
+
+    return {
+      set(f, now, r) {
+        const first = !farm;
+        farm = f; nowFn = now; ro = r || null; dirty = true;
+        if (first || (r && r.recenter)) center();
+      },
+      setMode(m) { mode = m; dirty = true; },
+      select(s) { sel = s; dirty = true; },
+      center,
+      /** sredina pločice na ekranu (za testove i oznake) */
+      tileToScreen(x, y) { const [wx, wy] = iso(x + 0.5, y + 0.5); const r = cv.getBoundingClientRect(); return [r.left + W / 2 + (wx - cam.x) * cam.z, r.top + Hh / 2 + (wy - cam.y) * cam.z]; },
+      zoomBy(k) { zoomAt(k, W / 2, Hh / 2); },
+      redraw() { dirty = true; },
+      destroy() { dead = true; ro_.disconnect(); cv.remove(); },
+    };
+  }
+
+  window.FarmaWorld = { create };
+})();

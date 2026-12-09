@@ -28,6 +28,7 @@ function create({ store, ACC, send, toUser, userRow, newImgs, day }) {
   function mine(uid) {
     let f = get(uid);
     if (!f) { f = F.newFarm(now()); F.tick(f, now()); save(uid, f); }
+    else if (F.migrate(f)) save(uid, f); // imanje iz prve verzije dobije kartu
     return f;
   }
   const nameOf = u => u.name || u.uname;

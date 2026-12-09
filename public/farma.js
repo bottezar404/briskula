@@ -110,6 +110,9 @@
   // v2.25.3 (Ivan): usjevi rastu ~40 % brže, radionice rade dvostruko brže
   for (const k in CROPS) CROPS[k].m = Math.max(1, Math.round(CROPS[k].m * 0.6));
   for (const k in RECIPES) RECIPES[k].m = Math.max(5, Math.round(RECIPES[k].m * 0.5));
+  // v2.25.4: i životinje i stabla daju ~40 % brže
+  for (const k in ANIMALS) ANIMALS[k].m = Math.max(5, Math.round(ANIMALS[k].m * 0.6));
+  for (const k in TREES) TREES[k].h = Math.round(TREES[k].h * 0.6 * 4) / 4; // i stabla ~40 % brže (na četvrt sata)
   // ---------- ukrasi (samo za ljepotu) ----------
   // v2.24: ukrasi su puno jeftiniji (prijedlog #40)
   const DECOS = {

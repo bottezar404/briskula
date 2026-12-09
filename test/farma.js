@@ -8,6 +8,7 @@ const F = require('../public/farma.js');
 // sreća (dupli urod) je slučajna: u ostalim testovima je isključena, a posebno se provjerava s rnd = 0
 const act0 = F.act; F.act = (f, a, t, r) => act0(f, a, t, r || (() => 0.999));
 const MIN = F.MIN;
+F.setWeather('oblak'); // vrijeme (kiša, sunce) se posebno provjerava
 
 { // sadnja, rast, berba
   let t = 1e12;
@@ -66,8 +67,8 @@ const MIN = F.MIN;
   assert.strictEqual(F.act(f, { type: 'collect', i: [1] }, t + 180 * MIN).got.med, 2);
   // stablo
   assert(F.act(f, { type: 'tree', k: 'loza', x: 6, y: 8 }, t).ok);
-  assert(F.act(f, { type: 'pick', i: 'all' }, t + 60 * MIN).err);
-  assert.strictEqual(F.act(f, { type: 'pick', i: 'all' }, t + 120 * MIN).got.grozde, 3);
+  assert(F.act(f, { type: 'pick', i: 'all' }, t + F.TREES.loza.h * F.H - 1000).err);
+  assert.strictEqual(F.act(f, { type: 'pick', i: 'all' }, t + F.TREES.loza.h * F.H).got.grozde, 3);
   // radionica: mlin, red poslova
   assert(F.act(f, { type: 'make', r: 'brasno' }, t).err, 'bez mlina');
   assert(F.act(f, { type: 'build', b: 'mlin', x: 7, y: 6 }, t).err, 'zgrada 2 × 2 preko košnice');
@@ -147,10 +148,11 @@ const MIN = F.MIN;
   assert.strictEqual(r2.got.psenica, F.CROPS.psenica.y, 'bez sreće običan urod'); assert(!r2.msg);
   // kuća
   assert(F.houseUp(f).err, 'kuća s konobom traži razinu 4');
-  f.xp = F.xpAt(12); f.lv = 12;
+  f.xp = F.xpAt(12); f.lv = 12; f.c = 1000;
+  assert(/treba/.test(F.houseUp(f).err), 'kuća košta novčiće'); f.c = 20000;
   const cap0 = f.cap;
   for (let i = 1; i <= 3; i++) assert(F.houseUp(f).ok);
-  assert.strictEqual(f.hl, 3); assert.strictEqual(f.cap, cap0 + F.HOUSE[3].cap); assert(F.houseUp(f).err, 'najveća');
+  assert.strictEqual(f.hl, 3); assert.strictEqual(f.cap, cap0 + F.HOUSE[3].cap); assert.strictEqual(f.c, 20000 - F.HOUSE[1].c - F.HOUSE[2].c - F.HOUSE[3].c); assert(F.houseUp(f).err, 'najveća');
   assert.strictEqual(F.houseOf(f).n, 'Kaštel');
   console.log('stancija: sreća i nadogradnja kuće ok');
 }
@@ -186,6 +188,42 @@ const MIN = F.MIN;
   for (let i = 0; i < 5; i++) if (F.raid(mk(6), 100 + i, z, 99, 'Z', 'vrane', t, d, () => 0.5).ok) ok++;
   assert.strictEqual(ok, F.RAID.perDay);
   console.log('stancija: nepodopštine, zaštita i popravci ok');
+}
+
+// ---------- divljač, vrijeme, hranjenje kod susjeda, nagrade za razine ----------
+{
+  const t = 1e12, d = '2026-12-09';
+  const f = F.newFarm(t); F.migrate(f); f.xp = F.xpAt(3); f.lv = 3;
+  F.tick(f, t, () => 0.01);
+  assert(f.wild && F.WILD[f.wild.k], 'pojavi se divlja životinja');
+  assert(F.act(f, { type: 'catch', q: 0 }, t, () => 0.99).miss, 'promašaj');
+  const c0 = f.c, r = F.act(f, { type: 'catch', q: 2 }, t, () => 0.01);
+  assert(r.caught && r.first && f.alb[r.caught] === 1 && f.c > c0 && !f.wild, 'uhvaćena, nova u albumu, dupla nagrada');
+  assert(F.act(f, { type: 'catch', q: 2 }, t).err, 'nema je više');
+  F.tick(f, t + 1000, () => 0.01); assert(!f.wild, 'nova tek nakon pauze');
+  F.tick(f, t + F.HUNT.gapMax + 1, () => 0.01); assert(f.wild, 'nakon pauze nova');
+  for (let i = 0; i < F.HUNT.tries - 1; i++) F.act(f, { type: 'catch', q: 0 }, t + F.HUNT.gapMax + 2, () => 0.99);
+  assert(F.act(f, { type: 'catch', q: 0 }, t + F.HUNT.gapMax + 2, () => 0.99).fled, 'pobjegne nakon 3 promašaja');
+  // vrijeme: kiša ubrzava posađeno, sunce daje plod više
+  F.setWeather('kisa');
+  const g = F.newFarm(t); g.plots[2] = {}; F.act(g, { type: 'plant', i: [2], c: 'mrkva' }, t);
+  assert.strictEqual(F.readyAt(g.plots[2]), t + F.cropMs('mrkva') * (1 - F.RAIN));
+  F.setWeather('sunce');
+  g.xp = F.xpAt(5); g.lv = 5; g.trees.push({ k: 'loza', t: t - 10 * F.H }); g.pos.t.push([0, 0]);
+  assert.strictEqual(F.act(g, { type: 'pick', i: 'all' }, t).got.grozde, F.TREES.loza.y + 1);
+  F.setWeather('oblak');
+  const ks = {}; F.setWeather(null); for (let i = 0; i < 300; i++) ks[F.weatherAt(1.7e12 + i * 3 * F.H).k] = 1; F.setWeather('oblak');
+  assert(ks.kisa && ks.sunce && ks.oblak, 'izmjenjuje se vrijeme');
+  // susjed hrani gladne životinje svojom hranom
+  const o = F.newFarm(t); o.pens.push({ k: 'kokos', t: 0 }); o.pos.a.push([1, 1]);
+  const v = F.newFarm(t); v.inv.psenica = 4; const vc = v.c;
+  const fr = F.feedFor(o, 1, v, 2, 'Vi', [0], t, d);
+  assert(fr.n === 1 && o.pens[0].t === t && v.inv.psenica === 2 && v.c === vc + 2 * F.HELP_PAY.c);
+  assert(F.feedFor(o, 1, v, 2, 'Vi', [0], t, d).err, 'nije više gladna');
+  // nova razina: novčići i dar
+  const L = F.newFarm(t), lc = L.c, lb = L.box.length; F.addXp(L, F.xpAt(2));
+  assert.strictEqual(L.c, lc + F.lvCoins(2)); assert(L.box.length === lb + 1 && L.box[L.box.length - 1].it === 'blitva');
+  console.log('stancija: divljač, vrijeme, hranjenje kod susjeda i nagrade za razine ok');
 }
 
 // ---------- Telegram obavijesti Stancije (bez pravog servera) ----------
@@ -242,7 +280,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   // otvori imanje
   a.send({ type: 'farmaOpen' });
   let s = await a.until(m => m.type === 'farma');
-  assert.strictEqual(s.f.c, F.START.c); assert(!('help' in s.f), 'pomoćna polja se ne šalju');
+  assert.strictEqual(s.f.c, F.START.c + F.DAILY(1)); assert(/Dnevni bonus/.test(s.msg), 'dnevni bonus'); assert(!('help' in s.f), 'pomoćna polja se ne šalju');
   assert.strictEqual(s.f.ord.length, F.ORDERS);
   // berba prvog polja
   a.send({ type: 'farmaAct', a: { type: 'harvest', i: [0] } });
@@ -316,7 +354,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   b.send({ type: 'farmaFriends' });
   const fl = await b.until(m => m.type === 'farmaFriends');
   assert.strictEqual(fl.list[0].id, idA); assert.strictEqual(fl.list[0].gift, false);
-  // kuća za dukate: bez dovoljno dukata ne ide, s dukatima ide i skida ih
+  // kuća: bez razine ne ide
   a.send({ type: 'account' }); const accA = await a.until(m => m.type === 'account');
   a.send({ type: 'farmaAct', a: { type: 'house' } });
   const hs = await a.until(m => m.type === 'farma' && (m.err || m.msg));

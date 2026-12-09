@@ -67,11 +67,12 @@
     lubenica: { lv: 11, c: 100, m: 240, y: 2, xp: 14 },
   };
   // ---------- voćnjak: stabla daju plod svakih h sati (i ne propadaju) ----------
+  // v2.24: stabla daju plod dvaput češće (prijedlog #40)
   const TREES = {
-    loza: { n: 'Vinova loza', e: '🍇', lv: 4, c: 150, h: 2, it: 'grozde', y: 3, xp: 4 },
-    maslina: { n: 'Maslina', e: '🫒', lv: 6, c: 300, h: 4, it: 'masline', y: 4, xp: 6 },
-    limun: { n: 'Limun', e: '🍋', lv: 8, c: 400, h: 3, it: 'limun', y: 3, xp: 6 },
-    naranca: { n: 'Naranča', e: '🍊', lv: 12, c: 550, h: 5, it: 'narance', y: 4, xp: 7 },
+    loza: { n: 'Vinova loza', e: '🍇', lv: 4, c: 150, h: 1, it: 'grozde', y: 3, xp: 4 },
+    maslina: { n: 'Maslina', e: '🫒', lv: 6, c: 300, h: 2, it: 'masline', y: 4, xp: 6 },
+    limun: { n: 'Limun', e: '🍋', lv: 8, c: 400, h: 1.5, it: 'limun', y: 3, xp: 6 },
+    naranca: { n: 'Naranča', e: '🍊', lv: 12, c: 550, h: 2.5, it: 'narance', y: 4, xp: 7 },
   };
   // ---------- štala: životinja pojede hranu (f), pa nakon m minuta da proizvod (it × y); košnica ne treba hranu ----------
   const ANIMALS = {
@@ -101,17 +102,18 @@
     dzemper: { b: 'tkalja', lv: 10, in: { vuna: 2 }, m: 120, y: 1, xp: 10 },
   };
   // ---------- ukrasi (samo za ljepotu) ----------
+  // v2.24: ukrasi su puno jeftiniji (prijedlog #40)
   const DECOS = {
     staza: { n: 'Kamena staza', e: '🪨', lv: 1, c: 5 },
-    cvijece: { n: 'Cvjetna gredica', e: '🌼', lv: 1, c: 15 },
-    suhozid: { n: 'Suhozid', e: '🧱', lv: 2, c: 10 },
-    lavanda: { n: 'Lavanda', e: '💜', lv: 3, c: 30 },
-    cempres: { n: 'Čempres', e: '🌲', lv: 3, c: 40 },
-    klupa: { n: 'Kamena klupa', e: '🪑', lv: 4, c: 60 },
-    amfora: { n: 'Amfora', e: '🏺', lv: 5, c: 80 },
-    fenjer: { n: 'Fenjer', e: '🏮', lv: 6, c: 90 },
-    bunar: { n: 'Bunar', e: '⛲', lv: 8, c: 250 },
-    palma: { n: 'Palma', e: '🌴', lv: 10, c: 300 },
+    cvijece: { n: 'Cvjetna gredica', e: '🌼', lv: 1, c: 6 },
+    suhozid: { n: 'Suhozid', e: '🧱', lv: 2, c: 4 },
+    lavanda: { n: 'Lavanda', e: '💜', lv: 3, c: 12 },
+    cempres: { n: 'Čempres', e: '🌲', lv: 3, c: 16 },
+    klupa: { n: 'Kamena klupa', e: '🪑', lv: 4, c: 24 },
+    amfora: { n: 'Amfora', e: '🏺', lv: 5, c: 32 },
+    fenjer: { n: 'Fenjer', e: '🏮', lv: 6, c: 36 },
+    bunar: { n: 'Bunar', e: '⛲', lv: 8, c: 100 },
+    palma: { n: 'Palma', e: '🌴', lv: 10, c: 120 },
     // zaštita od nepodopština susjeda (g = koju nepodopštinu tjera)
     strasilo: { n: 'Strašilo', e: '🎩', lv: 5, c: 120, g: 'vrane' },
     pas: { n: 'Pas čuvar', e: '🐕', lv: 6, c: 300, g: 'vepar' },
@@ -124,34 +126,64 @@
     vepar: { n: 'Divlji vepar', e: '🐗', lv: 7, c: 150, kill: 4, txt: 'prerije polja' },
     oluja: { n: 'Oluja', e: '⛈️', lv: 9, c: 250, bld: 1, txt: 'pokvari radionicu' },
   };
+  // ---------- divljač: lov dok usjevi rastu ----------
+  // r = rijetkost (0 obična … 3 legendarna), w = koliko se često javlja
+  const WILD = {
+    zec: { n: 'Zec', e: '🐇', r: 0 }, jez: { n: 'Jež', e: '🦔', r: 0 }, zaba: { n: 'Žaba', e: '🐸', r: 0 }, leptir: { n: 'Leptir', e: '🦋', r: 0 }, vjeverica: { n: 'Vjeverica', e: '🐿️', r: 0 },
+    lisica: { n: 'Lisica', e: '🦊', r: 1 }, kornjaca: { n: 'Kornjača', e: '🐢', r: 1 }, jazavac: { n: 'Jazavac', e: '🦡', r: 1 }, sova: { n: 'Sova', e: '🦉', r: 1 },
+    jelen: { n: 'Jelen', e: '🦌', r: 2 }, orao: { n: 'Suri orao', e: '🦅', r: 2 }, dupin: { n: 'Dupin', e: '🐬', r: 2 },
+    vuk: { n: 'Vuk', e: '🐺', r: 3 }, medvjed: { n: 'Medvjed', e: '🐻', r: 3 },
+  };
+  const RARITY = [
+    { n: 'obična', w: 10, p: 0.7, c: 15, xp: 3 },
+    { n: 'neobična', w: 5, p: 0.5, c: 35, xp: 6 },
+    { n: 'rijetka', w: 2, p: 0.35, c: 80, xp: 12 },
+    { n: 'legendarna', w: 0.6, p: 0.22, c: 180, xp: 25 },
+  ];
+  const HUNT = { lv: 2, tries: 3, stay: 6 * MIN, gapMin: 4 * MIN, gapMax: 12 * MIN, q: [0, 0.15, 0.3] };
+  // nova divlja životinja na slobodnom mjestu imanja (zove tick)
+  function wildTick(f, now, rnd) {
+    if (f.lv < HUNT.lv) return;
+    if (f.wild && now >= f.wild.u) { f.wild = null; f.wn = now + HUNT.gapMin + rnd() * (HUNT.gapMax - HUNT.gapMin); }
+    if (f.wild || (f.wn && now < f.wn)) return;
+    const ks = Object.keys(WILD), tot = ks.reduce((a, k) => a + RARITY[WILD[k].r].w, 0);
+    let x = rnd() * tot, k = ks[0];
+    for (const kk of ks) { x -= RARITY[WILD[kk].r].w; if (x <= 0) { k = kk; break; } }
+    for (let i = 0; i < 40; i++) {
+      const tx = Math.floor(rnd() * f.land), ty = Math.floor(rnd() * f.land);
+      if (fits(f, tx, ty, 1, 1)) { f.wild = { k, x: tx, y: ty, t: now, u: now + HUNT.stay, n: 0 }; return; }
+    }
+    f.wn = now + HUNT.gapMin;
+  }
   const RAID = { minLv: 5, perDay: 3, hitDay: 2, shield: 3 * 60 * 60 * 1000, guard: 0.75 };
   const repairCost = k => Math.round(BUILDINGS[k].c * 0.2);
   const DECO_MAX = 120;
   const LAND = { start: 12, step: 2, max: 24 };
-  const landCost = n => Math.round(400 * Math.pow(1.8, (n - LAND.start) / LAND.step));
+  const landCost = n => Math.round(250 * Math.pow(1.55, (n - LAND.start) / LAND.step)); // v2.24 jeftinije (prije 400 · 1.8^n)
   const landLv = n => 2 + 3 * ((n - LAND.start) / LAND.step); // za sljedeće proširenje treba razina
   const QMAX = 3;
   const LV_MAX = 30;
   const START = { c: 150, plots: 6, trees: 2, pens: 2, cap: 100 };
   const MAX = { plots: 40, trees: 16, pens: 16, capLv: 20 };
   const CAP_STEP = 40;
-  // ---------- kuća: nadogradnja za dukate (prijedlog #37) ----------
+  // ---------- kuća: nadogradnja za novčiće Stancije (prijedlog #37; od v2.24 ne za dukate) ----------
   // luck = šansa za duplu berbu / plodove / proizvod; find = šansa za vrećicu novčića; cap = dodatna mjesta u spremištu
   const HOUSE = [
     { n: 'Kamena kuća', e: '🏠', luck: 0.06, find: 0.02, cap: 0 },
-    { n: 'Kuća s konobom', e: '🏡', lv: 4, d: 150, luck: 0.10, find: 0.03, cap: 20 },
-    { n: 'Kuća na kat', e: '🏘️', lv: 8, d: 300, luck: 0.14, find: 0.04, cap: 60 },
-    { n: 'Kaštel', e: '🏰', lv: 12, d: 600, luck: 0.18, find: 0.05, cap: 120 },
+    { n: 'Kuća s konobom', e: '🏡', lv: 4, c: 1200, luck: 0.10, find: 0.03, cap: 20 },
+    { n: 'Kuća na kat', e: '🏘️', lv: 8, c: 3500, luck: 0.14, find: 0.04, cap: 60 },
+    { n: 'Kaštel', e: '🏰', lv: 12, c: 8000, luck: 0.18, find: 0.05, cap: 120 },
   ];
   const houseOf = f => HOUSE[Math.min(HOUSE.length - 1, f.hl || 0)];
   const capOf = (lv, hl) => START.cap + lv * CAP_STEP + HOUSE[Math.min(HOUSE.length - 1, hl || 0)].cap; // v2.21: veće spremište (prije 60 + 30 po proširenju)
-  /** nadogradnja kuće (dukate provjerava i skida server); vraća { err } ili { ok, msg } */
+  /** nadogradnja kuće za novčiće; vraća { err } ili { ok, msg } */
   function houseUp(f) {
     const nx = HOUSE[(f.hl || 0) + 1];
     if (!nx) return { err: 'Kuća je već najveća.' };
     if (f.lv < nx.lv) return { err: `${nx.n} se otključava na razini ${nx.lv}.` };
+    if (f.c < nx.c) return { err: `Za to treba ${nx.c} 🪙.` };
     const old = houseOf(f);
-    f.hl = (f.hl || 0) + 1; f.cap += nx.cap - old.cap;
+    f.c -= nx.c; f.hl = (f.hl || 0) + 1; f.cap += nx.cap - old.cap;
     return { ok: true, msg: `${nx.e} Sad imaš ${nx.n}! Sreća je ${Math.round(nx.luck * 100)} %, a spremište ${f.cap}.` };
   }
   const WATER = 0.25;        // susjed zalije: usjev raste 25 % brže
@@ -159,7 +191,10 @@
   const HELP_PAY = { c: 3, xp: 1 }; // nagrada susjedu za svako zalijevanje
   const GIFT_RCV = 10, BOX_MAX = 20; // darova na dan i najviše neotvorenih
   const ORDERS = 3, ORDER_WAIT = 3 * MIN, ORDER_SKIP_WAIT = 10 * MIN;
-  const LEVEL_DUK = 10;      // dukati za svaku novu razinu (vidi server)
+  const LEVEL_DUK = 25;      // dukati za svaku novu razinu (vidi server); do v2.24 bilo je 10
+  const LEVEL_DUK_OLD = 10;
+  const lvCoins = L => 50 * L;  // novčići za novu razinu (do v2.24: 20 · L)
+  const DAILY = L => 30 + 10 * L; // dnevni bonus kad prvi put u danu otvoriš imanje
   const LOG_MAX = 20;
 
   // ukupno iskustva potrebno za razinu L
@@ -168,7 +203,19 @@
   const cropMs = k => CROPS[k].m * MIN;
   // propadanje: zreli usjev čeka barem 12 sati (ili 3 × vrijeme rasta), pa uvene
   const wiltMs = k => Math.max(12 * H, 3 * cropMs(k));
-  const readyAt = p => p.t + cropMs(p.c) * (p.w ? 1 - WATER : 1);
+  // ---------- vrijeme (prijedlog #40): mijenja se svaka 3 sata, isto za sve ----------
+  // kiša: usjevi posađeni po kiši rastu RAIN brže; sunce: stabla daju +1 plod; oblačno: ništa posebno
+  const WEATHER = { sunce: { n: 'Sunčano', e: '☀️', d: 'stabla daju plod više' }, kisa: { n: 'Kiša', e: '🌧️', d: 'posađeno sad raste brže' }, oblak: { n: 'Oblačno', e: '⛅', d: 'mirno vrijeme' } };
+  const RAIN = 0.2, W_SLOT = 3 * H;
+  let fixedW = null; // samo za testove: stalno isto vrijeme
+  function weatherAt(now) {
+    if (fixedW) return { k: fixedW, end: now + W_SLOT };
+    const slot = Math.floor(now / W_SLOT);
+    let x = (slot * 2654435761) >>> 0; x ^= x >>> 15; x = Math.imul(x, 2246822519) >>> 0; x = (x ^ (x >>> 13)) >>> 0;
+    const r = (x % 1000) / 1000;
+    return { k: r < 0.3 ? 'kisa' : r < 0.75 ? 'sunce' : 'oblak', end: (slot + 1) * W_SLOT };
+  }
+  const readyAt = p => p.t + cropMs(p.c) * (1 - (p.w ? WATER : 0) - (p.k ? RAIN : 0));
   const plotState = (p, now) => p && p.r ? 'ruin' : !p || !p.c ? 'empty' : now < readyAt(p) ? 'grow' : now < readyAt(p) + wiltMs(p.c) ? 'ready' : 'wilt';
   const treeReady = tr => tr.t + TREES[tr.k].h * H;
   const penReady = pn => { const a = ANIMALS[pn.k]; return a.f && !pn.t ? 0 : pn.t + a.m * MIN; }; // 0 = gladna
@@ -188,7 +235,7 @@
   const fmtNeed = need => Object.keys(need).map(it => need[it] + ' ' + ITEMS[it].e).join(' + ');
 
   function newFarm(now) {
-    const f = { v: 1, c: START.c, xp: 0, lv: 1, cap: START.cap, capLv: 0, plots: [], trees: [], pens: [], bld: {}, inv: {}, ord: [], oseq: 0, help: null, gift: null, box: [], log: [], st: { h: 0, o: 0, s: 0 }, at: now };
+    const f = { v: 1, lvr: 1, c: START.c, xp: 0, lv: 1, cap: START.cap, capLv: 0, plots: [], trees: [], pens: [], bld: {}, inv: {}, ord: [], oseq: 0, help: null, gift: null, box: [], log: [], st: { h: 0, o: 0, s: 0 }, at: now };
     for (let i = 0; i < START.plots; i++) f.plots.push({});
     // prva dva polja već imaju pšenicu (da se odmah vidi kako ide)
     f.plots[0] = { c: 'psenica', t: now - cropMs('psenica') }; f.plots[1] = { c: 'psenica', t: now - cropMs('psenica') / 2 };
@@ -250,7 +297,7 @@
     const old = f.lv;
     f.xp += n;
     f.lv = levelOf(f.xp);
-    if (f.lv > old) { for (let L = old + 1; L <= f.lv; L++) f.c += 20 * L; }
+    if (f.lv > old) { for (let L = old + 1; L <= f.lv; L++) { f.c += lvCoins(L); const top = Object.keys(CROPS).filter(k => CROPS[k].lv <= L).pop(); if (f.box.length < BOX_MAX) f.box.push({ it: top, n: 4 + Math.floor(L / 3) }); } }
     return f.lv - old;
   }
 
@@ -277,12 +324,13 @@
       const n = Math.max(1, Math.round((2 + rnd() * (3 + f.lv / 3)) * Math.min(1, 20 / p)));
       need[it] = n; val += n * p;
     }
-    return { id: ++f.oseq, need, c: Math.round(val * 1.5 + 5), xp: Math.max(2, Math.round(val / 7)) };
+    return { id: ++f.oseq, need, c: Math.round(val * 1.9 + 10), xp: Math.max(2, Math.round(val / 7)) };
   }
   function tick(f, now, rnd) {
     rnd = rnd || Math.random;
     while (f.ord.length < ORDERS) f.ord.push({ id: ++f.oseq, wait: 0 });
     for (let i = 0; i < f.ord.length; i++) { const o = f.ord[i]; if (o.wait != null && now >= o.wait) f.ord[i] = makeOrder(f, rnd); }
+    wildTick(f, now, rnd);
   }
 
   // ---------- radionice ----------
@@ -314,7 +362,8 @@
         const list = idxs(a.i).filter(i => f.plots[i] && !f.plots[i].c && !f.plots[i].r);
         if (!list.length) return { err: 'Nema praznog polja.' };
         let n = 0;
-        for (const i of list) { if (f.c < cr.c) break; f.c -= cr.c; f.plots[i] = { c: a.c, t: now }; n++; }
+        const rain = weatherAt(now).k === 'kisa';
+        for (const i of list) { if (f.c < cr.c) break; f.c -= cr.c; f.plots[i] = rain ? { c: a.c, t: now, k: 1 } : { c: a.c, t: now }; n++; }
         if (!n) return { err: 'Nemaš dovoljno novčića za sjeme.' };
         return done(n < list.length ? `Posađeno ${n} (nema više novčića).` : null);
       }
@@ -406,7 +455,9 @@
           const tr = f.trees[i]; if (!tr || now < treeReady(tr)) continue;
           const t = TREES[tr.k];
           if (invCount(f) + t.y > f.cap) { full = true; continue; }
-          put(f, t.it, t.y); got[t.it] = (got[t.it] || 0) + t.y; xp += t.xp; tr.t = now; f.st.h++;
+          const ty = t.y + (weatherAt(now).k === 'sunce' ? 1 : 0);
+          if (invCount(f) + ty > f.cap) { full = true; continue; }
+          put(f, t.it, ty); got[t.it] = (got[t.it] || 0) + ty; xp += t.xp; tr.t = now; f.st.h++;
           luck(t.it, t.y, got);
         }
         if (!Object.keys(got).length) return { err: full ? 'Spremište je puno!' : 'Plodovi još nisu zreli.' };
@@ -497,6 +548,24 @@
         if (!Object.keys(got).length) return { err: full ? 'Spremište je puno!' : 'Još ništa nije gotovo.' };
         return done(full ? 'Spremište je puno, ostatak čeka u radionici.' : null, got);
       }
+      case 'catch': {
+        // hvatanje divlje životinje: q = koliko je dobro pogođen trenutak (0 promašaj, 1 dobro, 2 savršeno)
+        const w = f.wild;
+        if (!w || now >= w.u) return { err: 'Pobjegla je…' };
+        const W = WILD[w.k], R = RARITY[W.r], q = Math.max(0, Math.min(2, Math.floor(+a.q) || 0));
+        w.n++;
+        if (rnd() < R.p + HUNT.q[q]) {
+          const alb = f.alb || (f.alb = {}), first = !alb[w.k];
+          alb[w.k] = (alb[w.k] || 0) + 1;
+          const c = R.c * (first ? 2 : 1); f.c += c; xp += R.xp * (first ? 2 : 1);
+          f.wild = null; f.wn = now + HUNT.gapMin + rnd() * (HUNT.gapMax - HUNT.gapMin);
+          const r = done(`${W.e} Uhvatio/la si: ${W.n} (${R.n})! +${c} 🪙${first ? ' · 📖 Novo u albumu!' : ''}`);
+          r.caught = w.k; r.first = first; return r;
+        }
+        if (w.n >= HUNT.tries) { f.wild = null; f.wn = now + HUNT.gapMin + rnd() * (HUNT.gapMax - HUNT.gapMin); return Object.assign(done(`${W.e} ${W.n} je pobjegla u šumu. Drugi put!`), { fled: w.k }); }
+        return Object.assign(done(`${W.e} Promašaj! Još ${HUNT.tries - w.n} ${HUNT.tries - w.n === 1 ? 'pokušaj' : 'pokušaja'}.`), { miss: true });
+      }
+      case 'house': { const r = houseUp(f); return r.err ? r : done(r.msg); }
       case 'repair': {
         const b = f.bld[a.b];
         if (!b || !b.br) return { err: 'Ništa za popraviti.' };
@@ -570,6 +639,26 @@
     logAdd(owner, { t: now, n: vname, a: 'w', k: n });
     return { n, lvUp };
   }
+  /** susjed hrani gladne životinje svojom hranom (prijedlog #39): ista dnevna granica kao zalijevanje, dvostruka nagrada */
+  function feedFor(owner, oid, visitor, vid, vname, list, now, day) {
+    if (oid === vid) return { err: 'Svoje životinje hraniš sam/a.' };
+    let left = helpLeft(visitor, oid, day);
+    if (left <= 0) return { err: 'Danas si ovom susjedu već dovoljno pomogao/la. Dođi sutra!' };
+    let n = 0, short = null;
+    for (const i of (Array.isArray(list) ? list : [list]).map(x => Math.floor(+x))) {
+      const pn = owner.pens[i]; if (left <= 0 || !pn) continue;
+      const an = ANIMALS[pn.k]; if (!an.f || pn.t) continue;
+      if (!has(visitor, an.f)) { short = short || an; continue; }
+      take(visitor, an.f); pn.t = now; left--; n++;
+    }
+    if (!n) return { err: short ? `Nemaš hrane: treba ${fmtNeed(short.f)}.` : 'Tu nitko nije gladan.' };
+    if (!visitor.help || visitor.help.d !== day) visitor.help = { d: day, m: {} };
+    visitor.help.m[oid] = (visitor.help.m[oid] || 0) + n;
+    visitor.c += HELP_PAY.c * 2 * n;
+    const lvUp = addXp(visitor, HELP_PAY.xp * 2 * n);
+    logAdd(owner, { t: now, n: vname, a: 'f', k: n });
+    return { n, lvUp };
+  }
   function logAdd(f, e) {
     const last = f.log[f.log.length - 1];
     // isti susjed isti dan: zbroji
@@ -637,7 +726,7 @@
   }
 
   const api = {
-    NAME, RAIDS, RAID, raid, raidCheck, repairCost, HOUSE, houseOf, houseUp, capOf, ITEMS, CROPS, TREES, ANIMALS, BUILDINGS, RECIPES, DECOS, DECO_MAX, LAND, SIZE, landCost, landLv, objects, fits, freeSpot, migrate, QMAX, LV_MAX, START, MAX, CAP_STEP, WATER, HELP_DAY, HELP_PAY, GIFT_RCV, BOX_MAX, ORDERS, LEVEL_DUK, MIN, H,
+    NAME, feedFor, WEATHER, weatherAt, setWeather: k => { fixedW = k || null; }, RAIN, lvCoins, LEVEL_DUK_OLD, DAILY, WILD, RARITY, HUNT, wildTick, RAIDS, RAID, raid, raidCheck, repairCost, HOUSE, houseOf, houseUp, capOf, ITEMS, CROPS, TREES, ANIMALS, BUILDINGS, RECIPES, DECOS, DECO_MAX, LAND, SIZE, landCost, landLv, objects, fits, freeSpot, migrate, QMAX, LV_MAX, START, MAX, CAP_STEP, WATER, HELP_DAY, HELP_PAY, GIFT_RCV, BOX_MAX, ORDERS, LEVEL_DUK, MIN, H,
     xpAt, levelOf, cropMs, wiltMs, readyAt, plotState, treeReady, penReady, plotsMax, treesMax, pensMax, plotCost, treeSlotCost, penCost, capCost,
     invCount, has, fmtNeed, producible, newFarm, tick, act, bldJobs, helpLeft, waterable, water, gift, publicView, addXp,
   };

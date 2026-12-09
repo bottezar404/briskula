@@ -11,6 +11,7 @@
  *   farmaWater { id, i: [] }   → farmaVisit + farma (moja nagrada); vlasniku farma + farmaNote
  *   farmaGift { id }           → farmaFriends; vlasniku farmaNote
  *   farmaTop                   → farmaTop { top, me, players }
+ *   farmaFeed { id, i: [] }    → kao farmaWater, ali hraniš gladne životinje svojom hranom
  *   farmaRaid { id, k }        → farmaVisit (+ msg/err) + farma; vlasniku farma + farmaNote (i Telegram)
  */
 'use strict';
@@ -20,7 +21,7 @@ const F = require('../public/farma.js');
 const SCALE = +process.env.BRK_FARMA_SCALE || 1;
 const T0 = Date.now();
 const now = () => SCALE === 1 ? Date.now() : Math.round(T0 + (Date.now() - T0) * SCALE);
-const MSGS = new Set(['farmaOpen', 'farmaAct', 'farmaFriends', 'farmaVisit', 'farmaWater', 'farmaGift', 'farmaTop', 'farmaRaid']);
+const MSGS = new Set(['farmaOpen', 'farmaAct', 'farmaFriends', 'farmaVisit', 'farmaWater', 'farmaGift', 'farmaTop', 'farmaRaid', 'farmaFeed']);
 
 function create({ store, ACC, send, toUser, userRow, newImgs, day, tg, pushAccount, isAdmin }) {
   const key = uid => 'farma:' + uid;
@@ -102,22 +103,28 @@ function create({ store, ACC, send, toUser, userRow, newImgs, day, tg, pushAccou
     const err = msg => send(ws, { type: 'farmaErr', msg });
     switch (m.type) {
       case 'farmaOpen': {
-        const f = mine(u.id); F.tick(f, now()); seen(f); save(u.id, f);
-        send(ws, view(u.id, f));
+        const f = mine(u.id); F.tick(f, now()); seen(f);
+        const notes = [];
+        // nagrada za razine unatrag (prijedlog #39): razlika novih i starih nagrada za već prijeđene razine
+        if (!f.lvr) {
+          f.lvr = 1;
+          if (f.lv > 1) {
+            let c = 0; for (let L = 2; L <= f.lv; L++) c += F.lvCoins(L) - 20 * L;
+            f.c += c;
+            const dk = ACC.addDuk(u, (F.LEVEL_DUK - F.LEVEL_DUK_OLD) * (f.lv - 1), F.NAME + ': nagrada za razine unatrag');
+            notes.push(`🎉 Nagrada za tvojih ${f.lv - 1} razina unatrag: +${c} 🪙` + (dk ? ` i +${dk} dukata` : '') + '!');
+            if (dk && pushAccount) pushAccount(u.id);
+          }
+        }
+        // dnevni bonus kad prvi put u danu otvoriš imanje
+        const d = day();
+        if (f.dly !== d) { f.dly = d; const c = F.DAILY(f.lv); f.c += c; notes.push(`🌅 Dobro jutro! Dnevni bonus: +${c} 🪙`); }
+        save(u.id, f);
+        send(ws, view(u.id, f, notes.length ? { msg: notes.join(' ') } : null));
         return true;
       }
       case 'farmaAct': {
         const f = mine(u.id), a = m.a && typeof m.a === 'object' ? m.a : {};
-        if (a.type === 'house') { // nadogradnja kuće plaća se dukatima s računa
-          const nx = F.HOUSE[(f.hl || 0) + 1];
-          if (nx && f.lv >= nx.lv && ACC.dukOf(u) < nx.d) { send(ws, view(u.id, f, { err: `Za to treba ${nx.d} dukata (imaš ${ACC.dukOf(u)}).` })); return true; }
-          const res = F.houseUp(f);
-          if (res.err) { send(ws, view(u.id, f, { err: res.err })); return true; }
-          u.duk -= nx.d; ACC.save(u); seen(f); save(u.id, f);
-          if (pushAccount) pushAccount(u.id);
-          toUser(u.id, view(u.id, f, { msg: res.msg + ` (−${nx.d} dukata)` }));
-          return true;
-        }
         const t = now();
         F.tick(f, t);
         const res = F.act(f, a, t);
@@ -150,6 +157,20 @@ function create({ store, ACC, send, toUser, userRow, newImgs, day, tg, pushAccou
         send(ws, Object.assign(visitMsg(u, fid), { msg: `💧 Zalio/la si ${res.n} ${res.n === 1 ? 'polje' : 'polja'}: +${res.n * F.HELP_PAY.c} 🪙` + (lv ? ' ' + lv : '') }));
         toUser(u.id, view(u.id, me));
         push(fid, { note: `💧 ${nameOf(u)} ti je zalio/la ${res.n} ${res.n === 1 ? 'polje' : 'polja'} na Stanciji.` });
+        return true;
+      }
+      case 'farmaFeed': {
+        const fid = Math.floor(+m.id);
+        if (!friendsOk(u, fid) || !ACC.user(fid)) { err('Hraniti možeš samo kod prijatelja.'); return true; }
+        const owner = theirs(fid), me = mine(u.id);
+        if (!owner) { err('Ovaj prijatelj još nema Stanciju.'); return true; }
+        const res = F.feedFor(owner, fid, me, u.id, nameOf(u), Array.isArray(m.i) ? m.i.slice(0, 20) : [m.i], now(), day());
+        if (res.err) { send(ws, Object.assign(visitMsg(u, fid), { err: res.err })); return true; }
+        save(fid, owner); save(u.id, me);
+        const lv = levelReward(u, me, res.lvUp);
+        send(ws, Object.assign(visitMsg(u, fid), { msg: `🌾 Nahranio/la si ${res.n} ${res.n === 1 ? 'životinju' : 'životinje'}: +${res.n * 2 * F.HELP_PAY.c} 🪙` + (lv ? ' ' + lv : '') }));
+        toUser(u.id, view(u.id, me));
+        push(fid, { note: `🌾 ${nameOf(u)} ti je nahranio/la ${res.n} ${res.n === 1 ? 'životinju' : 'životinje'} na Stanciji.` });
         return true;
       }
       case 'farmaRaid': {

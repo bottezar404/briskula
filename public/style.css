@@ -1556,6 +1556,24 @@ body.fm-on .chat { z-index: 60; } /* chat i poruke iznad Stancije */
 .fm-hov { position: absolute; z-index: 2; pointer-events: none; background: rgba(43,34,19,.9); color: #fff8e6; padding: 5px 10px; border-radius: 10px; font-size: 14px; white-space: nowrap; box-shadow: 0 2px 8px rgba(0,0,0,.3); }
 .fm-hov b { color: #f3d27a; }
 .fm-hov[hidden] { display: none; }
+.fm-catch .fm-ctw { position: relative; width: 220px; height: 220px; margin: 6px auto; border-radius: 50%; background: radial-gradient(circle, #a7d27a 0%, #6d9a3b 70%, #4f7a2a 100%); }
+.fm-ctg, .fm-ctr { position: absolute; left: 50%; top: 50%; border-radius: 50%; pointer-events: none; }
+.fm-ctg { width: 110px; height: 110px; margin: -55px 0 0 -55px; border: 9px solid rgba(243,210,122,.95); box-sizing: border-box; }
+.fm-ctr { width: 220px; height: 220px; margin: -110px 0 0 -110px; border: 3px solid #fff; transform: scale(var(--s, 1)); box-shadow: 0 0 6px rgba(0,0,0,.3); }
+.fm-cte { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); font-size: 64px; animation: fm-wig 0.6s ease-in-out infinite alternate; }
+@keyframes fm-wig { from { transform: translate(-50%, -50%) rotate(-6deg); } to { transform: translate(-50%, -54%) rotate(6deg); } }
+.fm-ctb { display: block; width: 100%; font-size: 18px; padding: 12px; }
+.fm-rar { font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 8px; margin-left: 6px; background: #e7dfc9; color: #5d4f37; }
+.fm-rar.r1 { background: #cfe8c0; color: #2f6b1f; } .fm-rar.r2 { background: #c9dcf5; color: #1f4f8f; } .fm-rar.r3 { background: #f6dc8a; color: #7a5200; }
+.fm-alb { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 6px; }
+.fm-alb span { display: flex; flex-direction: column; align-items: center; background: #fffaf0; border-radius: 12px; padding: 6px 2px; border: 2px solid transparent; }
+.fm-alb span.r1 { border-color: #9fcf86; } .fm-alb span.r2 { border-color: #8fb3e6; } .fm-alb span.r3 { border-color: #e8c04a; }
+.fm-alb i { font-style: normal; font-size: 30px; }
+.fm-alb small { font-size: 11px; text-align: center; }
+.fm-alb span.no i { filter: brightness(0) opacity(.25); }
+.fm-wth { display: inline-flex; align-items: center; gap: 4px; background: rgba(255,250,235,.92); color: #2b2213; border-radius: 12px; padding: 4px 9px; font-size: 18px; box-shadow: 0 1px 4px rgba(0,0,0,.2); }
+.fm-wth small { font-size: 12px; }
+@media (max-width: 600px) { .fm-wth small { display: none; } }
 .fm-broken { background: #fde3d6; border-radius: 12px; padding: 8px 10px; margin-bottom: 8px; }
 .fm-broken p { margin: 0 0 6px; }
 .fm-hst { display: flex; gap: 8px; margin: 4px 0 8px; }

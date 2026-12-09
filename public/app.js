@@ -9,12 +9,13 @@
   const SH = window.Shop, SK = window.Skakavac, GB = window.Galeb, ZM = window.Zmija, KZ = window.Krizaljka;
   const SA = window.SahEngine, SAB = window.SahBot;
   const NZ = window.NizEngine, NZB = window.NizBot;
-  const engOf = k => k === 'treseta' ? T : k === 'poker' ? P : k === 'covjece' ? CJ : k === 'kviz' ? KV : k === 'sah' ? SA : k === 'niz' ? NZ : E;
-  const botOf = k => k === 'treseta' ? TB : k === 'poker' ? PB : k === 'covjece' ? CB : k === 'kviz' ? KVB : k === 'sah' ? SAB : k === 'niz' ? NZB : B;
+  const XO = window.XoEngine, XOB = window.XoBot;
+  const engOf = k => k === 'treseta' ? T : k === 'poker' ? P : k === 'covjece' ? CJ : k === 'kviz' ? KV : k === 'sah' ? SA : k === 'niz' ? NZ : k === 'xo' ? XO : E;
+  const botOf = k => k === 'treseta' ? TB : k === 'poker' ? PB : k === 'covjece' ? CB : k === 'kviz' ? KVB : k === 'sah' ? SAB : k === 'niz' ? NZB : k === 'xo' ? XOB : B;
   // u pokeru, Čovječe i kvizu svatko igra za sebe (i u četvero); "Chi fa meno" postoji samo za briškulu i trešetu
   const solo = k => k === 'poker' || k === 'covjece' || k === 'kviz' || duo(k);
   // igre samo za dvoje
-  function duo(k) { return k === 'sah' || k === 'niz'; }
+  function duo(k) { return k === 'sah' || k === 'niz' || k === 'xo'; }
   const hasLow = k => k === 'briskula' || k === 'treseta';
   // strana za brojanje pobjeda
   const sideOf = (kind, mode, p) => solo(kind) ? p : E.teamOf(mode, p);
@@ -26,15 +27,15 @@
   const LOW_NAME = 'Chi fa meno';
   const CJ_NAME = 'Čovječe ne ljuti se';
   const KV_NAME = 'Kviz ' + KV.NAME;
-  const KIND_NAMES = { briskula: 'Briškula', treseta: 'Trešeta', poker: 'Poker', turnir: 'Turnir', covjece: CJ_NAME, kviz: KV_NAME, sah: 'Šah', niz: 'Četiri u nizu', skok: SK.NAME, galeb: GB.NAME, zmija: ZM.NAME, kriz: 'Križaljka' };
-  const KINDS = [['briskula', 'Briškula'], ['treseta', 'Trešeta'], ['poker', 'Poker'], ['turnir', 'Turnir'], ['covjece', 'Čovječe'], ['kviz', 'Kviz'], ['sah', 'Šah'], ['niz', '4 u nizu']];
+  const KIND_NAMES = { briskula: 'Briškula', treseta: 'Trešeta', poker: 'Poker', turnir: 'Turnir', covjece: CJ_NAME, kviz: KV_NAME, sah: 'Šah', niz: 'Četiri u nizu', xo: 'Križić-kružić', skok: SK.NAME, galeb: GB.NAME, zmija: ZM.NAME, kriz: 'Križaljka' };
+  const KINDS = [['briskula', 'Briškula'], ['treseta', 'Trešeta'], ['poker', 'Poker'], ['turnir', 'Turnir'], ['covjece', 'Čovječe'], ['kviz', 'Kviz'], ['sah', 'Šah'], ['niz', '4 u nizu'], ['xo', 'Križić-kružić']];
   // izbornik ima i Skakavca, Galeba, Zmiju i Križaljku (igre za jednog, nema sobe ni botova)
   const MENU_KINDS = KINDS.concat([['skok', SK.NAME], ['galeb', GB.NAME], ['zmija', ZM.NAME], ['kriz', 'Križaljka']]);
   // ikone za mrežu izbora igre
-  const KIND_ICON = { briskula: '🃏', treseta: '🎴', poker: '♠️', turnir: '🏆', covjece: '🎲', kviz: '🧠', sah: '♟️', niz: '🔴', skok: '🦗', galeb: '🕊️', zmija: '🐍', kriz: '✏️' };
+  const KIND_ICON = { briskula: '🃏', treseta: '🎴', poker: '♠️', turnir: '🏆', covjece: '🎲', kviz: '🧠', sah: '♟️', niz: '🔴', xo: '❌', skok: '🦗', galeb: '🕊️', zmija: '🐍', kriz: '✏️' };
   const soloMenu = k => k === 'skok' || k === 'galeb' || k === 'zmija' || k === 'kriz';
   const LOWS = [[0, 'Obično'], [1, LOW_NAME]];
-  const kindLabel = (k, low) => (k === 'treseta' ? ' · Trešeta' : k === 'poker' ? ' · Poker' : k === 'covjece' ? ' · ' + CJ_NAME : k === 'kviz' ? ' · ' + KV_NAME : k === 'sah' ? ' · Šah' : k === 'niz' ? ' · Četiri u nizu' : '') + (low && hasLow(k) ? ' · ' + LOW_NAME : '');
+  const kindLabel = (k, low) => (k === 'treseta' ? ' · Trešeta' : k === 'poker' ? ' · Poker' : k === 'covjece' ? ' · ' + CJ_NAME : k === 'kviz' ? ' · ' + KV_NAME : k === 'sah' ? ' · Šah' : k === 'niz' ? ' · Četiri u nizu' : k === 'xo' ? ' · Križić-kružić' : '') + (low && hasLow(k) ? ' · ' + LOW_NAME : '');
   // naziv igre za prijatelje, pozive i sl., npr. "Trešeta · Chi fa meno"
   const whatName = (k, low) => k === 'turnir' ? 'Turnir' : (KIND_NAMES[k] || 'Briškula') + (low && hasLow(k) ? ' · ' + LOW_NAME : '');
   // u pokeru i Čovječe se u četvero ne igra u parovima
@@ -125,7 +126,7 @@
   // ---------- korisnički račun (obavezan: bez prijave se vidi samo ekran za prijavu/registraciju) ----------
   const acc = { user: null, friends: [], storage: null, err: '', tab: 'login', busy: false, hist: null, game: null, reset: null };
   const loggedIn = () => !!acc.user;
-  const STAT_ROWS = [['briskula', 'Briškula'], ['briskula_meno', 'Briškula · ' + LOW_NAME], ['treseta', 'Trešeta'], ['treseta_meno', 'Trešeta · ' + LOW_NAME], ['poker', 'Poker'], ['turnir', 'Turnir'], ['covjece', CJ_NAME], ['kviz', KV_NAME], ['sah', 'Šah'], ['niz', 'Četiri u nizu']];
+  const STAT_ROWS = [['briskula', 'Briškula'], ['briskula_meno', 'Briškula · ' + LOW_NAME], ['treseta', 'Trešeta'], ['treseta_meno', 'Trešeta · ' + LOW_NAME], ['poker', 'Poker'], ['turnir', 'Turnir'], ['covjece', CJ_NAME], ['kviz', KV_NAME], ['sah', 'Šah'], ['niz', 'Četiri u nizu'], ['xo', 'Križić-kružić']];
   let profSent = '', profTimer = null;
   // profDirty (u pregledniku): ime/avatar promijenjeni na ovom uređaju, a server ih još nije potvrdio.
   // Tada pri ponovnom spajanju vrijedi ime s ovog uređaja; inače uvijek ono s računa (da stari uređaj ne vrati staro ime).
@@ -396,7 +397,7 @@
       else if (st.phase === 'play' && st.turn !== 0) this.timer = setTimeout(() => {
         const c = this.B.choose(this.E.viewFor(st, st.turn), this.level);
         this.E.play(st, st.turn, c); this.emit(); this.schedule();
-      }, this.kind === 'treseta' ? 400 + Math.random() * 300 : pk ? 700 + Math.random() * 600 : cj ? 450 + Math.random() * 250 : this.kind === 'sah' ? 250 + Math.random() * 300 : this.kind === 'niz' ? 450 + Math.random() * 350 : 650 + Math.random() * 450);
+      }, this.kind === 'treseta' ? 400 + Math.random() * 300 : pk ? 700 + Math.random() * 600 : cj ? 450 + Math.random() * 250 : this.kind === 'sah' ? 250 + Math.random() * 300 : this.kind === 'niz' || this.kind === 'xo' ? 450 + Math.random() * 350 : 650 + Math.random() * 450);
     }
     play(c) { if (this.E.play(this.st, 0, c)) { this.emit(); this.schedule(); } }
     next() {
@@ -510,6 +511,7 @@
       else if (g.kind === 'covjece' && og.kind === 'covjece') cjSound(g, og);
       else if (g.kind === 'sah' && og.kind === 'sah') sahSound(g, og);
       else if (g.kind === 'niz' && og.kind === 'niz') nizSound(g, og);
+      else if (g.kind === 'xo' && og.kind === 'xo') nizSound(g, og);
       else if (g.trick.length > og.trick.length || (g.kind === 'poker' && g.log && og.log && g.trickNo > og.trickNo && g.log.length && g.log[g.log.length - 1].p >= 0)) sfx.play();
       if (g.phase === 'play' && g.turn === g.you && !(og.phase === 'play' && og.turn === og.you)) sfx.turn();
       if (g.phase === 'over' && og.phase !== 'over') setTimeout(() => sfx.win(), 200);
@@ -530,7 +532,7 @@
     const b = document.getElementById('liveBtn'); if (b) b.innerHTML = liveBtnHtml();
     if (modal === 'live') renderModal();
   }
-  const liveIcon = k => ({ briskula: '🃏', treseta: '🂡', poker: '♠️', turnir: '🏆', covjece: '🎲', kviz: '❓', sah: '♞', niz: '🔴' }[k] || '🃏');
+  const liveIcon = k => ({ briskula: '🃏', treseta: '🂡', poker: '♠️', turnir: '🏆', covjece: '🎲', kviz: '❓', sah: '♞', niz: '🔴', xo: '❌' }[k] || '🃏');
   function liveAgo(t) { const m = Math.floor((Date.now() - t) / 60000); return m < 1 ? 'upravo počela' : 'traje ' + m + ' min'; }
   function liveHtml() {
     const gs = live.games;
@@ -1058,6 +1060,7 @@
     poker: 'Poker (Texas Hold\'em) s običnim kartama (52 karte): 2 karte u ruci, 5 na stolu, ulaže se žetonima. Pobjeđuje tko pokupi sve žetone. Prijavljenima se žetoni pamte na računu.',
     covjece: CJ_NAME + ': društvena igra s kockom. Svatko ima 4 figure, iz kućice se izlazi šesticom, a tko stane na tuđu figuru, vraća je u kućicu. Pobjeđuje tko prvi dovede sve figure u cilj.',
     sah: 'Šah: klasična igra za dvoje, po svim pravilima (rokada, en passant, promocija, pat, remi). Online se igra sa šahovskim satom, a protiv botova bez sata.',
+    xo: 'Križić-kružić: igra za dvoje na ploči 3 × 3. Naizmjence upisujete križić i kružić, a pobjeđuje tko prvi složi tri svoja znaka u red, stupac ili dijagonalu.',
     niz: 'Četiri u nizu: igra za dvoje na uspravnoj ploči sa 7 stupaca. Naizmjence ubacujete žetone, a pobjeđuje tko prvi složi četiri svoja u nizu – vodoravno, okomito ili dijagonalno.',
     skok: SK.NAME + ': skači s grančice na grančicu sve više prema nebu. Ekran se diže sve brže, a tko se zaleti i preskoči više katova odjednom, slaže kombo i dobiva puno više bodova.',
     galeb: GB.NAME + ': galeb leti iznad luke, a dodirom zamahne krilima. Proleti kroz procjep između jarbola brodova i tereta na dizalicama, hvataj ribe i ne diraj more. Što dalje letiš, to je brže.',
@@ -1224,6 +1227,7 @@
         : r.kind === 'covjece' ? `<p class="muted">Igra se <b>${CJ_NAME}</b>: svatko za sebe, pobjeđuje tko prvi dovede sve 4 figure u cilj.</p>`
         : r.kind === 'sah' ? `<p class="muted">Igra se <b>šah</b>, jedan na jedan. Boje se izmjenjuju svake partije.</p>`
         : r.kind === 'niz' ? `<p class="muted">Igra se <b>Četiri u nizu</b>, jedan na jedan. Boje (i tko počinje) se izmjenjuju svake partije.</p>`
+        : r.kind === 'xo' ? `<p class="muted">Igra se <b>Križić-kružić</b>, jedan na jedan. Križić igra prvi, a znakovi se izmjenjuju svake partije.</p>`
         : r.kind === 'kviz' ? `<p class="muted">Igra se <b>${KV_NAME}</b>: ${KV.ROUNDS * KV.PER_ROUND} pitanja, svi odgovaraju u isto vrijeme, brži točan odgovor nosi više bodova.</p>`
         : r.kind === 'treseta' ? `<p class="muted">Igra se <b>trešeta</b>${r.low ? ' ' + LOW_NAME + ' (pobjeđuje tko ima manje)' : r.akuze === false ? ' bez akužanja' : ''} do ${r.target} bodova.</p>`
         : r.low ? `<p class="muted">Igra se <b>${LOW_NAME}</b>: pobjeđuje tko skupi manje bodova.</p>` : ''}
@@ -1242,7 +1246,7 @@
     const sh = $app.querySelector('#share');
     if (sh) sh.onclick = async () => {
       const url = link();
-      if (navigator.share) { try { await navigator.share({ title: 'Shuffle', text: (r.tour ? 'Dođi na turnir (briškula, trešeta, chi fa meno)' : (r.kind === 'sah' ? 'Dođi na partiju šaha' : r.kind === 'covjece' || r.kind === 'kviz' || r.kind === 'niz' ? 'Dođi igrati ' + KIND_NAMES[r.kind] : 'Dođi na partiju ' + ({ treseta: 'trešete', poker: 'pokera' }[r.kind] || 'briškule'))) + '! Kod: ' + r.code, url }); return; } catch { } }
+      if (navigator.share) { try { await navigator.share({ title: 'Shuffle', text: (r.tour ? 'Dođi na turnir (briškula, trešeta, chi fa meno)' : (r.kind === 'sah' ? 'Dođi na partiju šaha' : r.kind === 'covjece' || r.kind === 'kviz' || r.kind === 'niz' || r.kind === 'xo' ? 'Dođi igrati ' + KIND_NAMES[r.kind] : 'Dođi na partiju ' + ({ treseta: 'trešete', poker: 'pokera' }[r.kind] || 'briškule'))) + '! Kod: ' + r.code, url }); return; } catch { } }
       try { await navigator.clipboard.writeText(url); toast('Link kopiran'); } catch { toast(url); }
     };
     $app.querySelectorAll('[data-seat]').forEach(b => b.onclick = () => ctrl.send({ type: 'seat', seat: +b.dataset.seat }));
@@ -1346,6 +1350,7 @@
     if (room.game.kind === 'covjece') return renderCovjece();
     if (room.game.kind === 'sah') return renderSah();
     if (room.game.kind === 'niz') return renderNiz();
+    if (room.game.kind === 'xo') return renderXo();
     if (room.game.kind === 'kviz') return renderKviz();
     const r = room, g = r.game;
     // gledatelj: stol se crta s 1. mjesta (dolje), ali bez karata i bez "Ti"
@@ -2360,6 +2365,156 @@
         <li>Pobjeđuje tko prvi složi <b>četiri svoja žetona u nizu</b>: vodoravno, okomito ili dijagonalno.</li>
         <li>Kad se ploča napuni, a nitko nije složio niz, partija je <b>neriješena</b>.</li>
         <li>Pazi na protivnika: ako ima tri u nizu i slobodno mjesto do njih, moraš ga blokirati.</li>
+        <li>Gumb „Predaj” odmah završava partiju porazom. U online sobi izlazak iz partije također znači predaju, a tko ne odigra na vrijeme, gubi.</li>
+      </ul>
+      <button id="close" style="width:100%">Zatvori</button></div>`;
+  }
+
+  // ---------- Križić-kružić (3 × 3, za dvoje) ----------
+  const XO_NAME = 'Križić-kružić';
+  const xoPrev = { n: -1 }; // zadnji prikazani potez (za animaciju crtanja znaka)
+  // znak: boja 0 = križić, 1 = kružić (SVG, da izgleda isto na svim uređajima)
+  const xoMark = (c, cls) => c === 0
+    ? `<svg class="xo-m x${cls ? ' ' + cls : ''}" viewBox="0 0 100 100" aria-label="križić"><path pathLength="1" d="M22 22 L78 78"/><path pathLength="1" d="M78 22 L22 78"/></svg>`
+    : `<svg class="xo-m o${cls ? ' ' + cls : ''}" viewBox="0 0 100 100" aria-label="kružić"><circle pathLength="1" cx="50" cy="50" r="29"/></svg>`;
+  function xoBoardHtml(g, opts) {
+    opts = opts || {};
+    const L = opts.legal || [];
+    let cells = '';
+    for (let s = 0; s < XO.CELLS; s++) {
+      const v = g.board[s], can = L.includes(String(s));
+      const cls = ['xo-cell'];
+      if (can) cls.push('can');
+      if (g.line && g.line.includes(s)) cls.push('win');
+      const mark = v >= 0 ? xoMark(g.players[v].color, (g.last && g.last.s === s ? 'last' : '') + (opts.anim && g.last && g.last.s === s ? ' draw' : '')) : '';
+      cells += opts.mini ? `<div class="${cls.join(' ')}">${mark}</div>`
+        : `<button class="${cls.join(' ')}" data-cell="${s}" ${can ? '' : 'tabindex="-1"'} aria-label="Polje ${s + 1}">${mark}${can && opts.me != null && opts.me >= 0 ? `<span class="xo-ghost">${xoMark(g.players[opts.me].color)}</span>` : ''}</button>`;
+    }
+    return `<div class="xo-board${opts.mini ? ' mini' : ''}${opts.my ? ' my' : ''}">${cells}</div>`;
+  }
+  function xoReason(g, nm) {
+    const res = g.result;
+    if (!res) return '';
+    if (res.forfeit != null) return `${nm(res.forfeit)} ${res.forfeit === g.you ? 'nisi odigrao/la' : 'nije odigrao/la'} na vrijeme.`;
+    if (res.draw) return 'Ploča je puna, a nitko nije složio tri u redu – neriješeno.';
+    const w = res.winners[0], l = 1 - w;
+    if (res.reason === 'predaja') return `${nm(l)} ${l === g.you ? 'si predao/la' : 'predaje'} partiju.`;
+    return `${nm(w)} ${w === g.you ? 'si složio/la' : 'slaže'} tri u redu!`;
+  }
+  function renderXo() {
+    const r = room, g = r.game, me = g.you, spec = me < 0;
+    const now = Date.now();
+    const { bubbles, sysMsg } = gameBubbles(r, now);
+    const bubble = p => bubbles[p] ? `<div class="bubble ${bubbles[p].chat ? 'chatb' : ''}">${esc(bubbles[p].text)}</div>` : '';
+    const top = spec ? 1 - g.first : 1 - me, bot = 1 - top;
+    const L = g.legal || [];
+    const myTurn = !spec && g.phase === 'play' && g.turn === me;
+    if (g.phase !== 'over' && sahUI.hideRes) sahUI.hideRes = null;
+    const anim = g.last && xoPrev.n !== g.last.n && g.last.n === g.n;
+    xoPrev.n = g.last ? g.last.n : -1;
+    const plate = p => {
+      const pl = g.players[p], seat = r.seats[p] || { name: pl.name };
+      const off = seat && !seat.bot && seat.connected === false;
+      const turn = g.phase === 'play' && g.turn === p;
+      return `<div class="sah-pl ${p === bot ? 'sah-dn' : 'sah-up'}">
+        ${avWrap(seat, turn ? 'turn' : '', bubble(p) + turnRing(r, g, p))}
+        <div class="sah-pi"><div class="nameplate ${turn ? 'turn' : ''}"><span class="xo-dot">${xoMark(pl.color)}</span><span class="nm">${p === me ? 'Ti' : esc(pl.name)}</span>${off ? ' <span class="off">⚠</span>' : ''}</div>
+          <div class="nz-cnt muted">${XO.COLOR_NAMES[pl.color]}${p === g.first ? ' · igra prvi' : ''}</div></div>
+      </div>`;
+    };
+    const nm = p => p === me ? 'Ti' : esc(g.players[p].name);
+    let status = '';
+    if (g.phase === 'play') {
+      if (spec) status = `Na potezu: ${esc(g.players[g.turn].name)} (${XO.COLOR_NAMES[g.players[g.turn].color].toLowerCase()})`;
+      else status = myTurn ? (g.n ? 'Na potezu si: odaberi polje' : 'Ti igraš prvi: odaberi polje') : esc(g.players[g.turn].name) + (g.players[g.turn].bot ? ' razmišlja…' : ' je na potezu…');
+      if (r.turnDeadline && myTurn) status += ` · ⏱ <b class="ttn" data-dl="${r.turnDeadline}">${Math.max(0, Math.ceil((r.turnDeadline - now) / 1000))}</b> s`;
+    } else if (g.phase === 'over') status = xoReason(g, nm);
+    if (sysMsg) status = esc(sysMsg.text);
+    let tally = '';
+    if (!spec && r.wins && r.wins.some(x => x)) tally = ` · ${r.wins[me] || 0}:${r.wins[1 - me] || 0}`;
+    const btns = spec ? '' : g.phase === 'play' ? '<button class="ghost small" id="xoRes">🏳 Predaj</button>' : '<button class="small" id="xoShowRes">Rezultat</button>';
+    const sigs = spec || g.phase === 'over' ? '' : `<div class="signals">${['👍', '😮', '🤔', '😂', '😤', '🤝'].map(t => `<button class="ghost" data-sig="${t}">${t}</button>`).join('')}</div>`;
+    $app.innerHTML = `
+      <div class="topbar">
+        <button class="ghost small" id="leave">←</button>
+        <div class="mid">${XO_NAME}${r.code ? ' · ' + esc(r.code) : ' · ' + LEVEL_NAMES[r.level]}${tally}${watchTag(r)}</div>
+        ${chatBtn()}
+        <button class="ghost small" id="menuBtn">⚙</button>
+      </div>
+      ${specBar(r)}
+      <div class="sah nz xo">
+        <div class="sah-main">
+          ${plate(top)}
+          <div class="xo-bw">${xoBoardHtml(g, { legal: myTurn ? L : [], my: myTurn, me, anim })}</div>
+          ${plate(bot)}
+        </div>
+        <div class="sah-side">
+          <div class="sah-status">${status}</div>
+          <div class="sah-btns">${btns}</div>
+          ${sigs}
+        </div>
+      </div>`;
+    $app.querySelector('#leave').onclick = () => { if (spec || g.phase === 'over' || confirmLeave()) leave(); };
+    bindSpecBar();
+    $app.querySelector('#menuBtn').onclick = () => { modal = 'settings'; render(); };
+    bindChatBtn();
+    renderXo.busy = false;
+    $app.querySelectorAll('.xo-cell.can').forEach(b => b.onclick = () => { if (!renderXo.busy) { renderXo.busy = true; ctrl.play(b.dataset.cell); } });
+    const rs = $app.querySelector('#xoRes'); if (rs) rs.onclick = () => { if (window.confirm('Predati partiju? Protivnik pobjeđuje.')) ctrl.play('resign'); };
+    const sr = $app.querySelector('#xoShowRes'); if (sr) sr.onclick = () => { sahUI.hideRes = null; render(); };
+    $app.querySelectorAll('[data-sig]').forEach(b => b.onclick = () => {
+      const k = Date.now(); if (k - (renderGame.lastSig || 0) < 1500) return; renderGame.lastSig = k;
+      ctrl.signal(b.dataset.sig, false);
+    });
+    clearTimeout(renderGame.bt);
+    if (Object.keys(bubbles).length || sysMsg) renderGame.bt = setTimeout(() => render(), 4100);
+  }
+  // tipkovnica: 1–9 kao na brojčaniku (7 8 9 gore, 1 2 3 dolje)
+  const XO_KEYS = { 7: 0, 8: 1, 9: 2, 4: 3, 5: 4, 6: 5, 1: 6, 2: 7, 3: 8 };
+  document.addEventListener('keydown', e => {
+    const g = room && room.game;
+    if (!g || g.kind !== 'xo' || modal || !ctrl || e.repeat || renderXo.busy) return;
+    if (e.target && /^(INPUT|TEXTAREA)$/.test(e.target.tagName)) return;
+    const s = XO_KEYS[e.key];
+    if (s != null && (g.legal || []).includes(String(s))) { renderXo.busy = true; ctrl.play(String(s)); }
+  });
+  function xoResultHtml() {
+    const r = room, g = r.game, res = g.result, me = g.you;
+    const nm = p => p === me ? 'Ti' : esc(g.players[p].name);
+    const title = res.draw ? 'Neriješeno' : res.winners[0] === me ? 'Pobijedio/la si!' : me >= 0 ? 'Izgubio/la si' : esc(g.players[res.winners[0]].name) + ' pobjeđuje';
+    const tally = r.seats.map((s, i) => esc(seatNm(r, i)) + ' ' + (r.wins[i] || 0)).join(' : ');
+    const canRestart = r.local || r.host;
+    return `<div class="result-big">${title}</div>
+      <p style="text-align:center">${xoReason(g, nm)}</p>
+      <p class="muted" style="text-align:center">${g.players.map(p => `${esc(p.name)} (${XO.COLOR_NAMES[p.color].toLowerCase()})`).join(' – ')}</p>
+      <p class="muted" style="text-align:center">Pobjede u ovoj sobi: ${tally}</p>
+      ${againHtml(r, canRestart)}
+      <div class="row" style="margin-top:8px"><button class="ghost" id="sahBoard">Pogledaj ploču</button>${!r.local && r.host ? '<button class="ghost" id="lobby">Natrag u sobu</button>' : ''}<button class="ghost" id="out">Izlaz</button></div>`;
+  }
+  // povijest: potezi se ponovno odigraju da se vidi završna ploča
+  function xoLogHtml(g) {
+    const st = XO.newGame(2, { dealer: 0 });
+    const nm = p => p >= 0 && g.players[p] ? esc(g.players[p].name) : '?';
+    let txt = '', end = '';
+    for (const x of g.moves || []) {
+      if (x.c === 'resign') { end = nm(x.p) + ' predaje.'; continue; }
+      st.turn = x.p; // tko je igrao prvi, piše u zapisu
+      if (!st.n) { st.first = x.p; st.players.forEach((pl, i) => { pl.color = i === x.p ? 0 : 1; }); }
+      if (!XO.play(st, x.p, x.c)) continue;
+      txt += `<span><span class="xo-dot">${xoMark(st.players[x.p].color)}</span>${+x.c + 1}</span>`;
+    }
+    if (st.result && !end) end = st.result.draw ? 'Ploča je puna – neriješeno.' : nm(st.result.winners[0]) + ' slaže tri u redu.';
+    return `<div class="sah-moves log nz-log">${txt || '<span class="muted">Nema poteza.</span>'}</div>${end ? `<div class="ll muted">${end}</div>` : ''}
+      ${xoBoardHtml(st, { mini: true })}`;
+  }
+  function xoRulesHtml() {
+    return `<div class="rules"><h2>${XO_NAME}</h2>
+      <p>Igraju dvoje: jedan je <b>križić</b> (✕), drugi <b>kružić</b> (◯). Ploča ima 3 × 3 polja. Križić igra prvi, a u sobi i protiv botova znakovi (i tko počinje) se izmjenjuju svake partije.</p>
+      <ul>
+        <li>Na potezu klikneš (dodirneš) prazno polje i u njega se upiše tvoj znak. Na računalu možeš i tipkama 1–9 (raspored kao na brojčaniku: 7 8 9 je gornji red).</li>
+        <li>Pobjeđuje tko prvi složi <b>tri svoja znaka u red</b>: vodoravno, okomito ili dijagonalno.</li>
+        <li>Kad se svih 9 polja popuni, a nitko nije složio tri u redu, partija je <b>neriješena</b>.</li>
+        <li>Teški bot igra savršeno, pa ga se ne može pobijediti, samo izvući neriješeno. Probaj!</li>
         <li>Gumb „Predaj” odmah završava partiju porazom. U online sobi izlazak iz partije također znači predaju, a tko ne odigra na vrijeme, gubi.</li>
       </ul>
       <button id="close" style="width:100%">Zatvori</button></div>`;
@@ -3436,6 +3591,7 @@
       }
     } else if (g.kind === 'sah') body = sahLogHtml(g);
     else if (g.kind === 'niz') body = nizLogHtml(g);
+    else if (g.kind === 'xo') body = xoLogHtml(g);
     else if (g.kind === 'kviz') {
       (g.qs || []).forEach((q, qi) => {
         const ans = g.moves.filter(x => x.q === qi);
@@ -3683,7 +3839,7 @@
       <div class="lasttrick">${g.lastTrick.cards.map(t => `<div style="text-align:center"><div class="card">${Art.face(t.card)}</div><div class="muted">${esc(g.players[t.p].name)}</div></div>`).join('')}</div>
       <p style="text-align:center">Nosi: <b>${esc(g.players[g.lastTrick.winner].name)}</b>${room.local ? ` (+${ptsText(g, g.lastTrick.points)})` : ''}${g.lastTrick.last ? ' · zadnji štih' : ''}</p>
       <button id="close" style="width:100%">Zatvori</button>`;
-    else if (g && g.phase === 'over') html = g.kind === 'poker' ? pokerResultHtml() : g.kind === 'covjece' ? covjeceResultHtml() : g.kind === 'sah' ? (sahUI.hideRes === g ? '' : sahResultHtml()) : g.kind === 'niz' ? (sahUI.hideRes === g ? '' : nizResultHtml()) : g.kind === 'kviz' ? kvizResultHtml() : g.kind === 'treseta' ? tresetaResultHtml() : resultHtml();
+    else if (g && g.phase === 'over') html = g.kind === 'poker' ? pokerResultHtml() : g.kind === 'covjece' ? covjeceResultHtml() : g.kind === 'sah' ? (sahUI.hideRes === g ? '' : sahResultHtml()) : g.kind === 'niz' ? (sahUI.hideRes === g ? '' : nizResultHtml()) : g.kind === 'xo' ? (sahUI.hideRes === g ? '' : xoResultHtml()) : g.kind === 'kviz' ? kvizResultHtml() : g.kind === 'treseta' ? tresetaResultHtml() : resultHtml();
     else if (g && g.phase === 'hand') html = g.kind === 'poker' ? pokerHandHtml() : handEndHtml();
     if (!html) { if (el) el.remove(); return; }
     if (!el) { el = document.createElement('div'); el.id = 'overlay'; el.className = 'overlay'; document.body.appendChild(el); }
@@ -3828,6 +3984,7 @@
     if (rk === 'covjece') return covjeceRulesHtml();
     if (rk === 'sah') return sahRulesHtml();
     if (rk === 'niz') return nizRulesHtml();
+    if (rk === 'xo') return xoRulesHtml();
     if (rk === 'kviz') return kvizRulesHtml();
     if (rk === 'turnir') return `<div class="rules"><h2>Turnir</h2><p>${KIND_DESC.turnir}</p>
       <p>Na kraju pobjeđuje tko ima najviše bodova; ako je izjednačeno, odlučuje bolji plasman u zadnjoj igri (chi fa meno).</p>

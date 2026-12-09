@@ -85,7 +85,7 @@ function handStart(g) {
 /** početak bilježenja partije */
 function begin(g) {
   MOVES.set(g, []);
-  if (g.kind !== 'kviz' && g.kind !== 'covjece' && g.kind !== 'sah' && g.kind !== 'niz') handStart(g);
+  if (g.kind !== 'kviz' && g.kind !== 'covjece' && g.kind !== 'sah' && g.kind !== 'niz' && g.kind !== 'xo') handStart(g);
   if (g.kind === 'poker') addLog(g, g.log);
 }
 

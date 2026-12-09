@@ -7328,11 +7328,9 @@
     'dom|Mladen Grdović|Ja ću doći s pismom||pruži mi svoju ruku, a vitrovi nek’ se|tuku|smire|igraju|bore',
     'dom|Mladen Grdović i Bepo Matešić|Za ljubav ja dao bi sve||sve za ljubav što triba je: žena, čovik i|more|vino|kuća|barka',
     'dom|Parni valjak|Zagreb ima isti pozivni||Još se sjećam onog vremena, tvojih ruku oko moga|ramena|vrata|struka|lica',
-    'dom|Parni valjak|Povratak ratnika||manje znače riječi od tvog|dodira|pogleda|osmijeha|glasa',
     'dom|Prljavo kazalište|Laku noć tebi, Zagrebe||Sto koraka tu od Save ja gubim sve|dane|noći|snove|riječi',
     'dom|Prljavo kazalište|Oprostio mi Bog, mogla bi i ti||kosu svoju mažem vinom, mirisnim|uljima|travama|cvijećem|vodama',
     'dom|Film|Njeno ime je tajna||Pijan sam od ljubavi, od tog slatkog|vina|poljupca|sna|mirisa',
-    'dom|Gibonni|Šta će meni moja dica reć||imaš čime da me satjeraš u|kut|zid|grob|more',
     'dom|Gibonni|Libar||sve moje šarene perle na|dar|stol|pijesak|dlan',
     'dom|Severina|Mala je dala||Sunce peče, Mare i ja pijemo|kavu|vino|čaj|sok',
     'dom|Severina|Prijateljice||hej, sve smo mi kao ptice|selice|rugalice|pjevice|grlice',
@@ -7461,7 +7459,6 @@
     'dom|Severina|Grad bez ljudi||Vidjela sam grad bez ljudi, pobjednika kako|gubi|pada|plače|bježi',
     'dom|Severina|Brad Pitt||Zrak između nas je zapaljivi|gas|plin|dim|žar',
     'dom|Gibonni|Činim pravu stvar||Možda se jednom rodi|nada|ljubav|sreća|pjesma',
-    'dom|Gibonni|Žeđam||Tražim previše od ovih žica da ti svaka nota|pristaje|odgovara|pripada|ostaje',
     'dom|Petar Grašo|Moje zlato||Skupa smo se smijali, skupa plakali|bez stida|bez riječi|do zore|bez straha',
     'dom|Parni valjak|Sve još miriše na nju||Ne pitaj me noćas ništa, pusti me|da šutim|da spavam|da odem|da pijem',
     'dom|Parni valjak|Sve još miriše na nju||U mojim venama još je njenog|otrova|mirisa|vina|daha',
@@ -7838,6 +7835,13 @@
     'dom|Tifa|Ne pitaj me|1988|Ne pitaj me čemu sjeta u osmjesima|mojim|tvojim|našim|tužnim',
     'dom|Oliver Mandić|Osloni se na mene|1981|Kad dođu teški dani i napuste te|svi|ljudi|drugovi|snovi',
     'dom|Prljavo kazalište|Lupi petama|1993|jedva čekam, prijatelji, sve vas da|zagrlim|vidim|čujem|pozovem',
+    // prijedlog #31/#32: poznati domaći hitovi (stihovi provjereni na lyrics.iztok.org)
+    'dom|Neno Belan|Dotakni me usnama||Dotakni me usnama, još voli me|pjesmama|riječima|očima|nježnostima',
+    'dom|ET|Ne daj mi da||Ne daj mi da, ne daj mi da, da ti još jednom sve|oprostim ja|zaboravim ja|priznam ja|vjerujem ja',
+    'dom|Ivana Banfić|Neću||Neću, neću doći kući sve do jutra, nek te muči|ljubomora|savjest tvoja|tuga moja|nesanica',
+    'dom|Josipa Lisac|Ti znaš||Ja samo hoću ruke, ja trebam nas, ja samo hoću|tebe|mir|sebe|sreću',
+    'dom|Plavi orkestar|Ako su to samo bile laži||Ako su to samo bile laži, lažimo se bar još|malo|jednom|danas|noćas',
+    'dom|Colonia|Sve oko mene je grijeh||Sve oko mene je grijeh, vrijeme je, morat ću poć’, kao Atlantida tonem u|noć|more|san|tamu',
   ];
   // na pisanje: 'podrijetlo|izvođač|pjesma|godina|stih (može sadržavati …)|odgovor|drugi prihvaćeni…'
   const STIH_W = [
@@ -7851,9 +7855,7 @@
     'dom|Oliver Dragojević|Baška voda||želja me vuče i nosi me|val',
     'dom|Mišo Kovač|Jedan dan života||nisam s vama jer sutra umrijet ću|mlad',
     'dom|Mladen Grdović i Bepo Matešić|Nije u šoldima sve||Nosi me olujno more, grize me|sol',
-    'dom|Parni valjak|Dođi||ispred mog prozora drvo divljeg|kestena',
     'dom|Prljavo kazalište|Kiše jesenje||Kroz moje prazne džepove vjetrovi mi|prolaze',
-    'dom|Gibonni|Šta će meni moja dica reć||ja te samo jasno vidim|ovaj put',
     'ist|Tony Cetinski|Ja sam zaljubljen||Kad te vidim kiša|prestane',
     'ist|Alen Vitasović|Da se ne zatare||Zakantajmo po starinsku, trajna nina|nena',
     // prijedlozi #17 i #19 (v2.3.0): više pitanja na pisanje da se ne ponavljaju
@@ -7960,6 +7962,11 @@
     'dom|Zabranjeno pušenje|Zenica blues|1984|U Zenicu kada pođem ja, prati me pet, šest|drotova',
     'dom|Mišo Kovač|Proplakat će zora|1976|Na tvojoj ruci prsten, u tvome oku|suze',
     'dom|Bajaga i Instruktori|Ruski voz|1985|Voz pospani, voz za|Harkov',
+    // prijedlog #31/#32: poznati domaći hitovi (stihovi provjereni na lyrics.iztok.org)
+    'dom|ET|Ne daj mi da||jedno za drugo nismo|rođeni',
+    'dom|Ivana Banfić|Neću||hoću, hoću cijele noći|ludovati',
+    'dom|Colonia|Sve oko mene je grijeh||Kao Atlantida tonem u|noć',
+    'dom|Neno Belan|Dotakni me usnama||Dotakni me usnama, još voli me|pjesmama',
   ];
 
   // pitanja na pisanje: 'Pitanje|odgovor (kako se prikazuje)|drugi prihvaćeni odgovori…'
@@ -9171,7 +9178,9 @@
   });
   STIH_W.forEach((s, i) => {
     const [org, a, n, y, f, ...acc] = s.split('|');
-    ALL.push({ id: 'sti:w' + i, cat: 'sti', type: 'w', text: stihText(f, 'Upiši što nedostaje'), answer: acc[0], accept: acc, org, song: { a, s: n, y } });
+    // cijeli stih: u igri se (prijedlog #32) svaki put izostavi druga riječ, da se odgovori ne ponavljaju
+    const full = f.includes('…') ? f.replace('…', acc[0]) : f + ' ' + acc[0];
+    ALL.push({ id: 'sti:w' + i, cat: 'sti', type: 'w', text: stihText(f, 'Upiši što nedostaje'), answer: acc[0], accept: acc, org, song: { a, s: n, y }, full });
   });
   return { CATS, ALL };
 });

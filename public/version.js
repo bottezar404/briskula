@@ -7,6 +7,7 @@
 // test/version.js provjerava da se broj slaže s package.json.
 (function () {
   const NOTES = [
+    { v: '2.15.0', d: '2026-12-09', t: 'Dodana Pravila privatnosti i Uvjeti korištenja (poveznice na dnu izbornika), a kod novog računa potvrđuješ da imaš 16+ godina.' },
     { v: '2.14.0', d: '2026-12-09', t: 'Nova igra: Križić-kružić! Igraj online s prijateljem ili protiv bota (teški bot nikad ne gubi).' },
     { v: '2.13.1', d: '2026-12-09', t: 'Nastavi stihove: kod pisanja se svaki put traži druga riječ, novi domaći hitovi, a manje poznate pjesme su izbačene.' },
     { v: '2.13.0', d: '2026-12-09', t: 'Nastavi stihove: 308 novih stihova iz poznatih domaćih i stranih pjesama (Čolić, Bajaga, Doris, Queen, ABBA, U2, Adele…).' },

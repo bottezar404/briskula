@@ -40,7 +40,7 @@ const uniq = 'p' + Date.now().toString(36).slice(-6);
   console.log('gost ne može ništa ok');
 
   // registracija: odmah se može igrati
-  g.send({ type: 'register', uname: 'ana_' + uniq, pass: 'tajna123' });
+  g.send({ type: 'register', agree: true, uname: 'ana_' + uniq, pass: 'tajna123' });
   const auth = await g.until(m => m.type === 'auth');
   await g.until(m => m.type === 'account' && m.user);
   g.send({ type: 'create', mode: 2, kind: 'briskula' });

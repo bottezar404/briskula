@@ -10,7 +10,7 @@ const get = (port, p, host) => new Promise((res, rej) => {
 (async () => {
   await new Promise(r => server.listening ? r() : server.on('listening', r));
   const port = server.address().port;
-  for (const p of ['/', '/app.js', '/sw.js', '/nema-me', '/health']) {
+  for (const p of ['/', '/app.js', '/sw.js', '/nema-me', '/health', '/privatnost.html', '/uvjeti.html']) {
     const r = await get(port, p);
     assert.strictEqual(r.statusCode, 200, p);
     const h = r.headers, csp = h['content-security-policy'] || '';
@@ -28,6 +28,14 @@ const get = (port, p, host) => new Promise((res, rej) => {
   const mal = await get(port, '/%E0%A4%A');
   assert.strictEqual(mal.statusCode, 400);
   assert.strictEqual((await get(port, '/health')).statusCode, 200, 'server živ nakon neispravnog URL-a');
+  // pravila privatnosti i uvjeti: zasebne stranice bez skripti (CSP), povezane jedna s drugom
+  const fs = require('fs'), path = require('path');
+  for (const f of ['privatnost.html', 'uvjeti.html']) {
+    const html = fs.readFileSync(path.join(__dirname, '..', 'public', f), 'utf8');
+    assert.ok(!/<script|\son\w+=/i.test(html), f + ' bez skripti');
+    assert.ok(html.includes(f === 'uvjeti.html' ? '/privatnost.html' : '/uvjeti.html'), f + ' vodi na drugu stranicu');
+  }
+  assert.ok(/16 ili više godina/.test(fs.readFileSync(path.join(__dirname, '..', 'public', 'app.js'), 'utf8')), 'kvačica 16+ kod registracije');
   console.log('sigurnosna zaglavlja ok');
   server.close(); process.exit(0);
 })().catch(e => { console.error(e); process.exit(1); });

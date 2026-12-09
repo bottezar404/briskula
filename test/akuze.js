@@ -41,7 +41,7 @@ function client(port, name) {
   const uniq = 'a' + Date.now().toString(36).slice(-6);
   const a = client(port, 'Ana'), b = client(port, 'Bruno');
   await Promise.all([a.open, b.open]);
-  const reg = async (c, u) => { c.send({ type: 'register', uname: u, pass: 'tajna123' }); await c.until(m => m.type === 'auth'); await c.until(m => m.type === 'account' && m.user); };
+  const reg = async (c, u) => { c.send({ type: 'register', agree: true, uname: u, pass: 'tajna123' }); await c.until(m => m.type === 'auth'); await c.until(m => m.type === 'account' && m.user); };
   await reg(a, 'ana_' + uniq); await reg(b, 'bruno_' + uniq);
 
   // soba bez akužanja od početka

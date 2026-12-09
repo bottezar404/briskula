@@ -1023,6 +1023,7 @@
       <div class="panel gate-box">${body}</div>
       ${gate.wait ? '' : `<p class="muted gate-note">${reg ? 'Ne treba e-mail: samo korisničko ime i lozinka. Na računu ti se pamte ime, avatar, statistika, dukati i prijatelji, na svakom uređaju.' : 'Za igru je potreban račun. Nemaš ga? Odaberi „Novi račun”, gotovo je za pola minute.'}</p>`}
       ${verLine()}
+      ${legalLine()}
     </div>`;
     for (const [id, v] of keep) { const i = $app.querySelector('#' + id); if (i && v) i.value = v; }
     if (focus) { const f = $app.querySelector('#' + focus); if (f) f.focus(); }
@@ -1125,6 +1126,7 @@
       ${isIOS ? '<p class="muted" style="text-align:center">Na iPhoneu: Podijeli → „Dodaj na početni zaslon” za aplikaciju.</p>' : ''}
       ${sugLine()}
       ${verLine()}
+      ${legalLine()}
     </div>`;
     bindSugLine($app);
     const nameEl = $app.querySelector('#name');
@@ -3177,6 +3179,7 @@
         <input id="accUser" maxlength="20" placeholder="Korisničko ime" autocomplete="username" autocapitalize="off" spellcheck="false" value="${esc(acc.lastUser || (reg ? (S.name || '').replace(/\s+/g, '_').replace(/[^\p{L}\p{N}_.-]/gu, '') : ''))}">
         <input id="accPass" type="password" maxlength="100" placeholder="Lozinka${reg ? ' (barem 6 znakova)' : ''}" autocomplete="${reg ? 'new-password' : 'current-password'}">
         ${reg ? '<input id="accPass2" type="password" maxlength="100" placeholder="Ponovi lozinku" autocomplete="new-password">' : ''}
+        ${reg ? `<label class="chk agree"><input type="checkbox" id="accAgree" ${acc.agree ? 'checked' : ''}><span>Imam 16 ili više godina i prihvaćam ${LEGAL_A('/uvjeti.html', 'Uvjete korištenja')} i ${LEGAL_A('/privatnost.html', 'Pravila privatnosti')}.</span></label>` : ''}
         ${acc.err ? `<p class="err">${esc(acc.err)}</p>` : ''}
         <button type="submit" ${acc.busy ? 'disabled' : ''}>${reg ? 'Napravi račun' : 'Prijavi se'}</button>
       </form>
@@ -3575,6 +3578,7 @@
     if (ah) ah.onsubmit = e => { e.preventDefault(); const v = el.querySelector('#admHUser').value.trim(); if (v) openHistory(v); };
     el.querySelectorAll('[data-seg="accTab"] button').forEach(b => b.onclick = () => { acc.tab = b.dataset.v; acc.err = ''; render(); });
     const f = el.querySelector('#accForm');
+    const agc = el.querySelector('#accAgree'); if (agc) agc.onchange = () => { acc.agree = agc.checked; };
     if (f) {
       if (!refocus && window.matchMedia('(min-width: 900px)').matches) (el.querySelector('#accUser').value ? el.querySelector('#accPass') : el.querySelector('#accUser')).focus();
       f.onsubmit = e => {
@@ -3584,11 +3588,14 @@
         acc.lastUser = uname;
         if (!uname || !pass) { acc.err = 'Upiši korisničko ime i lozinku.'; return render(); }
         if (p2 && p2.value !== pass) { acc.err = 'Lozinke se ne podudaraju.'; return render(); }
+        const ag = el.querySelector('#accAgree');
+        if (ag) acc.agree = ag.checked;
+        if (ag && !ag.checked) { acc.err = 'Za novi račun potvrdi da imaš 16+ godina i prihvaćaš uvjete.'; return render(); }
         acc.err = ''; acc.busy = true;
         if ((!S.name || /^Igrač\d+$/.test(S.name)) && acc.tab === 'register') { S.name = uname; save(); }
         const n = getNet();
         if (acc.tab === 'register') n.send(profileMsg());
-        n.send({ type: acc.tab === 'register' ? 'register' : 'login', uname, pass });
+        n.send(acc.tab === 'register' ? { type: 'register', uname, pass, agree: true } : { type: 'login', uname, pass });
         render();
       };
     }
@@ -3701,6 +3708,11 @@
   const VER = window.BRK_VER || { VERSION: '', NOTES: [] };
   function verLine() {
     return VER.VERSION ? `<p class="ver"><button class="linkish" id="notesBtn">v${VER.VERSION} · Što je novo</button></p>` : '';
+  }
+  // pravila privatnosti i uvjeti korištenja (zasebne stranice, otvaraju se u novoj kartici da se ne izgubi upisano)
+  function LEGAL_A(href, t) { return `<a href="${href}" target="_blank" rel="noopener">${t}</a>`; }
+  function legalLine() {
+    return `<p class="legal-links">${LEGAL_A('/privatnost.html', 'Pravila privatnosti')} · ${LEGAL_A('/uvjeti.html', 'Uvjeti korištenja')}</p>`;
   }
   function bindNotes(root) {
     const b = root.querySelector('#notesBtn'); if (b) b.onclick = () => { modal = 'notes'; render(); };

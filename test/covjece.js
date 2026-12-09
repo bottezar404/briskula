@@ -79,7 +79,7 @@ function client(port, name, auto) {
   c.until = (f, ms) => new Promise((res, rej) => { const t = setTimeout(() => rej(new Error('timeout')), ms || 20000); c.waiters.push(m => f(m) ? (clearTimeout(t), res(m), true) : false); });
   // igra je samo za prijavljene: svaki testni igrač napravi račun
   c.open = new Promise(r => {
-    ws.on('open', () => { c.send({ type: 'hello', name }); c.send({ type: 'register', uname: 't' + Math.random().toString(36).slice(2, 12), pass: 'tajna123' }); });
+    ws.on('open', () => { c.send({ type: 'hello', name }); c.send({ type: 'register', agree: true, uname: 't' + Math.random().toString(36).slice(2, 12), pass: 'tajna123' }); });
     ws.on('message', d => { const m = JSON.parse(d); if (m.type === 'account' && m.user) r(); });
   });
   return c;

@@ -4,6 +4,7 @@
  *                 chips, refills, chipsLast: { d, t, refill } }   (žetoni za poker; chips nema dok se prvi put ne igra)
  *                 duk, dukLast: { n, why, t }, dukDay: { d, bots, daily }, inv: [id predmeta], eq: { fr, bd, ti, tb, kb }
  *                 (dukati i trgovina, vidi public/shop.js; duk nema dok se prvi put ne zatraži)
+ *                 terms: { v, at }   (koju verziju uvjeta korištenja je prihvatio pri registraciji i kada; 16+)
  *                 tg: { chat, name, dm, inv, at, map, last }   (povezani Telegram, vidi server/telegram.js)
  *   sess:<hash> { uid, t }   (hash = sha256 tokena; sam token zna samo preglednik)
  *   dm:<a>:<b>  { seq, m: [{ id, f, t, at }], r: { <uid>: id zadnje pročitane } }   (a < b; direktne poruke među prijateljima)
@@ -86,7 +87,8 @@ function create(store) {
     docs: () => { const a = []; for (const [k, u] of store.docs) if (k.startsWith('user:')) a.push(u); return a; },
     byUname: n => { const id = byName.get(norm(n).toLowerCase()); return id ? user(id) : null; },
 
-    register(uname, pass, profile, ip) {
+    /** terms = datum uvjeta koje je igrač prihvatio (16+ i uvjeti korištenja), pamti se s vremenom pristanka */
+    register(uname, pass, profile, ip, terms) {
       uname = norm(uname); pass = String(pass || '');
       if (!UNAME_RE.test(uname)) return { error: 'Korisničko ime: 3–20 slova ili brojki (smiju i _ . -).' };
       if (pass.length < PASS_MIN) return { error: `Lozinka mora imati barem ${PASS_MIN} znakova.` };
@@ -99,6 +101,7 @@ function create(store) {
         av: p.av || null, img: p.img || null,
         stats: { online: {}, bots: {} }, friends: {}, created: Date.now(), seen: Date.now(),
       };
+      if (terms) u.terms = { v: terms, at: Date.now() };
       byName.set(uname.toLowerCase(), u.id);
       save(u);
       return { user: u, token: newSession(u.id) };

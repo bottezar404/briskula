@@ -1478,3 +1478,21 @@ body.kz-on .sf-tab, body.kz-on #sideF { display: none; }
   /* ruka je viša, pa su karte na stolu u trešeti malo manje da ne idu preko igrača */
   .table.tre .trick .card { width: calc(var(--cw) * .7); height: calc(var(--ch) * .7); left: calc(var(--cw) * -0.35); top: calc(var(--ch) * -0.35); }
 }
+
+/* ---------- pravila privatnosti i uvjeti korištenja (privatnost.html, uvjeti.html) ---------- */
+body.legal { user-select: text; -webkit-user-select: text; }
+.legal-doc { line-height: 1.55; font-size: 15px; }
+.legal-doc h1 { font-size: 32px; margin: 4px 0 2px; }
+.legal-doc h2 { margin: 22px 0 6px; }
+.legal-doc ul { padding-left: 20px; }
+.legal-doc li + li { margin-top: 4px; }
+.legal-doc a, .legal a { color: var(--gold); }
+.legal-back { margin: 4px 0 14px; }
+.legal-doc .legal-back:last-child { margin-top: 26px; text-align: center; }
+/* poveznice na dnu izbornika i ekrana za prijavu */
+.legal-links { text-align: center; margin: 8px 0 0; font-size: 13px; opacity: .7; }
+.legal-links a { color: var(--cream); }
+/* kvačica 16+ kod registracije */
+label.chk.agree { align-items: flex-start; font-size: 14px; line-height: 1.4; }
+label.chk.agree input { flex: none; margin-top: 1px; }
+label.chk.agree a { color: var(--gold); }

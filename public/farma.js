@@ -201,7 +201,7 @@
   const landLv = n => 2 + 3 * ((n - LAND.start) / LAND.step); // za sljedeće proširenje treba razina
   const QMAX = 3;
   const LV_MAX = 30;
-  const START = { c: 150, plots: 6, trees: 2, pens: 2, cap: 100 };
+  const START = { c: 150, plots: 6, trees: 2, pens: 2, cap: 160 }; // v2.25.6: početno spremište 160 (prije 100)
   const MAX = { plots: 40, trees: 16, pens: 16, capLv: 20 };
   const CAP_STEP = 40;
   // ---------- kuća: nadogradnja za novčiće Stancije (prijedlog #37; od v2.24 ne za dukate) ----------

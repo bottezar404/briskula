@@ -53,17 +53,18 @@
   };
 
   // ---------- usjevi na poljima: lv = od koje razine, c = cijena sjemena, m = minute rasta, y = koliko se ubere ----------
+  // v2.22: povrće raste otprilike trećinu brže (prijedlog #36)
   const CROPS = {
     psenica: { lv: 1, c: 4, m: 2, y: 2, xp: 1 },
-    mrkva: { lv: 1, c: 8, m: 5, y: 2, xp: 2 },
-    blitva: { lv: 2, c: 11, m: 10, y: 2, xp: 2 },
-    krumpir: { lv: 3, c: 15, m: 20, y: 2, xp: 3 },
-    rajcica: { lv: 4, c: 22, m: 30, y: 3, xp: 4 },
-    kukuruz: { lv: 5, c: 28, m: 45, y: 3, xp: 5 },
-    paprika: { lv: 6, c: 38, m: 60, y: 3, xp: 6 },
-    jagoda: { lv: 7, c: 45, m: 90, y: 4, xp: 7 },
-    buca: { lv: 9, c: 70, m: 180, y: 2, xp: 10 },
-    lubenica: { lv: 11, c: 100, m: 360, y: 2, xp: 14 },
+    mrkva: { lv: 1, c: 8, m: 3, y: 2, xp: 2 },
+    blitva: { lv: 2, c: 11, m: 7, y: 2, xp: 2 },
+    krumpir: { lv: 3, c: 15, m: 13, y: 2, xp: 3 },
+    rajcica: { lv: 4, c: 22, m: 20, y: 3, xp: 4 },
+    kukuruz: { lv: 5, c: 28, m: 30, y: 3, xp: 5 },
+    paprika: { lv: 6, c: 38, m: 40, y: 3, xp: 6 },
+    jagoda: { lv: 7, c: 45, m: 60, y: 4, xp: 7 },
+    buca: { lv: 9, c: 70, m: 120, y: 2, xp: 10 },
+    lubenica: { lv: 11, c: 100, m: 240, y: 2, xp: 14 },
   };
   // ---------- voćnjak: stabla daju plod svakih h sati (i ne propadaju) ----------
   const TREES = {

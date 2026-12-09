@@ -454,6 +454,7 @@
         const [wx, wy] = toWorld(p[0], p[1]); const [x, y] = toTile(wx, wy);
         if (!hover || hover.x !== x || hover.y !== y) { hover = { x, y }; dirty = true; }
         const h = hitAt(p[0], p[1]);
+        if (opts.onHover) opts.onHover(drag && drag.moved ? null : h.o || null, [e.clientX, e.clientY]);
         cv.style.cursor = drag && drag.moved ? 'grabbing' : (mode && mode.place) || h.o ? 'pointer' : 'grab';
       }
     });
@@ -472,7 +473,7 @@
     };
     cv.addEventListener('pointerup', up);
     cv.addEventListener('pointercancel', e => { ptrs.delete(e.pointerId); drag = null; pinch = null; });
-    cv.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse' && !mode) { hover = null; dirty = true; } });
+    cv.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') { if (opts.onHover) opts.onHover(null); if (!mode) { hover = null; dirty = true; } } });
     cv.addEventListener('wheel', e => { e.preventDefault(); const [sx, sy] = local(e); zoomAt(Math.exp(-e.deltaY * 0.0015), sx, sy); }, { passive: false });
 
     return {

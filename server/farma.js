@@ -11,6 +11,7 @@
  *   farmaWater { id, i: [] }   → farmaVisit + farma (moja nagrada); vlasniku farma + farmaNote
  *   farmaGift { id }           → farmaFriends; vlasniku farmaNote
  *   farmaTop                   → farmaTop { top, me, players }
+ *   farmaRaid { id, k }        → farmaVisit (+ msg/err) + farma; vlasniku farma + farmaNote (i Telegram)
  */
 'use strict';
 const F = require('../public/farma.js');
@@ -19,9 +20,9 @@ const F = require('../public/farma.js');
 const SCALE = +process.env.BRK_FARMA_SCALE || 1;
 const T0 = Date.now();
 const now = () => SCALE === 1 ? Date.now() : Math.round(T0 + (Date.now() - T0) * SCALE);
-const MSGS = new Set(['farmaOpen', 'farmaAct', 'farmaFriends', 'farmaVisit', 'farmaWater', 'farmaGift', 'farmaTop']);
+const MSGS = new Set(['farmaOpen', 'farmaAct', 'farmaFriends', 'farmaVisit', 'farmaWater', 'farmaGift', 'farmaTop', 'farmaRaid']);
 
-function create({ store, ACC, send, toUser, userRow, newImgs, day, tg }) {
+function create({ store, ACC, send, toUser, userRow, newImgs, day, tg, pushAccount }) {
   const key = uid => 'farma:' + uid;
   const get = uid => store.get(key(uid)) || null;
   const save = (uid, f) => store.put(key(uid), f);
@@ -80,7 +81,8 @@ function create({ store, ACC, send, toUser, userRow, newImgs, day, tg }) {
 
   function visitMsg(u, fid) {
     const ff = mine(fid), fu = ACC.user(fid);
-    return { type: 'farmaVisit', id: fid, name: fu ? nameOf(fu) : '?', f: F.publicView(ff), now: now(), left: F.helpLeft(mine(u.id), fid, day()) };
+    const me = mine(u.id);
+    return { type: 'farmaVisit', id: fid, name: fu ? nameOf(fu) : '?', f: F.publicView(ff), now: now(), left: F.helpLeft(me, fid, day()), raid: F.raidCheck(ff, fid, me, u.id, now(), day()) };
   }
 
   /** obradi poruku; vraća true ako je bila za Stanciju */
@@ -97,6 +99,16 @@ function create({ store, ACC, send, toUser, userRow, newImgs, day, tg }) {
       }
       case 'farmaAct': {
         const f = mine(u.id), a = m.a && typeof m.a === 'object' ? m.a : {};
+        if (a.type === 'house') { // nadogradnja kuće plaća se dukatima s računa
+          const nx = F.HOUSE[(f.hl || 0) + 1];
+          if (nx && f.lv >= nx.lv && ACC.dukOf(u) < nx.d) { send(ws, view(u.id, f, { err: `Za to treba ${nx.d} dukata (imaš ${ACC.dukOf(u)}).` })); return true; }
+          const res = F.houseUp(f);
+          if (res.err) { send(ws, view(u.id, f, { err: res.err })); return true; }
+          u.duk -= nx.d; ACC.save(u); seen(f); save(u.id, f);
+          if (pushAccount) pushAccount(u.id);
+          toUser(u.id, view(u.id, f, { msg: res.msg + ` (−${nx.d} dukata)` }));
+          return true;
+        }
         const t = now();
         F.tick(f, t);
         const res = F.act(f, a, t);
@@ -129,6 +141,23 @@ function create({ store, ACC, send, toUser, userRow, newImgs, day, tg }) {
         push(fid, { note: `💧 ${nameOf(u)} ti je zalio/la ${res.n} ${res.n === 1 ? 'polje' : 'polja'} na Stanciji.` });
         return true;
       }
+      case 'farmaRaid': {
+        const fid = Math.floor(+m.id), fu = ACC.user(fid);
+        if (!friendsOk(u, fid) || !fu) { err('Nepodopštine samo susjedima (prijateljima).'); return true; }
+        const vic = mine(fid), me = mine(u.id), k = String(m.k), R = F.RAIDS[k];
+        const res = F.raid(vic, fid, me, u.id, nameOf(u), k, now(), day());
+        if (res.err) { send(ws, Object.assign(visitMsg(u, fid), { err: res.err })); return true; }
+        save(fid, vic); save(u.id, me);
+        const G = res.guard && F.DECOS[res.guard];
+        const what = res.blocked ? `${G.e} ${G.n} je otjerao/la: ${R.e} ${R.n.toLowerCase()}!`
+          : R.bld ? `${R.e} ${R.n}: pokvarena je radionica ${F.BUILDINGS[res.b].n}.` : `${R.e} ${R.n}: ${R.txt}, uništeno ${res.n} ${res.n === 1 ? 'polje' : 'polja'}.`;
+        send(ws, Object.assign(visitMsg(u, fid), { msg: (res.blocked ? `Ups, ne ide! ${what} (−${R.c} 🪙)` : `😈 ${what} (−${R.c} 🪙)`) }));
+        toUser(u.id, view(u.id, me));
+        const note = res.blocked ? `🛡 ${nameOf(u)} ti je poslao/la nepodopštinu, ali ${G.n.toLowerCase()} ju je otjerao/la!` : `😈 ${nameOf(u)}: ${what}` + (R.bld ? ' Popravi je u radionici.' : ' Očisti polja i posadi ponovno.');
+        push(fid, { note });
+        if (tg && tg.can && tg.can(fu) && !tg.active(fid)) tg.send(fu, '🌾 <b>Stancija</b>: ' + note.replace(/[<>&]/g, ''));
+        return true;
+      }
       case 'farmaGift': {
         const fid = Math.floor(+m.id), fu = ACC.user(fid);
         if (!friendsOk(u, fid) || !fu) { err('Darove možeš slati samo prijateljima.'); return true; }
@@ -157,7 +186,7 @@ function create({ store, ACC, send, toUser, userRow, newImgs, day, tg }) {
     f.plots.forEach(p => { if (F.plotState(p, t) === 'ready') out.push({ k: 'p', it: F.CROPS[p.c].it || p.c, at: F.readyAt(p) }); });
     f.trees.forEach(x => { if (x && t >= F.treeReady(x)) out.push({ k: 't', at: F.treeReady(x) }); });
     f.pens.forEach(x => { const r = x && F.penReady(x); if (r && t >= r) out.push({ k: 'a', at: r }); });
-    for (const b in f.bld) f.bld[b].q.forEach(j => { if (t >= j.e) out.push({ k: 'b', at: j.e }); });
+    for (const b in f.bld) if (!f.bld[b].br) f.bld[b].q.forEach(j => { if (t >= j.e) out.push({ k: 'b', at: j.e }); });
     return out;
   }
   const hourZg = () => { try { return +new Date().toLocaleString('en-GB', { timeZone: 'Europe/Zagreb', hour: '2-digit', hour12: false }) % 24; } catch { return new Date().getUTCHours() + 1; } };
@@ -204,7 +233,7 @@ function create({ store, ACC, send, toUser, userRow, newImgs, day, tg }) {
     const ready = f.plots.filter(p => F.plotState(p, t) === 'ready').length
       + f.trees.filter(x => x && t >= F.treeReady(x)).length
       + f.pens.filter(x => x && F.penReady(x) && t >= F.penReady(x)).length
-      + Object.values(f.bld).reduce((a, b) => a + b.q.filter(j => t >= j.e).length, 0);
+      + Object.values(f.bld).reduce((a, b) => a + (b.br ? 0 : b.q.filter(j => t >= j.e).length), 0);
     return { lv: f.lv, xp: f.xp, c: f.c, ready, box: f.box.length, h: f.st.h, o: f.st.o };
   }
 

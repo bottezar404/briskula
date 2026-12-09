@@ -2923,6 +2923,7 @@
       dm: window.BRK_OFFLINE ? null : id => openDm(id),
       unread: () => lobbyUnread() + acc.friends.reduce((a, f) => a + (f.status === 'ok' && f.unread || 0), 0),
       lobbyUnread: () => lobbyUnread(),
+      duk: () => (acc.user && acc.user.duk) || 0,
       onExit() { farmaRun = null; lobby.open = false; dm.with = null; net && net.send({ type: 'account' }); render(); },
     });
   }

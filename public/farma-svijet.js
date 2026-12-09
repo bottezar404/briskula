@@ -157,6 +157,12 @@
       diamond(cx, cy, 0.92, p && p.w ? '#55361c' : '#7a4f2a');
       ctx.strokeStyle = p && p.w ? 'rgba(20,10,0,.35)' : 'rgba(40,20,5,.35)'; ctx.lineWidth = 1.4;
       for (let k = -2; k <= 2; k++) { const dx = k * HW * 0.3, dy = k * HH * 0.3; ctx.beginPath(); ctx.moveTo(cx + dx - HW * 0.42 + HW * 0.12, cy - dy - HH * 0.42 + HH * 0.12 - HH * 0.1); ctx.lineTo(cx + dx + HW * 0.32, cy - dy + HH * 0.32 - HH * 0.1); ctx.stroke(); }
+      if (st === 'ruin') { // uništeno: rupe i perje (vrane) ili tragovi (vepar)
+        ctx.fillStyle = 'rgba(40,22,8,.55)';
+        for (const [ox, oy, r] of [[-10, -1, 5], [8, -3, 4], [1, 5, 6]]) { ctx.beginPath(); ctx.ellipse(cx + ox, cy + oy, r, r / 2, 0, 0, Math.PI * 2); ctx.fill(); }
+        ctx.drawImage(emo(p.r === 'v' ? '🐾' : '🪶'), cx - 8, cy - 14, 16, 16);
+        return;
+      }
       if (st === 'empty') {
         if (sel && sel.w === 'p' && sel.i === o.i) diamond(cx, cy, 0.92, null, '#fff');
         return;
@@ -282,23 +288,52 @@
         // dim iz dimnjaka dok radi
         for (let i = 0; i < 3; i++) { const p = ((t / 1600) + i / 3) % 1; ctx.fillStyle = `rgba(240,240,240,${0.55 * (1 - p)})`; ctx.beginPath(); ctx.arc(g.apex[0] + 8 + p * 6, g.apex[1] - 4 - p * 22, 4 + p * 5, 0, Math.PI * 2); ctx.fill(); }
       }
-      if (b) {
+      if (b && b.br) { // oštećeno u oluji: pukotine, razbijen crijep i čekić
+        ctx.strokeStyle = 'rgba(50,30,15,.75)'; ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.moveTo(ix + 14, iy - 10); ctx.lineTo(ix + 19, iy - 2); ctx.lineTo(ix + 15, iy + 5); ctx.lineTo(ix + 21, iy + 13); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(dx + 12, dy - 26); ctx.lineTo(dx + 16, dy - 18); ctx.lineTo(dx + 12, dy - 12); ctx.stroke();
+        ctx.fillStyle = '#5a4a3a'; ctx.beginPath(); ctx.moveTo(g.apex[0] - 6, g.apex[1] + 10); ctx.lineTo(g.apex[0] + 6, g.apex[1] + 13); ctx.lineTo(g.apex[0] + 1, g.apex[1] + 22); ctx.closePath(); ctx.fill();
+        if (!ro) bubble(g.cx, g.apex[1] + 4, '🔨', t);
+      } else if (b) {
         const done = b.q.filter(j => now >= j.e);
         if (done.length && !ro) bubble(g.cx, g.apex[1] + 4, F.ITEMS[done[0].r].e, t);
         else if (b.q.length) { const j = b.q[0], R = F.RECIPES[j.r]; bar(g.cx, g.cy + 14, 1 - (j.e - now) / (R.m * F.MIN), '#ffd65a'); }
       }
     }
-    function drawHouse(o) {
-      const g = box(o.x, o.y, 2, 2, ['#f1e8d4', '#d9ccb0'], ['#c8553b', '#a3402b'], 34, 24);
-      // prozori s plavim škurama, vrata, dimnjak
+    // kuća raste s nadogradnjom (prijedlog #37): 0 kamena kuća, 1 + konoba i cvijeće, 2 kat više, 3 kaštel s kulom i zastavom
+    function drawHouse(o, t) {
+      const hl = (farm && farm.hl) || 0;
+      const hgt = hl >= 2 ? 54 : 34;
+      let tower = null;
+      if (hl >= 3) tower = box(o.x - 0.1, o.y - 0.1, 0.8, 0.8, ['#d9cba8', '#c1b28c'], ['#8f8169', '#7a6d57'], hgt + 34, 4); // kula iza kuće
+      const g = box(o.x, o.y, 2, 2, hl >= 3 ? ['#efe2c2', '#d6c7a2'] : ['#f1e8d4', '#d9ccb0'], ['#c8553b', '#a3402b'], hgt, 24);
       const win = (px, py) => { ctx.fillStyle = '#3d6f97'; ctx.beginPath(); ctx.moveTo(px - 4, py + 2); ctx.lineTo(px + 4, py - 2); ctx.lineTo(px + 4, py - 11); ctx.lineTo(px - 4, py - 7); ctx.fill(); };
+      const shut = (lx, ly) => { ctx.fillStyle = '#4e86b0'; ctx.beginPath(); ctx.moveTo(lx - 12, ly - 16); ctx.lineTo(lx - 4, ly - 12); ctx.lineTo(lx - 4, ly - 22); ctx.lineTo(lx - 12, ly - 26); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(lx + 4, ly - 12); ctx.lineTo(lx + 12, ly - 8); ctx.lineTo(lx + 12, ly - 18); ctx.lineTo(lx + 4, ly - 22); ctx.fill(); };
+      const flowers = (lx, ly) => { const cols = ['#ff6b8a', '#ffd34e', '#ff8c42']; ctx.fillStyle = '#8a5a35'; ctx.fillRect(lx - 13, ly - 12, 26, 4); for (let i = 0; i < 6; i++) { ctx.fillStyle = cols[i % 3]; ctx.beginPath(); ctx.arc(lx - 11 + i * 4.4, ly - 13 + (i % 2), 2, 0, Math.PI * 2); ctx.fill(); } };
       const lx = (g.Lp[0] + g.Bp[0]) / 2, ly = (g.Lp[1] + g.Bp[1]) / 2;
-      ctx.fillStyle = '#4e86b0'; ctx.beginPath(); ctx.moveTo(lx - 12, ly - 16); ctx.lineTo(lx - 4, ly - 12); ctx.lineTo(lx - 4, ly - 22); ctx.lineTo(lx - 12, ly - 26); ctx.fill();
-      ctx.beginPath(); ctx.moveTo(lx + 4, ly - 12); ctx.lineTo(lx + 12, ly - 8); ctx.lineTo(lx + 12, ly - 18); ctx.lineTo(lx + 4, ly - 22); ctx.fill();
+      shut(lx, ly); if (hl >= 1) flowers(lx, ly + 2);
+      if (hl >= 2) { shut(lx, ly - 22); if (hl >= 1) flowers(lx, ly - 20); }
       const rx = (g.Bp[0] + g.Rp[0]) / 2, ry = (g.Bp[1] + g.Rp[1]) / 2;
       ctx.fillStyle = '#6b4a2c'; ctx.beginPath(); ctx.moveTo(rx - 5, ry + 2.5); ctx.lineTo(rx + 5, ry - 2.5); ctx.lineTo(rx + 5, ry - 20); ctx.lineTo(rx - 5, ry - 15); ctx.fill();
       win(rx + 15, ry - 9); win(rx - 15, ry - 1);
+      if (hl >= 2) { win(rx + 15, ry - 31); win(rx - 15, ry - 23); win(rx, ry - 27); }
       ctx.fillStyle = '#b8aa8c'; ctx.fillRect(g.apex[0] + 10, g.apex[1] + 6, 7, 14);
+      if (hl >= 1) { // konoba: niži kameni dodatak sprijeda lijevo, s vratima i bačvom
+        const kb = box(o.x - 0.1, o.y + 1.15, 0.85, 0.85, ['#d8cdb3', '#c2b597'], ['#b9533a', '#97402b'], 16, 9);
+        const dx = (kb.Lp[0] + kb.Bp[0]) / 2, dy = (kb.Lp[1] + kb.Bp[1]) / 2;
+        ctx.fillStyle = '#5a3d22'; ctx.beginPath(); ctx.moveTo(dx - 5, dy - 2); ctx.lineTo(dx + 3, dy + 2); ctx.lineTo(dx + 3, dy - 11); ctx.lineTo(dx - 5, dy - 15); ctx.fill();
+        ctx.fillStyle = '#8a5a35'; ctx.beginPath(); ctx.ellipse(kb.Lp[0] - 2, kb.Lp[1] - 4, 5, 7, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#4a3220'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(kb.Lp[0] - 7, kb.Lp[1] - 6); ctx.lineTo(kb.Lp[0] + 3, kb.Lp[1] - 6); ctx.moveTo(kb.Lp[0] - 7, kb.Lp[1] - 2); ctx.lineTo(kb.Lp[0] + 3, kb.Lp[1] - 2); ctx.stroke();
+      }
+      if (hl >= 3) { // kula na stražnjem kutu i zastava koja se vije
+        const k = tower;
+        const fx = k.apex[0], fy = k.apex[1];
+        ctx.strokeStyle = '#4a3b28'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(fx, fy); ctx.lineTo(fx, fy - 26); ctx.stroke();
+        const wv = Math.sin((t || 0) / 300) * 2;
+        ctx.fillStyle = '#d6332f'; ctx.beginPath(); ctx.moveTo(fx, fy - 26); ctx.quadraticCurveTo(fx + 9, fy - 24 + wv, fx + 18, fy - 22); ctx.lineTo(fx, fy - 16); ctx.fill();
+        ctx.fillStyle = '#3d6f97'; ctx.fillRect(k.Lp[0] + 8, k.Lp[1] - hgt - 20, 4, 8);
+      }
     }
     function drawDeco(o, t) {
       const [cx, cy] = iso(o.x + 0.5, o.y + 0.5), k = o.k;
@@ -333,6 +368,18 @@
         ctx.fillStyle = '#2e6f95'; ctx.beginPath(); ctx.ellipse(cx, cy - 14, 10, 5, 0, 0, Math.PI * 2); ctx.fill();
         ctx.fillStyle = '#6b4a2c'; ctx.fillRect(cx - 14, cy - 38, 3, 24); ctx.fillRect(cx + 11, cy - 38, 3, 24);
         ctx.fillStyle = '#c8553b'; ctx.beginPath(); ctx.moveTo(cx - 19, cy - 34); ctx.lineTo(cx, cy - 46); ctx.lineTo(cx + 19, cy - 34); ctx.closePath(); ctx.fill();
+      } else if (k === 'strasilo') {
+        shadow(cx, cy, 8);
+        ctx.strokeStyle = '#6b4a2c'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(cx, cy + 2); ctx.lineTo(cx, cy - 34); ctx.moveTo(cx - 13, cy - 24); ctx.lineTo(cx + 13, cy - 24); ctx.stroke();
+        ctx.fillStyle = '#c0583a'; ctx.beginPath(); ctx.moveTo(cx - 8, cy - 27); ctx.lineTo(cx + 8, cy - 27); ctx.lineTo(cx + 6, cy - 10); ctx.lineTo(cx - 6, cy - 10); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#e8c27a'; ctx.beginPath(); ctx.arc(cx, cy - 32, 5.5, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#d9b25a'; ctx.fillRect(cx - 15, cy - 26, 4, 4); ctx.fillRect(cx + 11, cy - 26, 4, 4);
+        ctx.fillStyle = '#3b2a1a'; ctx.beginPath(); ctx.ellipse(cx, cy - 36, 9, 2.5, 0, 0, Math.PI * 2); ctx.fill(); ctx.fillRect(cx - 5, cy - 44, 10, 8);
+      } else if (k === 'gromobran') {
+        shadow(cx, cy, 6);
+        ctx.strokeStyle = '#8c9298'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(cx, cy + 2); ctx.lineTo(cx, cy - 48); ctx.stroke();
+        ctx.fillStyle = '#b8bec4'; ctx.beginPath(); ctx.moveTo(cx - 3, cy - 48); ctx.lineTo(cx, cy - 56); ctx.lineTo(cx + 3, cy - 48); ctx.fill();
+        if (Math.sin(t / 500) > 0.6) ctx.drawImage(emo('⚡'), cx + 2, cy - 60, 12, 12);
       } else {
         const D = F.DECOS[k]; if (!D) return;
         const s = k === 'palma' ? 52 : 30;
@@ -393,7 +440,7 @@
       else if (o.w === 't') drawTree(o, t);
       else if (o.w === 'a') drawPen(o, t);
       else if (o.w === 'b') drawBld(o, t);
-      else if (o.w === 'h') drawHouse(o);
+      else if (o.w === 'h') drawHouse(o, t);
       else if (o.w === 'd') drawDeco(o, t);
       ctx.globalAlpha = 1;
       void flatPass;

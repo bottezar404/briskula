@@ -17,6 +17,7 @@ const TR = require('../public/turnir.js');
 const CJ = require('../public/covjece.js');
 const CB = require('../public/covjece-bot.js');
 const GB = require('../public/galeb.js');
+const ZM = require('../public/zmija.js');
 const KV = require('../public/kviz.js');
 const KB = require('../public/kviz-bot.js');
 const SA = require('../public/sah.js');
@@ -814,6 +815,15 @@ function galebTopMsg(c) {
   const top = t.top.map(row);
   return { type: 'galebTop', top, me: t.me ? row(t.me) : null, players: t.players, guest: !me, imgs: newImgs(c, top.map(x => x.av)) };
 }
+// ljestvica Zmije (rekordi); gosti ne vide imena
+function zmijaTopMsg(c) {
+  const me = c && c.uid && ACC.user(c.uid);
+  const t = ACC.zmijaTop(10, me);
+  const row = x => !me ? { name: 'Igrač ' + x.rank, av: AV.forName('Igrač ' + x.rank), pts: x.pts, food: x.food, rank: x.rank, me: false }
+    : { name: x.u.name || x.u.uname, av: x.u.av === 'img' && x.u.img ? 'i:' + storeImg(x.u.img) : x.u.av || AV.forName(x.u.name || x.u.uname), pts: x.pts, food: x.food, rank: x.rank, me: x.u.id === me.id };
+  const top = t.top.map(row);
+  return { type: 'zmijaTop', top, me: t.me ? row(t.me) : null, players: t.players, guest: !me, imgs: newImgs(c, top.map(x => x.av)) };
+}
 // ljestvica križaljke: 'day' = današnja po vremenu, 'all' = ukupni bodovi
 function krizTopMsg(c, cat) {
   const me = c && c.uid && ACC.user(c.uid);
@@ -1018,7 +1028,7 @@ function accountMsg(u, c, withImg) {
   const fv = friendsView(u, c);
   return {
     type: 'account', storage: ACC.kind,
-    user: Object.assign({ id: u.id, uname: u.uname, name: u.name, av: u.av, stats: u.stats, chips: ACC.chipsOf(u), refills: u.refills || 0, chipsLast: u.chipsLast || null, lobbyAdmin: isAdmin(u), admin: isAppAdmin(u), sugN: isAppAdmin(u) ? ACC.sugGet().m.filter(s => !s.done).length : 0, sugRes: ACC.sugNews(u.id), tempPass: !!u.tempPass, kviz: ACC.kvizOf(u), skok: ACC.skokOf(u), galeb: ACC.galebOf(u), kriz: ACC.krizOf(u), duk: ACC.dukOf(u), dukLast: u.dukLast || null, kvWin: u.kvWin || null, inv: ACC.invOf(u), eq: ACC.eqOf(u) }, withImg ? { img: u.img } : {}),
+    user: Object.assign({ id: u.id, uname: u.uname, name: u.name, av: u.av, stats: u.stats, chips: ACC.chipsOf(u), refills: u.refills || 0, chipsLast: u.chipsLast || null, lobbyAdmin: isAdmin(u), admin: isAppAdmin(u), sugN: isAppAdmin(u) ? ACC.sugGet().m.filter(s => !s.done).length : 0, sugRes: ACC.sugNews(u.id), tempPass: !!u.tempPass, kviz: ACC.kvizOf(u), skok: ACC.skokOf(u), galeb: ACC.galebOf(u), zmija: ACC.zmijaOf(u), kriz: ACC.krizOf(u), duk: ACC.dukOf(u), dukLast: u.dukLast || null, kvWin: u.kvWin || null, inv: ACC.invOf(u), eq: ACC.eqOf(u) }, withImg ? { img: u.img } : {}),
     friends: fv.list, imgs: fv.imgs, tg: TG.view(u),
   };
 }
@@ -1606,6 +1616,7 @@ function accountMessage(m, token, c, ws, ip) {
     }
     case 'skokStart': c.skokT0 = Date.now(); return;
     case 'galebStart': c.galebT0 = Date.now(); return;
+    case 'zmijaStart': c.zmijaT0 = Date.now(); c.zmijaSeed = (+m.seed >>> 0) || 1; return;
     case 'skokEnd': {
       // završena igra Skakavca (igra se u pregledniku, pa server samo provjeri je li rezultat moguć)
       if (!u) return;
@@ -1645,6 +1656,28 @@ function accountMessage(m, token, c, ws, ip) {
       pushAccount(u.id);
       return;
     }
+    case 'zmijaEnd': {
+      // završena igra Zmije: server ponovno odigra cijelu igru iz sjemena (s početka igre) i zapisa poteza,
+      // pa bodove računa sam; klijentu se ne vjeruje ništa osim smjerova u kojima je skretao
+      if (!u) return;
+      const seed = c.zmijaSeed, played = playedMs(c, 'zmijaT0');
+      c.zmijaSeed = 0;
+      if (!seed || played < 0 || typeof m.log !== 'string') return;
+      const now = Date.now();
+      if (now - (c.zmijaAt || 0) < 2000) return;
+      const g = ZM.replay(seed, m.log);
+      // igra mora završiti, a odigrano vrijeme ne smije biti dulje od onoga koje je server izmjerio
+      if (!g || g.ms < 1000 || g.ms > played || (m.moves != null && +m.moves !== g.moves)) return;
+      c.zmijaAt = now;
+      const score = ZM.score(g), ms = Math.round(g.ms);
+      const res = ACC.addZmija(u, score, g.eaten, g.figN, g.body.length, ms);
+      REP.game('zmija', ms);
+      const n = Math.min(Shop.EARN.zmijaMax, Math.floor(g.eaten / Shop.EARN.zmijaPer));
+      if (n) ACC.addDuk(u, n, 'Zmija: ' + g.eaten + ' grozdova', true);
+      send(ws, { type: 'zmijaSaved', best: res.best, rec: res.rec, score });
+      pushAccount(u.id);
+      return;
+    }
     case 'stat': {
       // partija protiv botova u pregledniku (server je ne vidi, pa vjeruje klijentu)
       if (!u) return;
@@ -1673,7 +1706,7 @@ function accountMessage(m, token, c, ws, ip) {
     }
   }
 }
-const ACCOUNT_MSGS = new Set(['skokStart', 'galebStart', 'krizOpen', 'krizCheck', 'krizHint', 'krizSolve', 'tgLink', 'tgOff', 'tgSet', 'skokEnd', 'galebEnd', 'register', 'login', 'logout', 'account', 'password', 'friendAdd', 'friendAccept', 'friendRemove', 'invite', 'stat', 'adminReset', 'history', 'game', 'userInfo', 'shopBuy', 'shopEquip', ...DM_MSGS, ...SUG_MSGS]);
+const ACCOUNT_MSGS = new Set(['skokStart', 'galebStart', 'zmijaStart', 'zmijaEnd', 'krizOpen', 'krizCheck', 'krizHint', 'krizSolve', 'tgLink', 'tgOff', 'tgSet', 'skokEnd', 'galebEnd', 'register', 'login', 'logout', 'account', 'password', 'friendAdd', 'friendAccept', 'friendRemove', 'invite', 'stat', 'adminReset', 'history', 'game', 'userInfo', 'shopBuy', 'shopEquip', ...DM_MSGS, ...SUG_MSGS]);
 
 const GUEST_MSGS = new Set(['register', 'login', 'logout', 'profile', 'setName']);
 
@@ -1733,6 +1766,7 @@ wss.on('connection', (ws, req) => {
     if (m.type === 'kvTop') return send(ws, kvTopMsg(c, m.cat));
     if (m.type === 'skokTop') return send(ws, skokTopMsg(c));
     if (m.type === 'galebTop') return send(ws, galebTopMsg(c));
+    if (m.type === 'zmijaTop') return send(ws, zmijaTopMsg(c));
     if (m.type === 'krizTop') return send(ws, krizTopMsg(c, m.cat === 'day' ? 'day' : 'all'));
     if (m.type === 'live') { c.live = !m.off; if (c.live) sendLive(c); return; }
     if (m.type === 'watch') {

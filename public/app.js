@@ -6,7 +6,7 @@
   const P = window.PokerEngine, PB = window.PokerBot, TR = window.Turnir;
   const CJ = window.CovjeceEngine, CB = window.CovjeceBot;
   const KV = window.KvizEngine, KVB = window.KvizBot, KVS = window.KvizSlike;
-  const SH = window.Shop, SK = window.Skakavac, GB = window.Galeb, KZ = window.Krizaljka;
+  const SH = window.Shop, SK = window.Skakavac, GB = window.Galeb, ZM = window.Zmija, KZ = window.Krizaljka;
   const SA = window.SahEngine, SAB = window.SahBot;
   const NZ = window.NizEngine, NZB = window.NizBot;
   const XO = window.XoEngine, XOB = window.XoBot;
@@ -28,13 +28,13 @@
   const LOW_NAME = 'Chi fa meno';
   const CJ_NAME = 'Čovječe ne ljuti se';
   const KV_NAME = 'Kviz ' + KV.NAME;
-  const KIND_NAMES = { briskula: 'Briškula', treseta: 'Trešeta', poker: 'Poker', turnir: 'Turnir', covjece: CJ_NAME, kviz: KV_NAME, sah: 'Šah', niz: 'Četiri u nizu', xo: 'Križić-kružić', ksp: 'Kamen, škare, papir', skok: SK.NAME, galeb: GB.NAME, kriz: 'Križaljka' };
+  const KIND_NAMES = { briskula: 'Briškula', treseta: 'Trešeta', poker: 'Poker', turnir: 'Turnir', covjece: CJ_NAME, kviz: KV_NAME, sah: 'Šah', niz: 'Četiri u nizu', xo: 'Križić-kružić', ksp: 'Kamen, škare, papir', skok: SK.NAME, galeb: GB.NAME, zmija: ZM.NAME, kriz: 'Križaljka' };
   const KINDS = [['briskula', 'Briškula'], ['treseta', 'Trešeta'], ['poker', 'Poker'], ['turnir', 'Turnir'], ['covjece', 'Čovječe'], ['kviz', 'Kviz'], ['sah', 'Šah'], ['niz', '4 u nizu'], ['xo', 'Križić-kružić'], ['ksp', 'Kamen škare papir']];
-  // izbornik ima i Skakavca, Galeba i Križaljku (igre za jednog, nema sobe ni botova)
-  const MENU_KINDS = KINDS.concat([['skok', SK.NAME], ['galeb', GB.NAME], ['kriz', 'Križaljka']]);
+  // izbornik ima i Skakavca, Galeba, Zmiju i Križaljku (igre za jednog, nema sobe ni botova)
+  const MENU_KINDS = KINDS.concat([['skok', SK.NAME], ['galeb', GB.NAME], ['zmija', ZM.NAME], ['kriz', 'Križaljka']]);
   // ikone za mrežu izbora igre
-  const KIND_ICON = { briskula: '🃏', treseta: '🎴', poker: '♠️', turnir: '🏆', covjece: '🎲', kviz: '🧠', sah: '♟️', niz: '🔴', xo: '❌', ksp: '✊', skok: '🦗', galeb: '🕊️', kriz: '✏️' };
-  const soloMenu = k => k === 'skok' || k === 'galeb' || k === 'kriz';
+  const KIND_ICON = { briskula: '🃏', treseta: '🎴', poker: '♠️', turnir: '🏆', covjece: '🎲', kviz: '🧠', sah: '♟️', niz: '🔴', xo: '❌', ksp: '✊', skok: '🦗', galeb: '🕊️', zmija: '🐍', kriz: '✏️' };
+  const soloMenu = k => k === 'skok' || k === 'galeb' || k === 'zmija' || k === 'kriz';
   const LOWS = [[0, 'Obično'], [1, LOW_NAME]];
   const kindLabel = (k, low) => (k === 'treseta' ? ' · Trešeta' : k === 'poker' ? ' · Poker' : k === 'covjece' ? ' · ' + CJ_NAME : k === 'kviz' ? ' · ' + KV_NAME : k === 'sah' ? ' · Šah' : k === 'niz' ? ' · Četiri u nizu' : k === 'xo' ? ' · Križić-kružić' : k === 'ksp' ? ' · Kamen, škare, papir' : '') + (low && hasLow(k) ? ' · ' + LOW_NAME : '');
   // naziv igre za prijatelje, pozive i sl., npr. "Trešeta · Chi fa meno"
@@ -480,6 +480,8 @@
         else if (m.type === 'krizTop') { if (m.imgs) Object.assign(imgCache, m.imgs); kzTop[m.cat] = m; kzTopPaint(); }
         else if (m.type === 'galebTop') { if (m.imgs) Object.assign(imgCache, m.imgs); gbTop = m; gbTopAt = Date.now(); gbTopPaint(); }
         else if (m.type === 'galebSaved') { gbTopAt = 0; if (m.rec) toast('🏆 Novi rekord u Galebu je spremljen na račun!'); }
+        else if (m.type === 'zmijaTop') { if (m.imgs) Object.assign(imgCache, m.imgs); zmTop = m; zmTopAt = Date.now(); zmTopPaint(); }
+        else if (m.type === 'zmijaSaved') { zmTopAt = 0; if (m.rec) toast('🏆 Novi rekord u Zmiji je spremljen na račun!'); }
         else if (m.type === 'skokSaved') { skTopAt = 0; if (m.rec) toast('🏆 Novi rekord u Skakavcu je spremljen na račun!'); }
         else if (m.type === 'kvTop') { if (m.imgs) Object.assign(imgCache, m.imgs); kvTop = m; kvTopPaint(); }
         else if (m.type === 'poke') onPoke(m);
@@ -1029,7 +1031,7 @@
     const focus = $app.contains(document.activeElement) && document.activeElement.id;
     $app.innerHTML = `<div class="menu gate">
       <div class="logo"><div class="fan">${fan}</div><h1>Shuffle</h1></div>
-      <p class="gate-sub">Briškula, trešeta, poker, šah, Čovječe ne ljuti se, kviz, Skakavac, Galeb i križaljka. Igraj protiv botova ili online s prijateljima.</p>
+      <p class="gate-sub">Briškula, trešeta, poker, šah, Čovječe ne ljuti se, kviz, Skakavac, Galeb, Zmija i križaljka. Igraj protiv botova ili online s prijateljima.</p>
       <div class="panel gate-box">${body}</div>
       ${gate.wait ? '' : `<p class="muted gate-note">${reg ? 'Ne treba e-mail: samo korisničko ime i lozinka. Na računu ti se pamte ime, avatar, statistika, dukati i prijatelji, na svakom uređaju.' : 'Za igru je potreban račun. Nemaš ga? Odaberi „Novi račun”, gotovo je za pola minute.'}</p>`}
       ${verLine()}
@@ -1043,7 +1045,7 @@
   // ---------- prikaz ----------
   function render() {
     if (mustLogin()) { renderGate(); return; }
-    if (skokRun || galebRun || krizRun) { /* Skakavac, Galeb i Križaljka crtaju sami preko cijelog ekrana */ }
+    if (skokRun || galebRun || zmijaRun || krizRun) { /* Skakavac, Galeb, Zmija i Križaljka crtaju sami preko cijelog ekrana */ }
     else if (!room) { maybeWhatsNew(); renderMenu(); }
     else if (!room.game) renderLobby();
     else renderGame();
@@ -1073,6 +1075,7 @@
     niz: 'Četiri u nizu: igra za dvoje na uspravnoj ploči sa 7 stupaca. Naizmjence ubacujete žetone, a pobjeđuje tko prvi složi četiri svoja u nizu – vodoravno, okomito ili dijagonalno.',
     skok: SK.NAME + ': skači s grančice na grančicu sve više prema nebu. Ekran se diže sve brže, a tko se zaleti i preskoči više katova odjednom, slaže kombo i dobiva puno više bodova.',
     galeb: GB.NAME + ': galeb leti iznad luke, a dodirom zamahne krilima. Proleti kroz procjep između jarbola brodova i tereta na dizalicama, hvataj ribe i ne diraj more. Što dalje letiš, to je brže.',
+    zmija: ZM.NAME + ': zmija gmiže po livadi ograđenoj suhozidom i jede grozdove, a svaki grozd je produži. Smokva donosi dodatne bodove, ali brzo nestane. Ne udaraj u zid, kamenje ni u svoj rep. Što je zmija sitija, to je brža.',
     kriz: 'Križaljka: svaki dan nova, ista za sve igrače. Upiši pojmove vodoravno i okomito što brže možeš i usporedi vrijeme s ostalima na dnevnoj ljestvici.',
     kviz: KV_NAME + ': kviz općeg znanja. Svi odgovaraju na ista pitanja u isto vrijeme, a tko točno odgovori brže, dobije više bodova. Tri runde po pet pitanja, u finalu dvostruki bodovi.',
     turnir: 'Turnir: tri igre zaredom, <b>briškula → trešeta → chi fa meno</b> (briškula u kojoj pobjeđuje tko skupi manje bodova). U svakoj igri dobiješ bod za svakog protivnika kojeg nadigraš; pobjeđuje tko na kraju ima najviše bodova. U četvero se sve tri igraju u parovima.',
@@ -1107,7 +1110,7 @@
         ${S.kind === 'treseta' && !S.naManje ? seg('akuze', AKUZE_OPTS, S.akuze) : ''}
         <p class="muted" style="margin:0">${kindDesc(S.kind, S.naManje)}</p>
       </div>
-      ${S.kind === 'skok' ? skokPanelHtml() : S.kind === 'galeb' ? galebPanelHtml() : S.kind === 'kriz' ? krizPanelHtml() : `<div class="panel">
+      ${S.kind === 'skok' ? skokPanelHtml() : S.kind === 'galeb' ? galebPanelHtml() : S.kind === 'zmija' ? zmijaPanelHtml() : S.kind === 'kriz' ? krizPanelHtml() : `<div class="panel">
         <h2>Igraj protiv botova</h2>
         ${seg('botMode', modeSeg(S.kind), modeOf(S.kind, S.botMode))}
         ${seg('botLevel', [['easy', 'Lako'], ['normal', 'Srednje'], ['hard', 'Teško']], S.botLevel)}
@@ -1149,6 +1152,7 @@
     const needName = () => { if (!S.name) { S.name = 'Igrač' + Math.floor(Math.random() * 900 + 100); save(); } };
     if (S.kind === 'skok') { bindSkokPanel(needName); }
     else if (S.kind === 'galeb') { bindGalebPanel(needName); }
+    else if (S.kind === 'zmija') { bindZmijaPanel(needName); }
     else if (S.kind === 'kriz') { bindKrizPanel(); }
     else $app.querySelector('#playBots').onclick = () => {
       needName();
@@ -2750,7 +2754,6 @@
     if (skokRun) return;
     document.body.classList.add('sk-on');
     modal = null;
-    renderSideF();
     skokRun = SK.play($app, {
       sound: S.sound, beep, best: skBest(), ctrl: S.skCtrl, auto: !!S.skAuto,
       onStart() { if (loggedIn() && net && !window.BRK_OFFLINE) net.send({ type: 'skokStart' }); },
@@ -2767,6 +2770,59 @@
       },
       onExit() { skokRun = null; document.body.classList.remove('sk-on'); render(); },
     });
+    renderSideF(); // ladica prijatelja se skriva tek kad igra već teče
+  }
+
+  // ---------- Zmija (grozdovi u vinogradu, za jednog igrača) ----------
+  let zmijaRun = null, zmTop = null, zmTopAt = 0;
+  const zmBest = () => Math.max(store.get('zmijaBest', 0) || 0, (acc.user && acc.user.zmija && acc.user.zmija.best) || 0);
+  function zmijaPanelHtml() {
+    const k = acc.user && acc.user.zmija, touch = matchMedia('(pointer: coarse)').matches;
+    return `<div class="panel sk-panel">
+        <h2>🐍 ${ZM.NAME}</h2>
+        <div class="sk-stats"><div><b>${zmBest() || '–'}</b><small>rekord</small></div><div><b>${k && k.most || store.get('zmijaFood', 0) || '–'}</b><small>najviše grozdova</small></div><div><b>${k ? k.n : store.get('zmijaN', 0)}</b><small>igara</small></div></div>
+        <button id="playZmija" style="width:100%">Igraj</button>
+        <p class="muted sk-how">${touch ? 'Povuci prstom gore, dolje, lijevo ili desno (ili gumbi ispod livade)' : 'Strelice ili W A S D'} = smjer zmije. Svaki 🍇 grozd je 1 bod i zmija naraste. Svakih ${ZM.FIG_EVERY} grozdova izraste smokva (+${ZM.FIG_PTS}) koja brzo nestane, a svakih ${ZM.STONE_EVERY} nikne kamen. Ne udaraj u suhozid, kamenje ni u svoj rep!${touch ? '' : ' P za pauzu.'}</p>
+        ${window.BRK_OFFLINE ? '' : `<div class="kv-top" id="zmTop">${zmTopHtml()}</div>`}
+      </div>`;
+  }
+  function zmTopHtml() {
+    const t = zmTop;
+    const row = x => `<li class="${x.me ? 'mine' : ''}"><span class="kv-tr">${['🥇', '🥈', '🥉'][x.rank - 1] || x.rank + '.'}</span>${avatar({ av: x.av, name: x.name }, 'xs')}<span class="kv-tn">${esc(x.name)}</span><span class="muted sk-fl">🍇 ${x.food}</span><b>${x.pts}</b></li>`;
+    let body = '<p class="muted">Učitavanje…</p>';
+    if (t) {
+      body = t.top.length ? `<ol class="kv-board">${t.top.map(row).join('')}${t.me && t.me.rank > t.top.length ? `<li class="gap">…</li>${row(t.me)}` : ''}</ol>` : '<p class="muted">Još nitko nema rezultat. Budi prvi/a!</p>';
+      body += `<p class="muted kv-tnote">${t.guest ? 'Imena na ljestvici vide samo prijavljeni. Prijavi se da ti se rekord pamti i da uđeš na ljestvicu.' : `Za svakih ${SH.EARN.zmijaPer} grozdova dobiješ 1 ${SH.cur(1)} (najviše ${SH.EARN.zmijaMax} po igri).`}</p>`;
+    }
+    return `<div class="kv-th">🏆 Ljestvica rekorda</div>${body}`;
+  }
+  function zmTopPaint() { const el = document.getElementById('zmTop'); if (el) el.innerHTML = zmTopHtml(); }
+  function zmTopAsk() { if (window.BRK_OFFLINE || Date.now() - zmTopAt < 15000) return; zmTopAt = Date.now(); getNet().send({ type: 'zmijaTop' }); }
+  function bindZmijaPanel(needName) {
+    $app.querySelector('#playZmija').onclick = () => { needName(); startZmija(); };
+    zmTopAsk();
+  }
+  function startZmija() {
+    if (zmijaRun) return;
+    document.body.classList.add('sk-on');
+    modal = null;
+    zmijaRun = ZM.play($app, {
+      sound: S.sound, beep, best: zmBest(),
+      onStart(seed) { if (loggedIn() && net && !window.BRK_OFFLINE) net.send({ type: 'zmijaStart', seed }); },
+      onEnd(res, extra) {
+        store.set('zmijaN', (store.get('zmijaN', 0) || 0) + 1);
+        if (res.food > (store.get('zmijaFood', 0) || 0)) store.set('zmijaFood', res.food);
+        if (res.score > (store.get('zmijaBest', 0) || 0)) store.set('zmijaBest', res.score);
+        const n = Math.min(SH.EARN.zmijaMax, Math.floor(res.food / SH.EARN.zmijaPer));
+        if (loggedIn() && net && !window.BRK_OFFLINE) {
+          if (res.ms >= 1000) net.send({ type: 'zmijaEnd', log: res.log, moves: res.moves });
+          zmTopAt = 0;
+          if (extra) extra.innerHTML = n ? `<p class="sk-duk">+${n} ${SH.cur(n)}</p>` : `<p class="muted">Pojedi ${SH.EARN.zmijaPer} grozdova za prvi dukat.</p>`;
+        } else if (extra && !window.BRK_OFFLINE) extra.innerHTML = '<p class="muted">Prijavi se da ti se rekord pamti na računu i ljestvici (i za dukate).</p>';
+      },
+      onExit() { zmijaRun = null; document.body.classList.remove('sk-on'); render(); },
+    });
+    renderSideF(); // ladica prijatelja se skriva tek kad igra već teče
   }
 
   // ---------- Galeb (letenje između jarbola, za jednog igrača) ----------
@@ -2802,7 +2858,6 @@
     if (galebRun) return;
     document.body.classList.add('sk-on');
     modal = null;
-    renderSideF();
     galebRun = GB.play($app, {
       sound: S.sound, beep, best: gbBest(),
       onStart() { if (loggedIn() && net && !window.BRK_OFFLINE) net.send({ type: 'galebStart' }); },
@@ -2819,6 +2874,7 @@
       },
       onExit() { galebRun = null; document.body.classList.remove('sk-on'); render(); },
     });
+    renderSideF(); // ladica prijatelja se skriva tek kad igra već teče
   }
 
   // ---------- Križaljka (dnevna, ista za sve; rješenje zna samo server) ----------
@@ -3525,6 +3581,7 @@
       ${acc.user ? kvizStatsHtml(acc.user.kviz) : ''}
       ${acc.user && acc.user.skok && acc.user.skok.n ? `<div class="wallet-box"><div>🦗 ${SK.NAME}: rekord</div><b>${acc.user.skok.best}</b></div><p class="muted">Najviši kat ${acc.user.skok.floor}, najveći kombo ${acc.user.skok.combo || 0} katova, odigrano ${acc.user.skok.n} igara (${fmtTime(acc.user.skok.t)}).</p>` : ''}
       ${acc.user && acc.user.galeb && acc.user.galeb.n ? `<div class="wallet-box"><div>🕊️ ${GB.NAME}: rekord</div><b>${acc.user.galeb.best}</b></div><p class="muted">Najviše ${acc.user.galeb.masts} jarbola u jednom letu, ukupno ${acc.user.galeb.fish} ulovljenih riba, odigrano ${acc.user.galeb.n} igara (${fmtTime(acc.user.galeb.t)}).</p>` : ''}
+      ${acc.user && acc.user.zmija && acc.user.zmija.n ? `<div class="wallet-box"><div>🐍 ${ZM.NAME}: rekord</div><b>${acc.user.zmija.best}</b></div><p class="muted">Najviše ${acc.user.zmija.most || 0} grozdova u jednoj igri, najduža zmija ${acc.user.zmija.len}, ukupno ${acc.user.zmija.food} grozdova i ${acc.user.zmija.figs} smokava, odigrano ${acc.user.zmija.n} igara (${fmtTime(acc.user.zmija.t)}).</p>` : ''}
       ${acc.user && acc.user.kriz && acc.user.kriz.n ? `<div class="wallet-box"><div>✏️ Križaljka: riješeno</div><b>${acc.user.kriz.n}</b></div><p class="muted">Ukupno ${acc.user.kriz.pts} bodova, najbolje vrijeme ${KZ.fmt(acc.user.kriz.best)}, najduži niz ${acc.user.kriz.bs} ${acc.user.kriz.bs === 1 ? 'dan' : 'dana'} zaredom.</p>` : ''}
       ${table('online', 'Online (s drugim igračima)')}
       ${table('bots', 'Protiv botova')}
@@ -3552,7 +3609,7 @@
     return what + ' · ' + modeName(k, modeOf(k, S.onMode), true);
   }
   function renderSideF() {
-    const show = !room && !skokRun && !galebRun && !krizRun && loggedIn() && !window.BRK_OFFLINE && !modal && !(dm.with && friendById(dm.with)) && !lobbyShown();
+    const show = !room && !skokRun && !galebRun && !zmijaRun && !krizRun && loggedIn() && !window.BRK_OFFLINE && !modal && !(dm.with && friendById(dm.with)) && !lobbyShown();
     document.body.classList.toggle('side-f', !!show);
     if (!show) { if (side.el) side.el.hidden = true; return; }
     if (!side.el) {
@@ -3931,7 +3988,7 @@
   // prozor se pokaže tek u izborniku (ne usred partije ni preko drugog prozora)
   function maybeWhatsNew() {
     if (room) { wnHold = false; return; }
-    if (wnHold || modal || skokRun || galebRun || krizRun || !popupDue()) return;
+    if (wnHold || modal || skokRun || galebRun || zmijaRun || krizRun || !popupDue()) return;
     modal = 'whatsnew';
   }
   function whatsNewHtml() {
@@ -4162,7 +4219,7 @@
       const m = txt.match(/v:\s*'(\d+\.\d+\.\d+)'/);
       if (!m || verCmp(m[1], VER.VERSION) <= 0) return;
       const a = document.activeElement;
-      if (room || modal || skokRun || galebRun || krizRun || (a && /^(INPUT|TEXTAREA)$/.test(a.tagName))) return; // kasnije, kad bude mirno
+      if (room || modal || skokRun || galebRun || zmijaRun || krizRun || (a && /^(INPUT|TEXTAREA)$/.test(a.tagName))) return; // kasnije, kad bude mirno
       try { if (sessionStorage.getItem('brk_reloadFor') === m[1]) return; sessionStorage.setItem('brk_reloadFor', m[1]); } catch { }
       // osvježi spremljene datoteke da se ne učita stara verzija iz predmemorije preglednika
       const files = [...document.scripts].map(x => x.getAttribute('src')).filter(Boolean).concat(['style.css', './']);

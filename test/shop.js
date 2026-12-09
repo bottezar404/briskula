@@ -47,8 +47,8 @@ const uniq = 's' + Date.now().toString(36).slice(-6);
 
   const a = client(port, 'Ana'), b = client(port, 'Bruno');
   await a.open; await b.open;
-  a.send({ type: 'register', uname: 'ana_' + uniq, pass: 'tajna123' });
-  b.send({ type: 'register', uname: 'bruno_' + uniq, pass: 'tajna123' });
+  a.send({ type: 'register', agree: true, uname: 'ana_' + uniq, pass: 'tajna123' });
+  b.send({ type: 'register', agree: true, uname: 'bruno_' + uniq, pass: 'tajna123' });
   const accA = await a.until(m => m.type === 'account' && m.user, 'račun A');
   await b.until(m => m.type === 'account' && m.user, 'račun B');
   // novi račun: početni dukati + dnevni bonus

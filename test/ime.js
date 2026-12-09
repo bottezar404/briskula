@@ -32,7 +32,7 @@ const uniq = 'i' + Date.now().toString(36).slice(-6);
   // uređaj A: registracija s imenom "Staro"
   const a = client(port, 'Staro'); await a.open;
   const uname = 'ime_' + uniq;
-  a.send({ type: 'register', uname, pass: 'tajna123' });
+  a.send({ type: 'register', agree: true, uname, pass: 'tajna123' });
   const auth = (await a.until(m => m.type === 'auth')).token;
   assert.strictEqual((await a.until(m => m.type === 'account' && m.user)).user.name, 'Staro');
 

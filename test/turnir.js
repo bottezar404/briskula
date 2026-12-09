@@ -55,7 +55,7 @@ const server = require('../server/index.js');
   const until = (f, ms) => new Promise((res, rej) => { const tm = setTimeout(() => rej(new Error('timeout ' + JSON.stringify(last && last.tour))), ms || 60000); waiters.push(m => f(m) ? (clearTimeout(tm), res(m), true) : false); });
   await new Promise(r => ws.on('open', r));
   send({ type: 'hello', name: 'Ivan' });
-  send({ type: 'register', uname: 't' + Math.random().toString(36).slice(2, 12), pass: 'tajna123' }); // samo za prijavljene
+  send({ type: 'register', agree: true, uname: 't' + Math.random().toString(36).slice(2, 12), pass: 'tajna123' }); // samo za prijavljene
   send({ type: 'create', mode: 3, kind: 'turnir', target: 21, turnTime: 0 });
   const lob = await until(m => m.code);
   assert(lob.tour && lob.kind === 'briskula');

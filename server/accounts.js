@@ -184,11 +184,29 @@ function create(store) {
       if (ms > 0) s.t = (s.t || 0) + Math.min(ms, MAX_GAME_MS);
       save(u);
     },
-    /** zbroj svih igara (online + botovi): partije, pobjede, odigrano vrijeme (ms) */
+    /** zbroj svih igara (online + botovi + igre za jednog): partije, pobjede, odigrano vrijeme (ms) */
     summary(u) {
       const r = { p: 0, w: 0, t: 0 };
       for (const sec of ['online', 'bots']) for (const x of Object.values((u && u.stats && u.stats[sec]) || {})) { r.p += x.p || 0; r.w += x.w || 0; r.t += x.t || 0; }
+      for (const x of Object.values(api.soloTimes(u))) r.t += x.t;
       return r;
+    },
+    /** v2.25.3: vrijeme u igrama za jednog (Skakavac, Galeb, Zmija, Križaljka) i u Stanciji; ide u ukupno "odigrano" */
+    soloTimes(u) {
+      const out = {};
+      if (!u) return out;
+      for (const k of ['skok', 'galeb', 'zmija', 'kriz']) { const t = (u[k] && u[k].t) || 0; if (t > 0) out[k] = { t }; }
+      if (u.fmt > 0) out.farma = { t: u.fmt };
+      return out;
+    },
+    /** statistika za slanje pregledniku: kao u.stats, plus odjeljak solo { kljuc: { t } } */
+    statsOut: u => Object.assign({}, (u && u.stats) || {}, { solo: api.soloTimes(u) }),
+    /** vrijeme provedeno u Stanciji (mjeri server dok je imanje otvoreno i vidljivo) */
+    addFarmaTime(u, ms) {
+      ms = Math.round(+ms || 0);
+      if (!u || ms < 1000) return;
+      u.fmt = (u.fmt || 0) + Math.min(ms, MAX_GAME_MS);
+      save(u);
     },
 
     // ---------- kviz bodovi (skupljaju se na računu, iz svih kvizova) ----------

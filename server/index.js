@@ -48,6 +48,14 @@ const ACC = Accounts.create(STORE);
 // 'xo' = Križić-kružić (samo dvoje)
 // 'ksp' = Kamen, škare, papir (samo dvoje, oba biraju istodobno)
 const SOLO_KINDS = ['farma', 'skok', 'galeb', 'zmija', 'kriz'];
+// vrijeme u Stanciji: mjeri se dok je imanje otvoreno i vidljivo (poruka 'solo'), upisuje se na račun kad se zatvori i svakih 5 min
+function farmaClock(c, restart) {
+  if (!c.fmT0) return;
+  const u = c.uid && ACC && ACC.isReady() ? ACC.user(c.uid) : null, now = Date.now();
+  if (u) ACC.addFarmaTime(u, now - c.fmT0);
+  c.fmT0 = restart ? now : 0;
+}
+setInterval(() => { for (const c of clients.values()) if (c.fmT0) farmaClock(c, true); }, 5 * 60 * 1000).unref();
 const KINDS = ['treseta', 'poker', 'turnir', 'covjece', 'kviz', 'sah', 'niz', 'xo', 'ksp'];
 // igre koje se igraju samo u dvoje
 const duo = k => k === 'sah' || k === 'niz' || k === 'xo' || k === 'ksp';
@@ -990,7 +998,7 @@ function detach(token, c) {
   if (!c.uid) return;
   const set = online.get(c.uid);
   if (set) { set.delete(token); if (!set.size) online.delete(c.uid); }
-  c.uid = null; c.sess = null;
+  farmaClock(c); c.uid = null; c.sess = null;
   c.lobby = false; // grupni chat je samo za prijavljene
   presenceSoon();
 }
@@ -1033,7 +1041,7 @@ function accountMsg(u, c, withImg) {
   const fv = friendsView(u, c);
   return {
     type: 'account', storage: ACC.kind,
-    user: Object.assign({ id: u.id, uname: u.uname, name: u.name, av: u.av, stats: u.stats, chips: ACC.chipsOf(u), refills: u.refills || 0, chipsLast: u.chipsLast || null, lobbyAdmin: isAdmin(u), admin: isAppAdmin(u), sugN: isAppAdmin(u) ? ACC.sugGet().m.filter(s => !s.done).length : 0, sugRes: ACC.sugNews(u.id), tempPass: !!u.tempPass, kviz: ACC.kvizOf(u), skok: ACC.skokOf(u), galeb: ACC.galebOf(u), zmija: ACC.zmijaOf(u), kriz: ACC.krizOf(u), fm: FARMA.summary(u.id), duk: ACC.dukOf(u), dukLast: u.dukLast || null, kvWin: u.kvWin || null, inv: ACC.invOf(u), eq: ACC.eqOf(u) }, withImg ? { img: u.img } : {}),
+    user: Object.assign({ id: u.id, uname: u.uname, name: u.name, av: u.av, stats: ACC.statsOut(u), chips: ACC.chipsOf(u), refills: u.refills || 0, chipsLast: u.chipsLast || null, lobbyAdmin: isAdmin(u), admin: isAppAdmin(u), sugN: isAppAdmin(u) ? ACC.sugGet().m.filter(s => !s.done).length : 0, sugRes: ACC.sugNews(u.id), tempPass: !!u.tempPass, kviz: ACC.kvizOf(u), skok: ACC.skokOf(u), galeb: ACC.galebOf(u), zmija: ACC.zmijaOf(u), kriz: ACC.krizOf(u), fm: FARMA.summary(u.id), duk: ACC.dukOf(u), dukLast: u.dukLast || null, kvWin: u.kvWin || null, inv: ACC.invOf(u), eq: ACC.eqOf(u) }, withImg ? { img: u.img } : {}),
     friends: fv.list, imgs: fv.imgs, tg: TG.view(u),
   };
 }
@@ -1523,7 +1531,7 @@ function accountMessage(m, token, c, ws, ip) {
       if (!who) return err('Nema tog igrača.');
       const card = userCard(who.id);
       const fs = u.friends[who.id];
-      send(ws, { type: 'userInfo', user: Object.assign(card, { created: who.created || null, stats: who.stats, st: statOf(who), kviz: ACC.kvizOf(who).pts, me: who.id === u.id, friend: fs || null, at: fs === 'ok' ? presenceOf(who.id) : null }), imgs: newImgs(c, [card.av]) });
+      send(ws, { type: 'userInfo', user: Object.assign(card, { created: who.created || null, stats: ACC.statsOut(who), st: statOf(who), kviz: ACC.kvizOf(who).pts, me: who.id === u.id, friend: fs || null, at: fs === 'ok' ? presenceOf(who.id) : null }), imgs: newImgs(c, [card.av]) });
       return;
     }
     case 'game': {
@@ -1809,7 +1817,7 @@ wss.on('connection', (ws, req) => {
         if (c.bots && (c.bots.kind === 'poker' || c.bots.kind === 'turnir')) { if (!c.pokerT0) c.pokerT0 = Date.now(); } else c.pokerT0 = 0;
         presenceSoon(); break;
       // igre za jednog (Stancija, Skakavac, Galeb, Zmija, Križaljka): prijatelji vide što igram
-      case 'solo': c.solo = SOLO_KINDS.includes(m.k) ? m.k : null; presenceSoon(); break;
+      case 'solo': { const k = SOLO_KINDS.includes(m.k) ? m.k : null; if (k !== c.solo) { farmaClock(c); c.solo = k; presenceSoon(); } if (k === 'farma' && !c.fmT0) c.fmT0 = Date.now(); break; }
       case 'profile': {
         const before = c.name;
         const acc = setProfile(c, m);
@@ -1933,6 +1941,7 @@ wss.on('connection', (ws, req) => {
     const c = token && clients.get(token);
     if (!c || c.ws !== ws) return;
     c.ws = null;
+    farmaClock(c);
     const r = c.room && rooms.get(c.room);
     if (r) { broadcast(r); schedule(r); }
     // stalna kviz soba: tko se ne vrati za 30 s, izlazi iz sobe

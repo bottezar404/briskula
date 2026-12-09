@@ -77,7 +77,7 @@ F.setWeather('oblak'); // vrijeme (kiša, sunce) se posebno provjerava
   for (let i = 0; i < 3; i++) assert(F.act(f, { type: 'make', r: 'brasno' }, t).ok);
   assert(/Red je pun/.test(F.act(f, { type: 'make', r: 'brasno' }, t).err));
   assert.strictEqual(f.inv.psenica, 11);
-  assert.strictEqual(F.act(f, { type: 'takeOut', b: 'mlin' }, t + 20 * MIN).got.brasno, 2, 'dva su gotova nakon 20 min');
+  assert.strictEqual(F.act(f, { type: 'takeOut', b: 'mlin' }, t + 2 * F.RECIPES.brasno.m * MIN).got.brasno, 2, 'dva su gotova nakon dva posla');
   assert.strictEqual(f.bld.mlin.q.length, 1);
   // narudžbe
   F.tick(f, t, () => 0.5);
@@ -387,6 +387,11 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   const rd = await a.until(m => m.type === 'farmaVisit' && m.err);
   assert(/razini|početnik/.test(rd.err), rd.err);
   void accA;
+  // vrijeme igranja u Stanciji (v2.25.3): broji se dok je imanje otvoreno, ide u ukupno "odigrano"
+  a.send({ type: 'solo', k: 'farma' }); await new Promise(r => setTimeout(r, 1300)); a.send({ type: 'solo', k: null });
+  await new Promise(r => setTimeout(r, 100));
+  a.send({ type: 'account' }); await a.until(m => m.type === 'account');
+  assert(a.acc.stats.solo && a.acc.stats.solo.farma && a.acc.stats.solo.farma.t >= 1000, 'vrijeme u Stanciji');
   console.log('stancija na serveru: imanje, vrijeme, susjedi, darovi, razine i ljestvica ok');
   process.exit(0);
 })().catch(e => { console.error(e); process.exit(1); });

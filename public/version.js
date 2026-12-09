@@ -7,6 +7,7 @@
 // test/version.js provjerava da se broj slaže s package.json.
 (function () {
   const NOTES = [
+    { v: '2.25.2', d: '2026-12-09', t: 'Stancija: vrijeme se mijenja nasumično (od pola sata do nekoliko sati), a pecanje je lakše, posebno za legendarne ribe.' },
     { v: '2.25.1', d: '2026-12-09', t: 'Stancija: vrijeme se mijenja svaki sat (prije svaka 3 sata), a oznaka vremena se sama osvježi.' },
     { v: '2.25.0', d: '2026-12-09', t: 'Stancija: divljač od obične do legendarne razine (rjeđa teže bježi, više donosi) i nova mini-igra pecanja s ribljim albumom.' },
     { v: '2.24.3', d: '2026-12-09', t: 'Zelena online točkica više se ne skriva ispod obruča avatara.' },

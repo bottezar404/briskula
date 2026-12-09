@@ -169,7 +169,7 @@
       const sd = seedOf();
       const wt = F.weatherAt(nowS()), WT = F.WEATHER[wt.k];
       tb.innerHTML = `<div class="fm-wl">
-          <span class="fm-wth" title="${WT.n}: ${WT.d} (do ${new Date(wt.end - off).toLocaleTimeString('hr-HR', { hour: '2-digit', minute: '2-digit' })})">${WT.e} <small>${WT.n} · ${WT.d}</small></span>
+          <span class="fm-wth" title="${WT.n}: ${WT.d}">${WT.e} <small>${WT.n} · ${WT.d}</small></span>
           <button class="fm-seed" data-a="seeds" title="Sjeme za prazna polja">${I[sd].e} <span>${I[sd].n}</span> <small>${F.CROPS[sd].c} 🪙</small> ▾</button>
           ${c.empty ? `<button class="small ghost fm-wb" data-a="plantAll">🌱 Posadi (${c.empty})</button>` : ''}
           ${all ? `<button class="small fm-wb fm-pulse" data-a="takeAll">✨ Skupi sve (${all})</button>` : ''}
@@ -399,7 +399,7 @@
         <div class="fm-alb">${F.FISH.map(k => { const it = I[k]; return ra[k] ? `<span class="r${it.r}" title="${it.n}"><i>${it.e}</i><small>${it.n}${ra[k] > 1 ? ' ×' + ra[k] : ''}</small><em class="fm-rar r${it.r}">${F.RARITY[it.r].n}</em></span>` : `<span class="no r${it.r}"><i>${it.e}</i><small>?</small><em class="fm-rar r${it.r}">${F.RARITY[it.r].n}</em></span>`; }).join('')}</div></section>`;
     }
     // 🎣 pecanje: baci udicu, pričekaj da zagrize, pa drži ribu u zelenoj zoni dok se traka ne napuni
-    const FZ = [34, 30, 26, 21, 17], FV = [28, 38, 50, 62, 76]; // veličina zone i brzina ribe po razini (%)
+    const FZ = [38, 35, 32, 29, 26], FV = [24, 30, 37, 44, 50]; // v2.25.2: lakše, posebno rijetke // veličina zone i brzina ribe po razini (%)
     let fg = null, fishRaf = 0;
     function fishSheet() {
       const t = nowS(), h = f.fh && t < f.fh.u ? f.fh : null, b = F.baitOf(f, t);
@@ -421,7 +421,7 @@
       if (!fg || !sheet || sheet.k !== 'fish' || !f.fh) return;
       const h = f.fh;
       if (fg.st === 'wait') {
-        const go = () => { if (!fg || fg.st !== 'wait' || !sheet || sheet.k !== 'fish') return; if (Date.now() >= fg.bite) { fg.st = 'reel'; Object.assign(fg, { z: 10, v: 0, y: 30, ty: 50, nt: 0, p: 30, inT: 0, allT: 0, last: 0, hold: false }); fx('❗ Zagrizla!'); if (opts.sound) opts.beep(1300, 0.08); render(true); } else fishRaf = requestAnimationFrame(go); };
+        const go = () => { if (!fg || fg.st !== 'wait' || !sheet || sheet.k !== 'fish') return; if (Date.now() >= fg.bite) { fg.st = 'reel'; Object.assign(fg, { z: 10, v: 0, y: 30, ty: 50, nt: 0, p: 40, inT: 0, allT: 0, last: 0, hold: false }); fx('❗ Zagrizla!'); if (opts.sound) opts.beep(1300, 0.08); render(true); } else fishRaf = requestAnimationFrame(go); };
         fishRaf = requestAnimationFrame(go); return;
       }
       if (fg.st !== 'reel') return;
@@ -435,14 +435,14 @@
         fg.v += (fg.hold ? 260 : -220) * dt; fg.v = Math.max(-90, Math.min(90, fg.v));
         fg.z += fg.v * dt; if (fg.z < 0) { fg.z = 0; fg.v = 0; } if (fg.z > 100 - Z) { fg.z = 100 - Z; fg.v = 0; }
         // riba: skače prema nasumičnim ciljevima
-        if (now > fg.nt) { fg.ty = 5 + Math.random() * 85; fg.nt = now + (1400 - h.l * 200) * (0.5 + Math.random()); }
+        if (now > fg.nt) { fg.ty = 5 + Math.random() * 85; fg.nt = now + (1500 - h.l * 120) * (0.6 + Math.random()); }
         const d = fg.ty - fg.y; fg.y += Math.sign(d) * Math.min(Math.abs(d), V * dt);
-        const inside = fg.y >= fg.z - 2 && fg.y <= fg.z + Z - 4;
+        const inside = fg.y >= fg.z - 5 && fg.y <= fg.z + Z + 1;
         fg.allT += dt; if (inside) fg.inT += dt;
-        fg.p += (inside ? 22 : -(12 + h.l * 3)) * dt;
+        fg.p += (inside ? 22 : -(7 + h.l)) * dt;
         zone.style.bottom = fg.z + '%'; zone.classList.toggle('on', inside); fish.style.bottom = fg.y + '%'; prog.style.height = Math.max(0, Math.min(100, fg.p)) + '%';
-        if (fg.p >= 100 || fg.p <= 0 || fg.allT > 30) {
-          const q = fg.p >= 100 ? (fg.inT / fg.allT >= 0.8 ? 2 : 1) : 0;
+        if (fg.p >= 100 || fg.p <= 0 || fg.allT > 45) {
+          const q = fg.p >= 100 ? (fg.inT / fg.allT >= 0.7 ? 2 : 1) : 0;
           fg.st = 'done'; fx(q === 2 ? '🎯 Savršeno!' : q ? '👍 Izvučena!' : '💨 Pobjegla…');
           send({ type: 'reel', q }); return;
         }

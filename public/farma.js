@@ -235,17 +235,27 @@
   const cropMs = k => CROPS[k].m * MIN;
   // propadanje: zreli usjev čeka barem 12 sati (ili 3 × vrijeme rasta), pa uvene
   const wiltMs = k => Math.max(12 * H, 3 * cropMs(k));
-  // ---------- vrijeme (prijedlog #40): mijenja se svaki sat, isto za sve ----------
+  // ---------- vrijeme (prijedlog #40): nasumično, isto za sve ----------
   // kiša: usjevi posađeni po kiši rastu RAIN brže; sunce: stabla daju +1 plod; oblačno: ništa posebno
   const WEATHER = { sunce: { n: 'Sunčano', e: '☀️', d: 'stabla daju plod više' }, kisa: { n: 'Kiša', e: '🌧️', d: 'posađeno sad raste brže' }, oblak: { n: 'Oblačno', e: '⛅', d: 'mirno vrijeme' } };
-  const RAIN = 0.2, W_SLOT = H; // v2.25.1: mijenja se svaki sat (prije 3 h)
+  const RAIN = 0.2, W_BLOCK = 12 * H, W_MIN = 30 * MIN, W_MAX = 4 * H;
   let fixedW = null; // samo za testove: stalno isto vrijeme
+  const hash = n => { let x = (n * 2654435761) >>> 0; x ^= x >>> 15; x = Math.imul(x, 2246822519) >>> 0; x = (x ^ (x >>> 13)) >>> 0; return (x % 100000) / 100000; };
+  // v2.25.2: vrijeme traje nasumično (30 min – 4 h) i ne zna se unaprijed kad će se promijeniti; isto za sve igrače.
+  // Svaki blok od 12 h podijeli se na nasumične odsječke; vrsta se bira 30 % kiša, 45 % sunce, 25 % oblačno, i nikad ista dvaput zaredom.
   function weatherAt(now) {
-    if (fixedW) return { k: fixedW, end: now + W_SLOT };
-    const slot = Math.floor(now / W_SLOT);
-    let x = (slot * 2654435761) >>> 0; x ^= x >>> 15; x = Math.imul(x, 2246822519) >>> 0; x = (x ^ (x >>> 13)) >>> 0;
-    const r = (x % 1000) / 1000;
-    return { k: r < 0.3 ? 'kisa' : r < 0.75 ? 'sunce' : 'oblak', end: (slot + 1) * W_SLOT };
+    if (fixedW) return { k: fixedW, end: now + H };
+    const b = Math.floor(now / W_BLOCK);
+    let t = b * W_BLOCK, i = 0, prev = hash(b * 7919 + 3) < 0.5 ? 'sunce' : 'oblak';
+    for (;;) {
+      const h1 = hash(b * 1009 + i * 2 + 11), h2 = hash(b * 1013 + i * 2 + 17);
+      const len = W_MIN + Math.round(h1 * h1 * (W_MAX - W_MIN) / MIN) * MIN; // kraći odsječci češći
+      let k = h2 < 0.3 ? 'kisa' : h2 < 0.75 ? 'sunce' : 'oblak';
+      if (k === prev) k = k === 'kisa' ? 'sunce' : k === 'sunce' ? (h2 < 0.6 ? 'oblak' : 'kisa') : 'kisa';
+      const be = (b + 1) * W_BLOCK, e = be - (t + len) < W_MIN ? be : t + len; // bez kratkih ostataka na kraju bloka
+      if (now < e) return { k, end: e };
+      t = e; prev = k; i++;
+    }
   }
   const readyAt = p => p.t + cropMs(p.c) * (1 - (p.w ? WATER : 0) - (p.k ? RAIN : 0));
   const plotState = (p, now) => p && p.r ? 'ruin' : !p || !p.c ? 'empty' : now < readyAt(p) ? 'grow' : now < readyAt(p) + wiltMs(p.c) ? 'ready' : 'wilt';
@@ -616,7 +626,7 @@
         if (!h || now >= h.u) { f.fh = null; return { err: 'Riba je otišla…' }; }
         f.fh = null;
         const q = Math.max(0, Math.min(2, Math.floor(+a.q) || 0)), I0 = ITEMS[h.k], R = RARITY[h.l];
-        if (!q || (q === 1 && rnd() > 0.8)) return Object.assign(done(`${I0.e} ${I0.n} (${R.n}) se otkačila. Probaj opet!`), { lost: h.k });
+        if (!q || (q === 1 && rnd() > 0.9)) return Object.assign(done(`${I0.e} ${I0.n} (${R.n}) se otkačila. Probaj opet!`), { lost: h.k });
         const ra = f.ralb || (f.ralb = {}), first = !ra[h.k];
         ra[h.k] = (ra[h.k] || 0) + 1;
         xp += R.xp * (first ? 2 : 1);

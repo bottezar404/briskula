@@ -50,6 +50,12 @@
     vino: { n: 'Vino', e: '🍷', p: 105 },
     ulje: { n: 'Maslinovo ulje', e: '🫗', p: 120 },
     dzemper: { n: 'Vuneni džemper', e: '🧥', p: 135 },
+    // ribe s pecanja (v2.25): prodaju se u spremištu, ne traže se u narudžbama
+    r_srdela: { n: 'Srdela', e: '🐟', p: 9, r: 0 }, r_rak: { n: 'Rak', e: '🦀', p: 11, r: 0 }, r_skoljka: { n: 'Dagnje', e: '🐚', p: 8, r: 0 },
+    r_orada: { n: 'Orada', e: '🐠', p: 28, r: 1 }, r_lignja: { n: 'Lignja', e: '🦑', p: 32, r: 1 },
+    r_hobotnica: { n: 'Hobotnica', e: '🐙', p: 66, r: 2 }, r_skamp: { n: 'Škamp', e: '🦐', p: 60, r: 2 },
+    r_jastog: { n: 'Jastog', e: '🦞', p: 145, r: 3 }, r_skarpina: { n: 'Škarpina', e: '🐡', p: 135, r: 3 },
+    r_pas: { n: 'Morski pas', e: '🦈', p: 330, r: 4 }, r_kit: { n: 'Kit', e: '🐋', p: 400, r: 4 },
   };
 
   // ---------- usjevi na poljima: lv = od koje razine, c = cijena sjemena, m = minute rasta, y = koliko se ubere ----------
@@ -127,33 +133,59 @@
     oluja: { n: 'Oluja', e: '⛈️', lv: 9, c: 250, bld: 1, txt: 'pokvari radionicu' },
   };
   // ---------- divljač: lov dok usjevi rastu ----------
-  // r = rijetkost (0 obična … 3 legendarna), w = koliko se često javlja
+  // r = prirodna rijetkost vrste (koliko se često javlja i najniža razina koju može imati)
   const WILD = {
     zec: { n: 'Zec', e: '🐇', r: 0 }, jez: { n: 'Jež', e: '🦔', r: 0 }, zaba: { n: 'Žaba', e: '🐸', r: 0 }, leptir: { n: 'Leptir', e: '🦋', r: 0 }, vjeverica: { n: 'Vjeverica', e: '🐿️', r: 0 },
     lisica: { n: 'Lisica', e: '🦊', r: 1 }, kornjaca: { n: 'Kornjača', e: '🐢', r: 1 }, jazavac: { n: 'Jazavac', e: '🦡', r: 1 }, sova: { n: 'Sova', e: '🦉', r: 1 },
     jelen: { n: 'Jelen', e: '🦌', r: 2 }, orao: { n: 'Suri orao', e: '🦅', r: 2 }, dupin: { n: 'Dupin', e: '🐬', r: 2 },
     vuk: { n: 'Vuk', e: '🐺', r: 3 }, medvjed: { n: 'Medvjed', e: '🐻', r: 3 },
   };
+  // v2.25: razine (od obične do legendarne) za svaku pojavu divljači i za ribe.
+  // w = koliko često se razina izvuče, p = osnovna šansa hvatanja, c = novčići za divljač, xp; sp/zone = težina mini-igre
   const RARITY = [
-    { n: 'obična', w: 10, p: 0.7, c: 15, xp: 3 },
-    { n: 'neobična', w: 5, p: 0.5, c: 35, xp: 6 },
-    { n: 'rijetka', w: 2, p: 0.35, c: 80, xp: 12 },
-    { n: 'legendarna', w: 0.6, p: 0.22, c: 180, xp: 25 },
+    { n: 'obična', w: 55, p: 0.75, c: 12, xp: 3, sw: 10 },
+    { n: 'neobična', w: 25, p: 0.55, c: 30, xp: 6, sw: 5 },
+    { n: 'rijetka', w: 12, p: 0.4, c: 70, xp: 12, sw: 2 },
+    { n: 'epska', w: 6, p: 0.28, c: 150, xp: 22, sw: 0.6 },
+    { n: 'legendarna', w: 2, p: 0.18, c: 350, xp: 40, sw: 0.2 },
   ];
   const HUNT = { lv: 2, tries: 3, stay: 6 * MIN, gapMin: 4 * MIN, gapMax: 12 * MIN, q: [0, 0.15, 0.3] };
+  const pickW = (arr, wf, rnd) => { const tot = arr.reduce((a, k) => a + wf(k), 0); let x = rnd() * tot; for (const k of arr) { x -= wf(k); if (x <= 0) return k; } return arr[arr.length - 1]; };
+  // razina pojave: izvuče se po težinama, ali nikad ispod prirodne rijetkosti vrste (kiša malo pomaže rijetkima)
+  function rollTier(min, rnd, rain) {
+    const ts = [0, 1, 2, 3, 4], l = pickW(ts, i => RARITY[i].w * (rain && i >= 2 ? 1.5 : 1), rnd);
+    return Math.max(min, l);
+  }
+  const wildTier = w => w.l != null ? w.l : WILD[w.k].r;
   // nova divlja životinja na slobodnom mjestu imanja (zove tick)
   function wildTick(f, now, rnd) {
     if (f.lv < HUNT.lv) return;
     if (f.wild && now >= f.wild.u) { f.wild = null; f.wn = now + HUNT.gapMin + rnd() * (HUNT.gapMax - HUNT.gapMin); }
     if (f.wild || (f.wn && now < f.wn)) return;
-    const ks = Object.keys(WILD), tot = ks.reduce((a, k) => a + RARITY[WILD[k].r].w, 0);
-    let x = rnd() * tot, k = ks[0];
-    for (const kk of ks) { x -= RARITY[WILD[kk].r].w; if (x <= 0) { k = kk; break; } }
+    const k = pickW(Object.keys(WILD), kk => RARITY[WILD[kk].r].sw, rnd), l = rollTier(WILD[k].r, rnd, weatherAt(now) === 'kisa');
     for (let i = 0; i < 40; i++) {
       const tx = Math.floor(rnd() * f.land), ty = Math.floor(rnd() * f.land);
-      if (fits(f, tx, ty, 1, 1)) { f.wild = { k, x: tx, y: ty, t: now, u: now + HUNT.stay, n: 0 }; return; }
+      if (fits(f, tx, ty, 1, 1)) { f.wild = { k, l, x: tx, y: ty, t: now, u: now + HUNT.stay, n: 0 }; return; }
     }
     f.wn = now + HUNT.gapMin;
+  }
+  /** divljač: novčići za vrstu i razinu (rjeđa vrsta malo više) */
+  const wildCoins = (k, l) => Math.round(RARITY[l].c * (1 + 0.2 * WILD[k].r));
+  // ---------- 🎣 pecanje (v2.25): mamci se sami obnavljaju, riba ide u spremište ----------
+  const FISH = Object.keys(ITEMS).filter(k => k.startsWith('r_'));
+  const FISHING = { lv: 3, max: 8, regen: 10 * MIN, stay: 2 * MIN };
+  /** koliko mamaca ima sada (i kad stiže sljedeći) */
+  function baitOf(f, now) {
+    const b = f.bait || { n: FISHING.max, t: now };
+    if (b.n >= FISHING.max) return { n: FISHING.max, next: 0 };
+    const add = Math.floor((now - b.t) / FISHING.regen), n = Math.min(FISHING.max, b.n + add);
+    return { n, next: n >= FISHING.max ? 0 : b.t + (add + 1) * FISHING.regen };
+  }
+  function baitUse(f, now) {
+    const b = f.bait || { n: FISHING.max, t: now };
+    if (b.n >= FISHING.max) { f.bait = { n: FISHING.max - 1, t: now }; return; }
+    const add = Math.floor((now - b.t) / FISHING.regen), n = Math.min(FISHING.max, b.n + add);
+    f.bait = n >= FISHING.max ? { n: FISHING.max - 1, t: now } : { n: n - 1, t: b.t + add * FISHING.regen };
   }
   const RAID = { minLv: 5, perDay: 3, hitDay: 2, shield: 3 * 60 * 60 * 1000, guard: 0.75 };
   const repairCost = k => Math.round(BUILDINGS[k].c * 0.2);
@@ -552,18 +584,46 @@
         // hvatanje divlje životinje: q = koliko je dobro pogođen trenutak (0 promašaj, 1 dobro, 2 savršeno)
         const w = f.wild;
         if (!w || now >= w.u) return { err: 'Pobjegla je…' };
-        const W = WILD[w.k], R = RARITY[W.r], q = Math.max(0, Math.min(2, Math.floor(+a.q) || 0));
+        const W = WILD[w.k], l = wildTier(w), R = RARITY[l], q = Math.max(0, Math.min(2, Math.floor(+a.q) || 0));
         w.n++;
-        if (rnd() < R.p + HUNT.q[q]) {
-          const alb = f.alb || (f.alb = {}), first = !alb[w.k];
+        if (rnd() < (q ? R.p + HUNT.q[q] : R.p * 0.5)) {
+          const alb = f.alb || (f.alb = {}), first = !alb[w.k], best = f.alt || (f.alt = {});
           alb[w.k] = (alb[w.k] || 0) + 1;
-          const c = R.c * (first ? 2 : 1); f.c += c; xp += R.xp * (first ? 2 : 1);
+          const top = !first && l > (best[w.k] || 0);
+          best[w.k] = Math.max(best[w.k] || 0, l);
+          const c = wildCoins(w.k, l) * (first ? 2 : 1); f.c += c; xp += R.xp * (first ? 2 : 1);
           f.wild = null; f.wn = now + HUNT.gapMin + rnd() * (HUNT.gapMax - HUNT.gapMin);
-          const r = done(`${W.e} Uhvatio/la si: ${W.n} (${R.n})! +${c} 🪙${first ? ' · 📖 Novo u albumu!' : ''}`);
-          r.caught = w.k; r.first = first; return r;
+          const r = done(`${W.e} Uhvatio/la si: ${W.n} (${R.n})! +${c} 🪙${first ? ' · 📖 Novo u albumu!' : top ? ' · 📖 Nova najbolja razina u albumu!' : ''}`);
+          r.caught = w.k; r.first = first; r.l = l; return r;
         }
         if (w.n >= HUNT.tries) { f.wild = null; f.wn = now + HUNT.gapMin + rnd() * (HUNT.gapMax - HUNT.gapMin); return Object.assign(done(`${W.e} ${W.n} je pobjegla u šumu. Drugi put!`), { fled: w.k }); }
         return Object.assign(done(`${W.e} Promašaj! Još ${HUNT.tries - w.n} ${HUNT.tries - w.n === 1 ? 'pokušaj' : 'pokušaja'}.`), { miss: true });
+      }
+      case 'cast': {
+        // 🎣 baci udicu: server odmah odluči koja je riba zagrizla (razina određuje težinu izvlačenja)
+        if (L < FISHING.lv) return { err: `Pecanje se otključava na razini ${FISHING.lv}.` };
+        if (f.fh && now < f.fh.u) return done(null);
+        if (baitOf(f, now).n < 1) return { err: 'Nema više mamaca. Novi stižu sami.' };
+        baitUse(f, now);
+        const l = pickW([0, 1, 2, 3, 4], i => RARITY[i].w * (weatherAt(now) === 'kisa' && i >= 2 ? 1.5 : 1), rnd);
+        const ks = FISH.filter(k => ITEMS[k].r === l), k = ks[Math.floor(rnd() * ks.length)];
+        f.fh = { k, l, t: now, u: now + FISHING.stay };
+        return done(null);
+      }
+      case 'reel': {
+        // izvlačenje: q 0 = riba je pobjegla, 1 = izvučena, 2 = savršeno (sigurno)
+        const h = f.fh;
+        if (!h || now >= h.u) { f.fh = null; return { err: 'Riba je otišla…' }; }
+        f.fh = null;
+        const q = Math.max(0, Math.min(2, Math.floor(+a.q) || 0)), I0 = ITEMS[h.k], R = RARITY[h.l];
+        if (!q || (q === 1 && rnd() > 0.8)) return Object.assign(done(`${I0.e} ${I0.n} (${R.n}) se otkačila. Probaj opet!`), { lost: h.k });
+        const ra = f.ralb || (f.ralb = {}), first = !ra[h.k];
+        ra[h.k] = (ra[h.k] || 0) + 1;
+        xp += R.xp * (first ? 2 : 1);
+        if (invCount(f) + 1 > f.cap) { f.c += I0.p; f.st.s += I0.p; return Object.assign(done(`${I0.e} Upecao/la si: ${I0.n} (${R.n})! Spremište je puno, pa je odmah prodana za ${I0.p} 🪙.${first ? ' 📖 Nova u albumu!' : ''}`), { fish: h.k, l: h.l }); }
+        put(f, h.k, 1);
+        const r = done(`${I0.e} Upecao/la si: ${I0.n} (${R.n})! Vrijedi ${I0.p} 🪙 u spremištu.${first ? ' 📖 Nova u albumu!' : ''}`, { [h.k]: 1 });
+        r.fish = h.k; r.l = h.l; return r;
       }
       case 'house': { const r = houseUp(f); return r.err ? r : done(r.msg); }
       case 'repair': {
@@ -727,7 +787,7 @@
   }
 
   const api = {
-    NAME, feedFor, WEATHER, weatherAt, setWeather: k => { fixedW = k || null; }, RAIN, lvCoins, LEVEL_DUK_OLD, DAILY, WILD, RARITY, HUNT, wildTick, RAIDS, RAID, raid, raidCheck, repairCost, HOUSE, houseOf, houseUp, capOf, ITEMS, CROPS, TREES, ANIMALS, BUILDINGS, RECIPES, DECOS, DECO_MAX, LAND, SIZE, landCost, landLv, objects, fits, freeSpot, migrate, QMAX, LV_MAX, START, MAX, CAP_STEP, WATER, HELP_DAY, HELP_PAY, GIFT_RCV, BOX_MAX, ORDERS, LEVEL_DUK, MIN, H,
+    NAME, feedFor, WEATHER, weatherAt, setWeather: k => { fixedW = k || null; }, RAIN, lvCoins, LEVEL_DUK_OLD, DAILY, WILD, RARITY, HUNT, wildTick, wildTier, wildCoins, FISH, FISHING, baitOf, RAIDS, RAID, raid, raidCheck, repairCost, HOUSE, houseOf, houseUp, capOf, ITEMS, CROPS, TREES, ANIMALS, BUILDINGS, RECIPES, DECOS, DECO_MAX, LAND, SIZE, landCost, landLv, objects, fits, freeSpot, migrate, QMAX, LV_MAX, START, MAX, CAP_STEP, WATER, HELP_DAY, HELP_PAY, GIFT_RCV, BOX_MAX, ORDERS, LEVEL_DUK, MIN, H,
     xpAt, levelOf, cropMs, wiltMs, readyAt, plotState, treeReady, penReady, plotsMax, treesMax, pensMax, plotCost, treeSlotCost, penCost, capCost,
     invCount, has, fmtNeed, producible, newFarm, tick, act, bldJobs, helpLeft, waterable, water, gift, publicView, addXp,
   };

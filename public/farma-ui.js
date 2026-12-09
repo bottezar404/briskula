@@ -49,6 +49,12 @@
     }
     let lastXY = null;
     wrap.addEventListener('pointerdown', e => { lastXY = [e.clientX, e.clientY]; }, true);
+    // 🎣 držanje kod izvlačenja ribe (prst, miš ili razmaknica)
+    const fHold = on => { if (fg && fg.st === 'reel') fg.hold = on; };
+    wrap.addEventListener('pointerdown', e => { if (e.target.closest('[data-a="fhold"]')) { e.preventDefault(); fHold(true); } });
+    window.addEventListener('pointerup', () => fHold(false)); window.addEventListener('pointercancel', () => fHold(false));
+    window.addEventListener('keydown', e => { if (e.code === 'Space' && fg && fg.st === 'reel') { e.preventDefault(); fHold(true); } });
+    window.addEventListener('keyup', e => { if (e.code === 'Space') fHold(false); });
 
     // ---------- vrh: razina, iskustvo, novčići, spremište ----------
     function renderTop() {
@@ -168,6 +174,7 @@
           ${c.empty ? `<button class="small ghost fm-wb" data-a="plantAll">🌱 Posadi (${c.empty})</button>` : ''}
           ${all ? `<button class="small fm-wb fm-pulse" data-a="takeAll">✨ Skupi sve (${all})</button>` : ''}
           ${c.hungry ? `<button class="small ghost fm-wb" data-a="feedAll">🌾 Nahrani (${c.hungry})</button>` : ''}
+          ${f.lv >= F.FISHING.lv ? `<button class="small ghost fm-wb" data-a="fishSheet" title="Pecanje">🎣 Pecaj (${F.baitOf(f, nowS()).n})</button>` : ''}
         </div>
         <div class="fm-wr"><button class="small fm-wb" data-a="shop">🛒 Gradi</button><button class="small ${edit ? '' : 'ghost '}fm-wb" data-a="edit">✋ ${edit ? 'Gotovo' : 'Uredi'}</button>${zoom}</div>`;
       if (place) {
@@ -267,6 +274,7 @@
       if (sheet.k === 'chat') return chatSheet();
       if (sheet.k === 'raid') return raidSheet();
       if (sheet.k === 'catch') return catchSheet();
+      if (sheet.k === 'fish') return fishSheet();
       const L = f.lv;
       const row = (data, e, n, lv, sub, cost, on, off) => `<button class="fm-opt${on ? ' on' : ''}" ${data} ${lv > L || off ? 'disabled' : ''}><span class="fm-oe">${e}</span><span class="fm-ot"><b>${n}</b><small>${lv > L ? '🔒 razina ' + lv : sub}</small></span>${cost != null ? `<span class="fm-oc">${num(cost)} 🪙</span>` : ''}</button>`;
       const moveBtns = (o, rm) => `<div class="fm-row"><button class="ghost" data-a="move" style="flex:1">✋ Premjesti</button>${rm ? `<button class="ghost" data-a="remove" style="flex:1">🗑 ${rm}</button>` : ''}</div>`;
@@ -352,17 +360,17 @@
     let catchRaf = 0;
     function catchSheet() {
       const w = f.wild; if (!w) return '';
-      const W = F.WILD[w.k], R = F.RARITY[W.r], left = F.HUNT.tries - w.n;
+      const W = F.WILD[w.k], l = F.wildTier(w), R = F.RARITY[l], left = F.HUNT.tries - w.n;
       setTimeout(startCatch, 0);
-      return `<div class="fm-sbg" data-a="closeSheet"></div><div class="fm-sp fm-catch"><div class="fm-sph"><b>${W.e} ${W.n} <small class="fm-rar r${W.r}">${R.n}</small></b><button class="fm-ib" data-a="closeSheet" aria-label="Zatvori">✕</button></div>
-        <div class="fm-ctw"><div class="fm-ctg"></div><div class="fm-ctr"></div><span class="fm-cte">${W.e}</span></div>
-        <p class="muted fm-note" style="text-align:center">Dodirni kad je bijeli krug u zlatnom prstenu. Što točnije, to je veća šansa! Pokušaja: <b>${left}</b> · ${(f.alb && f.alb[w.k]) ? '📖 već je u albumu' : '📖 nova za album (dupla nagrada)'}</p>
+      return `<div class="fm-sbg" data-a="closeSheet"></div><div class="fm-sp fm-catch"><div class="fm-sph"><b>${W.e} ${W.n} <small class="fm-rar r${l}">${R.n}</small></b><button class="fm-ib" data-a="closeSheet" aria-label="Zatvori">✕</button></div>
+        <div class="fm-ctw t${l}"><div class="fm-ctg"></div><div class="fm-ctr"></div><span class="fm-cte">${W.e}</span></div>
+        <p class="muted fm-note" style="text-align:center">Dodirni kad je bijeli krug u zlatnom prstenu. Što točnije, to je veća šansa! Pokušaja: <b>${left}</b> · nagrada <b>${num(F.wildCoins(w.k, l))} 🪙</b> · ${(f.alb && f.alb[w.k]) ? '📖 već je u albumu' : '📖 nova za album (dupla nagrada)'}</p>
         <button class="fm-ctb" data-a="throw">🥅 Baci mrežu</button></div>`;
     }
     function startCatch() {
       cancelAnimationFrame(catchRaf);
       const ring = wrap.querySelector('.fm-ctr'); if (!ring || !f.wild) return;
-      const W = F.WILD[f.wild.k], per = 1500 - W.r * 250, t0 = performance.now();
+      const per = 1500 - F.wildTier(f.wild) * 220, t0 = performance.now();
       const loop = now => { if (!ring.isConnected) return; const p = ((now - t0) % per) / per; ring.style.setProperty('--s', (1 - p * 0.8).toFixed(3)); catchRaf = requestAnimationFrame(loop); };
       catchRaf = requestAnimationFrame(loop);
     }
@@ -370,7 +378,7 @@
       const ring = wrap.querySelector('.fm-ctr'); if (!ring || busy) return;
       cancelAnimationFrame(catchRaf);
       const s = +ring.style.getPropertyValue('--s') || 1, d = Math.abs(s - 0.5); // zlatni prsten je na pola veličine
-      const q = d < 0.04 ? 2 : d < 0.11 ? 1 : 0;
+      const l = f.wild ? F.wildTier(f.wild) : 0, q = d < 0.045 - l * 0.006 ? 2 : d < 0.12 - l * 0.015 ? 1 : 0; // rjeđe = uži prsten
       fx(q === 2 ? '🎯 Savršeno!' : q === 1 ? '👍 Dobro!' : '💨 Promašaj…');
       send({ type: 'catch', q });
       setTimeout(() => { if (sheet && sheet.k === 'catch') render(true); }, 700);
@@ -378,10 +386,69 @@
     // 📖 album divljih životinja (u Spremištu)
     function albumHtml() {
       if (f.lv < F.HUNT.lv) return '';
-      const alb = f.alb || {}, ks = Object.keys(F.WILD), got = ks.filter(k => alb[k]).length;
+      const alb = f.alb || {}, alt = f.alt || {}, ks = Object.keys(F.WILD), got = ks.filter(k => alb[k]).length;
       return `<section class="fm-sec">${secH('📖 Album divljih životinja', `<span class="muted">${got} / ${ks.length}</span>`)}
-        <div class="fm-alb">${ks.map(k => { const W = F.WILD[k]; return alb[k] ? `<span class="r${W.r}" title="${W.n}"><i>${W.e}</i><small>${W.n}${alb[k] > 1 ? ' ×' + alb[k] : ''}</small></span>` : `<span class="no r${W.r}"><i>${W.e}</i><small>?</small></span>`; }).join('')}</div>
-        <p class="muted fm-note">Dok usjevi rastu, na imanje svako malo zaluta divlja životinja. Dodirni je i baci mrežu! Rijetke se teže hvataju, ali više donose.</p></section>`;
+        <div class="fm-alb">${ks.map(k => { const W = F.WILD[k]; const b = Math.max(alt[k] || 0, W.r); return alb[k] ? `<span class="r${b}" title="${W.n} · najbolja: ${F.RARITY[b].n}"><i>${W.e}</i><small>${W.n}${alb[k] > 1 ? ' ×' + alb[k] : ''}</small><em class="fm-rar r${b}">${F.RARITY[b].n}</em></span>` : `<span class="no"><i>${W.e}</i><small>?</small></span>`; }).join('')}</div>
+        <p class="muted fm-note">Dok usjevi rastu, na imanje svako malo zaluta divlja životinja. Svaka može biti obična, neobična, rijetka, epska ili legendarna: što je rjeđa, to brže bježi i teže se hvata, ali donosi puno više novčića. Album pamti najbolju razinu.</p></section>`
+        + fishAlbumHtml();
+    }
+    function fishAlbumHtml() {
+      if (f.lv < F.FISHING.lv) return '';
+      const ra = f.ralb || {}, got = F.FISH.filter(k => ra[k]).length;
+      return `<section class="fm-sec">${secH('🎣 Riblji album', `<span class="muted">${got} / ${F.FISH.length}</span>`)}
+        <div class="fm-alb">${F.FISH.map(k => { const it = I[k]; return ra[k] ? `<span class="r${it.r}" title="${it.n}"><i>${it.e}</i><small>${it.n}${ra[k] > 1 ? ' ×' + ra[k] : ''}</small><em class="fm-rar r${it.r}">${F.RARITY[it.r].n}</em></span>` : `<span class="no r${it.r}"><i>${it.e}</i><small>?</small><em class="fm-rar r${it.r}">${F.RARITY[it.r].n}</em></span>`; }).join('')}</div></section>`;
+    }
+    // 🎣 pecanje: baci udicu, pričekaj da zagrize, pa drži ribu u zelenoj zoni dok se traka ne napuni
+    const FZ = [34, 30, 26, 21, 17], FV = [28, 38, 50, 62, 76]; // veličina zone i brzina ribe po razini (%)
+    let fg = null, fishRaf = 0;
+    function fishSheet() {
+      const t = nowS(), h = f.fh && t < f.fh.u ? f.fh : null, b = F.baitOf(f, t);
+      if (!h && fg && fg.k) fg = null;
+      if (h && (!fg || fg.k !== h.k + h.t)) fg = { k: h.k + h.t, st: 'wait', bite: Date.now() + 1200 + Math.random() * 2300 };
+      const head = `<div class="fm-sbg" data-a="closeSheet"></div><div class="fm-sp fm-fish"><div class="fm-sph"><b>🎣 Pecanje${h && fg.st === 'reel' ? ` <small class="fm-rar r${h.l}">${F.RARITY[h.l].n}</small>` : ''}</b><button class="fm-ib" data-a="closeSheet" aria-label="Zatvori">✕</button></div>`;
+      setTimeout(startFish, 0);
+      if (!h) return head + `<div class="fm-fsea"><span class="fm-fboat">🛶</span></div>
+        <p class="fm-left">🪱 Mamci: <b>${b.n} / ${F.FISHING.max}</b>${b.next ? ` · novi za <b class="fm-cd" data-e="${b.next}">${fmtLeft(b.next - t)}</b>` : ''}</p>
+        <p class="muted fm-note" style="text-align:center">Baci udicu i pričekaj da zagrize. Onda drži gumb (ili prst na traci) da zelena zona prati ribu. Rjeđe ribe brže bježe, ali više vrijede. Ulov ide u Spremište.</p>
+        <button class="fm-ctb" data-a="cast" ${b.n < 1 ? 'disabled' : ''}>🎣 Baci udicu</button></div>`;
+      if (fg.st === 'wait') return head + `<div class="fm-fsea"><span class="fm-ffloat">🎈</span></div><p class="fm-left" style="text-align:center">Čekaj da zagrize…</p></div>`;
+      return head + `<div class="fm-freel"><div class="fm-fbar" data-a="fhold"><div class="fm-fzone" style="height:${FZ[h.l]}%"></div><span class="fm-ffish">🐟</span></div><div class="fm-fprog"><i></i></div></div>
+        <p class="muted fm-note" style="text-align:center">Drži da se zelena zona digne, pusti da padne. Riba mora biti u zoni!</p>
+        <button class="fm-ctb fm-fhold" data-a="fhold">⬆ Drži</button></div>`;
+    }
+    function startFish() {
+      cancelAnimationFrame(fishRaf);
+      if (!fg || !sheet || sheet.k !== 'fish' || !f.fh) return;
+      const h = f.fh;
+      if (fg.st === 'wait') {
+        const go = () => { if (!fg || fg.st !== 'wait' || !sheet || sheet.k !== 'fish') return; if (Date.now() >= fg.bite) { fg.st = 'reel'; Object.assign(fg, { z: 10, v: 0, y: 30, ty: 50, nt: 0, p: 30, inT: 0, allT: 0, last: 0, hold: false }); fx('❗ Zagrizla!'); if (opts.sound) opts.beep(1300, 0.08); render(true); } else fishRaf = requestAnimationFrame(go); };
+        fishRaf = requestAnimationFrame(go); return;
+      }
+      if (fg.st !== 'reel') return;
+      const bar = wrap.querySelector('.fm-fbar'), zone = wrap.querySelector('.fm-fzone'), fish = wrap.querySelector('.fm-ffish'), prog = wrap.querySelector('.fm-fprog i');
+      if (!bar) return;
+      const Z = FZ[h.l], V = FV[h.l];
+      const loop = now => {
+        if (!bar.isConnected || !fg || fg.st !== 'reel') return;
+        const dt = fg.last ? Math.min(0.05, (now - fg.last) / 1000) : 0; fg.last = now;
+        // zona: drži = gore, pusti = dolje
+        fg.v += (fg.hold ? 260 : -220) * dt; fg.v = Math.max(-90, Math.min(90, fg.v));
+        fg.z += fg.v * dt; if (fg.z < 0) { fg.z = 0; fg.v = 0; } if (fg.z > 100 - Z) { fg.z = 100 - Z; fg.v = 0; }
+        // riba: skače prema nasumičnim ciljevima
+        if (now > fg.nt) { fg.ty = 5 + Math.random() * 85; fg.nt = now + (1400 - h.l * 200) * (0.5 + Math.random()); }
+        const d = fg.ty - fg.y; fg.y += Math.sign(d) * Math.min(Math.abs(d), V * dt);
+        const inside = fg.y >= fg.z - 2 && fg.y <= fg.z + Z - 4;
+        fg.allT += dt; if (inside) fg.inT += dt;
+        fg.p += (inside ? 22 : -(12 + h.l * 3)) * dt;
+        zone.style.bottom = fg.z + '%'; zone.classList.toggle('on', inside); fish.style.bottom = fg.y + '%'; prog.style.height = Math.max(0, Math.min(100, fg.p)) + '%';
+        if (fg.p >= 100 || fg.p <= 0 || fg.allT > 30) {
+          const q = fg.p >= 100 ? (fg.inT / fg.allT >= 0.8 ? 2 : 1) : 0;
+          fg.st = 'done'; fx(q === 2 ? '🎯 Savršeno!' : q ? '👍 Izvučena!' : '💨 Pobjegla…');
+          send({ type: 'reel', q }); return;
+        }
+        fishRaf = requestAnimationFrame(loop);
+      };
+      fishRaf = requestAnimationFrame(loop);
     }
     // 😈 nepodopštine u posjetu susjedu
     function raidSheet() {
@@ -468,6 +535,9 @@
         return startPlace({ w, k, sw: sz, sh: sz, emoji: meta[0], label: meta[1], cost: meta[2], keep: w === 'p' || w === 'd' });
       }
       if (d.a === 'throw') return throwNet();
+      if (d.a === 'fishSheet') { sheet = { k: 'fish' }; return render(true); }
+      if (d.a === 'cast') { fg = null; return send({ type: 'cast' }); }
+      if (d.a === 'fhold') return;
       if (d.a === 'repair') { send({ type: 'repair', b: d.b }); return; }
       if (d.a === 'house') { send({ type: 'house' }); return; }
       if (d.a === 'move' && sheet && sheet.o) { const o = sheet.o, [e2, n] = objLabel(o); return startPlace({ move: { w: o.w, i: o.i }, sw: o.sw, sh: o.sh, emoji: e2, label: n }); }
@@ -516,7 +586,7 @@
       // narudžbe (i sve ostalo što ovisi o vremenu) zna samo server: kad nova narudžba treba stići, pitaj ga
       const wildDue = f.lv >= F.HUNT.lv && (f.wild ? t >= f.wild.u : !f.wn || t >= f.wn);
       if ((wildDue || f.ord.some(o => !o.need && o.wait <= t)) && Date.now() - syncAt > 4000) { syncAt = Date.now(); opts.send({ type: 'farmaOpen' }); }
-      if (tab === 'imanje' && !visit && f && !place) { const k = JSON.stringify(counts(t)); if (k !== lastCnt) { lastCnt = k; renderWorldBar(); renderTabs(); } }
+      if (tab === 'imanje' && !visit && f && !place) { const k = JSON.stringify(counts(t)) + (f.lv >= F.FISHING.lv ? F.baitOf(f, t).n : ''); if (k !== lastCnt) { lastCnt = k; renderWorldBar(); renderTabs(); } }
     }, 1000);
 
     function msg(m) {

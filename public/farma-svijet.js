@@ -461,11 +461,14 @@
       const W = F.WILD[w.k]; if (!W) return;
       const [cx, cy] = iso(w.x + 0.5, w.y + 0.5), hop = Math.abs(Math.sin(t / 220)) * 7;
       ctx.fillStyle = 'rgba(0,0,0,.2)'; ctx.beginPath(); ctx.ellipse(cx, cy + 2, 12 - hop / 2, 5, 0, 0, Math.PI * 2); ctx.fill();
-      const glow = ctx.createRadialGradient(cx, cy - 14 - hop, 2, cx, cy - 14 - hop, 26);
-      glow.addColorStop(0, W.r >= 2 ? 'rgba(255,215,90,.55)' : 'rgba(255,255,255,.4)'); glow.addColorStop(1, 'rgba(255,255,255,0)');
-      ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(cx, cy - 14 - hop, 26, 0, Math.PI * 2); ctx.fill();
+      const glow = ctx.createRadialGradient(cx, cy - 14 - hop, 2, cx, cy - 14 - hop, 26 + F.wildTier(w) * 4 + 4);
+      // boja sjaja = razina (obična bijela, neobična zelena, rijetka plava, epska ljubičasta, legendarna zlatna)
+      const l = F.wildTier(w), GC = ['255,255,255', '120,220,110', '90,160,255', '190,110,255', '255,205,60'], rr = 24 + l * 4 + (l >= 3 ? Math.sin(t / 180) * 4 : 0);
+      glow.addColorStop(0, `rgba(${GC[l]},${0.4 + l * 0.08})`); glow.addColorStop(1, `rgba(${GC[l]},0)`);
+      ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(cx, cy - 14 - hop, rr, 0, Math.PI * 2); ctx.fill();
       ctx.drawImage(emo(W.e), cx - 15, cy - 30 - hop, 30, 30);
       if (Math.sin(t / 300) > 0.2) ctx.drawImage(emo('✨'), cx + 8, cy - 40 - hop, 12, 12);
+      if (l >= 3 && Math.sin(t / 260 + 1) > 0.2) ctx.drawImage(emo(l === 4 ? '👑' : '💜'), cx - 20, cy - 42 - hop, 12, 12);
       bubble(cx, cy - 36 - hop, '❗', t);
     }
     function drawObj(o, t, flatPass) {

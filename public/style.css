@@ -1549,6 +1549,13 @@ label.chk.agree a { color: var(--gold); }
 /* ---------- Stancija (imanje) ---------- */
 body.fm-on { overflow: hidden; overscroll-behavior: none; }
 body.fm-on .sf-tab, body.fm-on #sideF { display: none; }
+body.fm-on .chat { z-index: 60; } /* chat i poruke iznad Stancije */
+.fm-chat { position: relative; }
+.fm-cb { position: absolute; top: -4px; right: -4px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--red); color: #fff; font: 800 11px/18px system-ui, sans-serif; font-style: normal; text-align: center; box-shadow: 0 0 0 2px #335a22; }
+.fm-cb[hidden] { display: none; }
+@media (min-width: 900px) and (min-height: 520px) { body.fm-on.chat-open .fm { right: 360px; } }
+/* mobitel: u Stanciji chat je niži pa se gornji dio imanja i dalje vidi */
+@media (max-width: 899px), (max-height: 519px) { body.fm-on .chat.dm, body.fm-on .chat.lobby-chat { height: min(52vh, 440px); height: min(52dvh, 440px); } }
 .fm { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; color: #2b2213;
   background: linear-gradient(180deg, #e9dcb8 0%, #e2d2a6 100%);
   padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }

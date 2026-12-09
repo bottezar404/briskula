@@ -7,6 +7,7 @@
 // test/version.js provjerava da se broj slaže s package.json.
 (function () {
   const NOTES = [
+    { v: '2.20.0', d: '2026-12-09', t: 'Stancija ima chat 💬: grupni chat i poruke prijateljima, a susjedu možeš pisati i dok mu posjećuješ imanje.' },
     { v: '2.19.1', d: '2026-12-09', t: 'Stancija: dodir biljke, stabla ili životinje pokazuje preostalo vrijeme, a nove narudžbe stižu same bez izlaska iz igre.' },
     { v: '2.19.0', d: '2026-12-09', t: 'Stancija je sad pravi svijet: imanje na otoku uz more, sam postavljaš polja, stabla, životinje, zgrade i ukrase.' },
     { v: '2.18.0', d: '2026-12-09', t: 'Nova igra Stancija 🌾: tvoje imanje uz more! Sadi i beri, drži životinje, radi vino i ulje i zalij usjeve prijateljima.' },

@@ -126,10 +126,11 @@
         return `<div class="fm-nbr">${opts.avatar(x, 'sm')}<span class="fm-nn"><b>${esc(x.name)}</b><small>${!k ? '…' : k.lv ? `Razina ${k.lv}${k.w ? ` · 💧 može ${k.w}` : k.left <= 0 ? ' · danas si pomogao/la' : ''}` : 'Još nema stanciju'}</small></span>
           ${opts.dm ? `<button class="small ghost" data-dm="${x.id}" title="Pošalji poruku" aria-label="Pošalji poruku">💬</button>` : ''}
           <button class="small ghost" data-gift="${x.id}" ${k && k.gift ? '' : 'disabled'} title="Pošalji dar (jednom na dan)">🎁</button>
-          <button class="small${k && k.w ? '' : ' ghost'}" data-visit="${x.id}">Posjeti</button></div>`; }).join('')}</div>`;
+          <button class="small${k && k.w ? '' : ' ghost'}" data-visit="${x.id}" ${k && !k.lv ? 'disabled title="Još nema Stanciju"' : ''}>Posjeti</button></div>`; }).join('')}</div>`;
       h += `<p class="muted fm-note">Kod susjeda zalij usjeve koji rastu (💧 rastu ${Math.round(F.WATER * 100)} % brže): za svako polje dobiješ ${F.HELP_PAY.c} 🪙 i ${F.HELP_PAY.xp} ⭐, najviše ${F.HELP_DAY} polja po susjedu na dan. Svakom susjedu možeš jednom na dan poslati dar.</p></section>`;
       if (f.log.length) h += `<section class="fm-sec">${secH('📜 Tko je bio na tvojoj stanciji')}<ul class="fm-log">${f.log.slice().reverse().map(e => `<li>${logLine(e)} <small class="muted">${new Date(e.t - off).toLocaleString('hr-HR', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' })}</small></li>`).join('')}</ul></section>`;
       h += `<section class="fm-sec">${secH('🏆 Najveće stancije')}${!top ? '<p class="muted">Učitavanje…</p>' : top.top.length ? `<ol class="kv-board">${top.top.concat(top.me ? [top.me] : []).map(x => `<li class="${x.me ? 'mine' : ''}"><span class="kv-tr">${['🥇', '🥈', '🥉'][x.rank - 1] || x.rank + '.'}</span>${opts.avatar({ av: x.av, name: x.name }, 'xs')}<span class="kv-tn">${esc(x.name)}</span><span class="muted sk-fl">${num(x.xp)} ⭐</span><b>Lv ${x.lv}</b></li>`).join('')}</ol>` : '<p class="muted">Još nitko.</p>'}</section>`;
+      if (top && top.all) h += `<section class="fm-sec">${secH('🛠 Svi sa Stancijom (admin)', `<span class="muted">${top.all.length}</span>`)}<ul class="fm-log">${top.all.map(x => `<li><b>${esc(x.name)}</b> <small class="muted">@${esc(x.uname)}</small> · Lv ${x.lv} · ${num(x.xp)} ⭐ · ${x.h} berbi${x.xp ? '' : ' · <i>nikad nije igrao/la</i>'}</li>`).join('')}</ul></section>`;
       return h;
     }
 

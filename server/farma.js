@@ -22,7 +22,7 @@ const T0 = Date.now();
 const now = () => SCALE === 1 ? Date.now() : Math.round(T0 + (Date.now() - T0) * SCALE);
 const MSGS = new Set(['farmaOpen', 'farmaAct', 'farmaFriends', 'farmaVisit', 'farmaWater', 'farmaGift', 'farmaTop', 'farmaRaid']);
 
-function create({ store, ACC, send, toUser, userRow, newImgs, day, tg, pushAccount }) {
+function create({ store, ACC, send, toUser, userRow, newImgs, day, tg, pushAccount, isAdmin }) {
   const key = uid => 'farma:' + uid;
   const get = uid => store.get(key(uid)) || null;
   const save = (uid, f) => store.put(key(uid), f);
@@ -76,11 +76,20 @@ function create({ store, ACC, send, toUser, userRow, newImgs, day, tg, pushAccou
     const row = ([uid, f], i) => { const x = ACC.user(uid); return x ? Object.assign({ rank: i + 1, lv: f.lv, xp: f.xp, me: uid === u.id }, userRow(x)) : null; };
     const top = all.slice(0, 10).map(row).filter(Boolean);
     const mi = all.findIndex(([uid]) => uid === u.id);
-    return { type: 'farmaTop', top, me: mi >= 10 ? row(all[mi], mi) : null, players: all.length, imgs: newImgs(c, top.map(x => x.av)) };
+    const out = { type: 'farmaTop', top, me: mi >= 10 ? row(all[mi], mi) : null, players: all.length, imgs: newImgs(c, top.map(x => x.av)) };
+    // admin vidi sve koji imaju imanje (i prazna, npr. napravljena samo otvaranjem)
+    if (isAdmin && isAdmin(u)) {
+      out.all = [];
+      for (const [k, f] of store.docs) if (k.startsWith('farma:')) { const x = ACC.user(+k.slice(6)); if (x) out.all.push({ name: x.name || x.uname, uname: x.uname, lv: f.lv, xp: f.xp, h: f.st ? f.st.h : 0, at: f.at || 0 }); }
+      out.all.sort((a, b) => b.xp - a.xp || a.uname.localeCompare(b.uname));
+    }
+    return out;
   }
 
+  // tuđe imanje: samo ako ga susjed već ima (posjet ne smije nikome napraviti Stanciju)
+  function theirs(fid) { const f = get(fid); if (f && F.migrate(f)) save(fid, f); return f; }
   function visitMsg(u, fid) {
-    const ff = mine(fid), fu = ACC.user(fid);
+    const ff = theirs(fid), fu = ACC.user(fid);
     const me = mine(u.id);
     return { type: 'farmaVisit', id: fid, name: fu ? nameOf(fu) : '?', f: F.publicView(ff), now: now(), left: F.helpLeft(me, fid, day()), raid: F.raidCheck(ff, fid, me, u.id, now(), day()) };
   }
@@ -125,13 +134,15 @@ function create({ store, ACC, send, toUser, userRow, newImgs, day, tg, pushAccou
       case 'farmaVisit': {
         const fid = Math.floor(+m.id);
         if (!friendsOk(u, fid) || !ACC.user(fid)) { err('Posjetiti možeš samo imanja prijatelja.'); return true; }
+        if (!get(fid)) { err('Ovaj prijatelj još nema Stanciju.'); return true; }
         send(ws, visitMsg(u, fid));
         return true;
       }
       case 'farmaWater': {
         const fid = Math.floor(+m.id);
         if (!friendsOk(u, fid) || !ACC.user(fid)) { err('Zalijevati možeš samo kod prijatelja.'); return true; }
-        const owner = mine(fid), me = mine(u.id);
+        const owner = theirs(fid), me = mine(u.id);
+        if (!owner) { err('Ovaj prijatelj još nema Stanciju.'); return true; }
         const res = F.water(owner, fid, me, u.id, nameOf(u), Array.isArray(m.i) ? m.i.slice(0, 40) : [m.i], now(), day());
         if (res.err) { send(ws, Object.assign(visitMsg(u, fid), { err: res.err })); return true; }
         save(fid, owner); save(u.id, me);
@@ -144,7 +155,8 @@ function create({ store, ACC, send, toUser, userRow, newImgs, day, tg, pushAccou
       case 'farmaRaid': {
         const fid = Math.floor(+m.id), fu = ACC.user(fid);
         if (!friendsOk(u, fid) || !fu) { err('Nepodopštine samo susjedima (prijateljima).'); return true; }
-        const vic = mine(fid), me = mine(u.id), k = String(m.k), R = F.RAIDS[k];
+        const vic = theirs(fid), me = mine(u.id), k = String(m.k), R = F.RAIDS[k];
+        if (!vic) { err('Ovaj prijatelj još nema Stanciju.'); return true; }
         const res = F.raid(vic, fid, me, u.id, nameOf(u), k, now(), day());
         if (res.err) { send(ws, Object.assign(visitMsg(u, fid), { err: res.err })); return true; }
         save(fid, vic); save(u.id, me);
@@ -161,7 +173,8 @@ function create({ store, ACC, send, toUser, userRow, newImgs, day, tg, pushAccou
       case 'farmaGift': {
         const fid = Math.floor(+m.id), fu = ACC.user(fid);
         if (!friendsOk(u, fid) || !fu) { err('Darove možeš slati samo prijateljima.'); return true; }
-        const to = mine(fid), me = mine(u.id);
+        const to = theirs(fid), me = mine(u.id);
+        if (!to) { err('Ovaj prijatelj još nema Stanciju.'); return true; }
         const res = F.gift(me, u.id, nameOf(u), to, fid, now(), day());
         if (res.err) { err(res.err); return true; }
         save(fid, to); save(u.id, me);

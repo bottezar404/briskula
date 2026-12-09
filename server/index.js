@@ -47,6 +47,7 @@ const ACC = Accounts.create(STORE);
 // 'niz' = Četiri u nizu (samo dvoje)
 // 'xo' = Križić-kružić (samo dvoje)
 // 'ksp' = Kamen, škare, papir (samo dvoje, oba biraju istodobno)
+const SOLO_KINDS = ['farma', 'skok', 'galeb', 'zmija', 'kriz'];
 const KINDS = ['treseta', 'poker', 'turnir', 'covjece', 'kviz', 'sah', 'niz', 'xo', 'ksp'];
 // igre koje se igraju samo u dvoje
 const duo = k => k === 'sah' || k === 'niz' || k === 'xo' || k === 'ksp';
@@ -1006,8 +1007,8 @@ function presenceOf(uid) {
     if (wr) { if (!best || best.where === 'menu' || best.where === 'bots') best = { where: 'watch', code: wr.code, kind: wr.tour ? 'turnir' : wr.kind, low: wr.low, mode: wr.mode }; continue; }
     if (!r) {
       // partija protiv botova se igra u pregledniku, klijent javi koju igra
-      const b = c.bots ? { where: 'bots', kind: c.bots.kind, low: c.bots.low, mode: c.bots.mode } : { where: 'menu' };
-      if (!best || (best.where === 'menu' && b.where === 'bots')) best = b;
+      const b = c.bots ? { where: 'bots', kind: c.bots.kind, low: c.bots.low, mode: c.bots.mode } : c.solo ? { where: 'solo', kind: c.solo } : { where: 'menu' };
+      if (!best || (best.where === 'menu' && b.where !== 'menu')) best = b;
       continue;
     }
     const playing = r.game && r.game.phase !== 'over';
@@ -1175,6 +1176,7 @@ function roomTitle(r) {
 const FARMA = Farma.create({
   store: STORE, ACC, send, toUser, newImgs,
   pushAccount: uid => pushAccount(uid),
+  isAdmin: u => isAdmin(u),
   tg: { can: u => TG.canFarm(u), active: uid => activeOnSite(uid), send: (u, html) => TG.notifyFarm(u, html) },
   userRow: x => ({ name: x.name || x.uname, av: x.av === 'img' && x.img ? 'i:' + storeImg(x.img) : x.av || AV.forName(x.name || x.uname) }),
   day: () => { try { return new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Zagreb' }); } catch { return new Date().toISOString().slice(0, 10); } },
@@ -1806,6 +1808,8 @@ wss.on('connection', (ws, req) => {
         // početak pokera protiv botova mjeri server (ne vjeruje "ago" iz preglednika); ponovno spajanje ga ne mijenja
         if (c.bots && (c.bots.kind === 'poker' || c.bots.kind === 'turnir')) { if (!c.pokerT0) c.pokerT0 = Date.now(); } else c.pokerT0 = 0;
         presenceSoon(); break;
+      // igre za jednog (Stancija, Skakavac, Galeb, Zmija, Križaljka): prijatelji vide što igram
+      case 'solo': c.solo = SOLO_KINDS.includes(m.k) ? m.k : null; presenceSoon(); break;
       case 'profile': {
         const before = c.name;
         const acc = setProfile(c, m);

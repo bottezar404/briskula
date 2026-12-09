@@ -40,7 +40,7 @@ function req(port, method, path, auth, body) {
   const port = server.address().port;
   const a = client(port, 'Ana'), g = client(port, 'Gost'), adm = client(port, 'Admin');
   await Promise.all([a.open, g.open, adm.open]);
-  const reg = async (c, u) => { c.send({ type: 'register', uname: u, pass: 'tajna123' }); await c.until(m => m.type === 'auth'); await c.until(m => m.type === 'account' && m.user); };
+  const reg = async (c, u) => { c.send({ type: 'register', agree: true, uname: u, pass: 'tajna123' }); await c.until(m => m.type === 'auth'); await c.until(m => m.type === 'account' && m.user); };
   await reg(a, 'ana_' + uniq); await reg(adm, 'adm_' + uniq);
   assert.strictEqual(adm.acc.user.admin, true);
 

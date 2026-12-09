@@ -30,7 +30,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   const port = server.address().port;
   const a = client(port, 'Ana'), b = client(port, 'Bruno'), x = client(port, 'Xena');
   await Promise.all([a.open, b.open, x.open]);
-  const reg = async (c, u) => { c.send({ type: 'register', uname: u, pass: 'tajna123' }); await c.until(m => m.type === 'auth'); await c.until(m => m.type === 'account' && m.user); };
+  const reg = async (c, u) => { c.send({ type: 'register', agree: true, uname: u, pass: 'tajna123' }); await c.until(m => m.type === 'auth'); await c.until(m => m.type === 'account' && m.user); };
   await reg(a, 'ana_' + uniq); await reg(b, 'bruno_' + uniq); await reg(x, 'xena_' + uniq);
   const idA = a.acc.user.id, idB = b.acc.user.id, idX = x.acc.user.id;
 

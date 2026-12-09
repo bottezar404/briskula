@@ -8,6 +8,7 @@
 (function () {
   const NOTES = [
     { v: '2.18.0', d: '2026-12-09', t: 'Nova igra Stancija 🌾: tvoje imanje uz more! Sadi i beri, drži životinje, radi vino i ulje i zalij usjeve prijateljima.' },
+    { v: '2.17.0', d: '2026-12-09', t: 'Dodana Pravila privatnosti i Uvjeti korištenja (poveznice na dnu izbornika), a kod novog računa potvrđuješ da imaš 16+ godina.' },
     { v: '2.16.0', d: '2026-12-09', t: 'Nova igra Zmija: vodi zmiju po livadi uz suhozid, jedi grozdove i smokve i pazi na kamenje i svoj rep.' },
     { v: '2.15.0', d: '2026-12-09', t: 'Nova igra: Kamen, škare, papir ✊✌️✋ – jedan na jedan s prijateljem ili protiv bota, do 3 dobivena kruga.' },
     { v: '2.14.0', d: '2026-12-09', t: 'Nova igra: Križić-kružić! Igraj online s prijateljem ili protiv bota (teški bot nikad ne gubi).' },

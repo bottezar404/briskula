@@ -315,7 +315,7 @@ function client(port, name, auto, login) {
   c.send = m => ws.send(JSON.stringify(m));
   c.until = (f, ms) => new Promise((res, rej) => { const t = setTimeout(() => rej(new Error('timeout')), ms || 20000); c.waiters.push(m => f(m) ? (clearTimeout(t), res(m), true) : false); });
   c.open = new Promise(r => {
-    ws.on('open', () => { c.send({ type: 'hello', name }); if (login === false) r(); else c.send({ type: 'register', uname: 't' + Math.random().toString(36).slice(2, 12), pass: 'tajna123' }); });
+    ws.on('open', () => { c.send({ type: 'hello', name }); if (login === false) r(); else c.send({ type: 'register', agree: true, uname: 't' + Math.random().toString(36).slice(2, 12), pass: 'tajna123' }); });
     ws.on('message', d => { const m = JSON.parse(d); if (m.type === 'account' && m.user) r(); });
   });
   return c;
@@ -356,7 +356,7 @@ function client(port, name, auto, login) {
   await c.open; await d.open;
   const msgOf = (cl, type, f) => new Promise(res => { const h = x => { const m = JSON.parse(x); if (m.type === type && (!f || f(m))) { cl.ws.off('message', h); res(m); } }; cl.ws.on('message', h); });
   const reg = msgOf(c, 'account', m => m.user);
-  c.send({ type: 'register', uname: 'cvita_' + Date.now().toString(36), pass: 'tajna123' });
+  c.send({ type: 'register', agree: true, uname: 'cvita_' + Date.now().toString(36), pass: 'tajna123' });
   assert.deepStrictEqual((await reg).user.kviz, { pts: 0, ok: 0, n: 0, cats: {} });
   const list = new Promise(res => c.ws.on('message', x => { const m = JSON.parse(x); if (m.type === 'kvList') res(m); }));
   c.send({ type: 'kvList' });
@@ -432,7 +432,7 @@ function client(port, name, auto, login) {
   const e = client(port, 'Eni', true, false);
   await e.open;
   const regE = msgOf(e, 'account', m => m.user);
-  e.send({ type: 'register', uname: 'eni_' + Date.now().toString(36), pass: 'tajna123' });
+  e.send({ type: 'register', agree: true, uname: 'eni_' + Date.now().toString(36), pass: 'tajna123' });
   const duk0 = (await regE).user.duk;
   const soloAcc = msgOf(e, 'account', m => m.user && m.user.stats.bots && m.user.stats.bots.kviz);
   e.send({ type: 'join', code: 'KV-HRV' });

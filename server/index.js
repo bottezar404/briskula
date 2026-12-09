@@ -127,6 +127,9 @@ const wss = new WebSocketServer({ server, path: '/ws' });
 const clients = new Map(); // token -> { ws, name, room }
 const rooms = new Map();   // code -> room
 
+// datum važećih uvjeta korištenja / pravila privatnosti (public/uvjeti.html, public/privatnost.html);
+// uz račun se pamti koju je verziju igrač prihvatio
+const TERMS_VER = '2026-12-09';
 const BOT_NAMES = ['Bot Jure', 'Bot Mare', 'Bot Ante', 'Bot Frane', 'Bot Luce', 'Bot Šime', 'Bot Bepo', 'Bot Tonka'];
 const CHAT_LEN = 200, CHAT_KEEP = 50, CHAT_GAP = 700;
 const DM_LEN = 500, DM_GAP = 500;
@@ -1451,8 +1454,10 @@ function accountMessage(m, token, c, ws, ip) {
   if (SUG_MSGS.has(m.type)) return sugMessage(m, c, ws, u);
   switch (m.type) {
     case 'register': case 'login': {
+      // novi račun samo uz potvrdu "imam 16+ i prihvaćam uvjete korištenja i pravila privatnosti"
+      if (m.type === 'register' && m.agree !== true) return authErr('Za novi račun potvrdi da imaš 16+ godina i prihvaćaš uvjete.');
       const res = m.type === 'register'
-        ? ACC.register(m.uname, m.pass, accProfile(c), ip)
+        ? ACC.register(m.uname, m.pass, accProfile(c), ip, TERMS_VER)
         : ACC.login(m.uname, m.pass, ip);
       if (res.error) return authErr(res.error);
       if (m.type === 'register') REP.registered(res.user.id);

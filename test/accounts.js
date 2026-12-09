@@ -46,19 +46,26 @@ const uniq = 'u' + Date.now().toString(36).slice(-6);
   await a.open; await b.open;
 
   // registracija i greške
-  a.send({ type: 'register', uname: 'a', pass: 'tajna123' });
+  // bez kvačice "16+ i prihvaćam uvjete" nema računa
+  a.send({ type: 'register', uname: 'ana_' + uniq, pass: 'tajna123' });
+  assert.match((await a.until(m => m.type === 'authError')).msg, /16\+/);
+  a.send({ type: 'register', agree: 'da', uname: 'ana_' + uniq, pass: 'tajna123' });
+  assert.match((await a.until(m => m.type === 'authError')).msg, /16\+/);
+  a.send({ type: 'register', agree: true, uname: 'a', pass: 'tajna123' });
   assert.match((await a.until(m => m.type === 'authError')).msg, /Korisničko ime/);
-  a.send({ type: 'register', uname: 'ana_' + uniq, pass: '123' });
+  a.send({ type: 'register', agree: true, uname: 'ana_' + uniq, pass: '123' });
   assert.match((await a.until(m => m.type === 'authError')).msg, /Lozinka/);
-  a.send({ type: 'register', uname: 'Ana_' + uniq, pass: 'tajna123' });
+  a.send({ type: 'register', agree: true, uname: 'Ana_' + uniq, pass: 'tajna123' });
   const auth = await a.until(m => m.type === 'auth');
   const accA = await a.until(m => m.type === 'account' && m.user);
   assert.strictEqual(accA.user.name, 'Ana', 'račun preuzme ime iz profila');
   assert.strictEqual(accA.user.av, 'e3'); assert.strictEqual(accA.user.cm, undefined, 'nema više dužine pišulinca');
-  b.send({ type: 'register', uname: 'ana_' + uniq.toUpperCase(), pass: 'tajna123' });
+  b.send({ type: 'register', agree: true, uname: 'ana_' + uniq.toUpperCase(), pass: 'tajna123' });
   assert.match((await b.until(m => m.type === 'authError')).msg, /zauzeto/, 'ime je jedinstveno bez obzira na velika slova');
-  b.send({ type: 'register', uname: 'bruno_' + uniq, pass: 'lozinka9' });
+  b.send({ type: 'register', agree: true, uname: 'bruno_' + uniq, pass: 'lozinka9' });
   await b.until(m => m.type === 'account' && m.user);
+  const tv = server.accounts.byUname('ana_' + uniq).terms;
+  assert.ok(tv && /^\d{4}-\d\d-\d\d$/.test(tv.v) && tv.at > 0, 'uz račun se pamti prihvaćena verzija uvjeta');
   console.log('registracija ok');
 
   // promjena profila se sprema u račun

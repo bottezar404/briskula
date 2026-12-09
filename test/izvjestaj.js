@@ -159,7 +159,7 @@ async function server() {
     await tgMsg(chat, '/start ' + /start=([\w-]+)$/.exec(l.url)[1]);
     await c.until(m => m.type === 'account' && m.tg && m.tg.on);
   };
-  const reg = async (c, u) => { c.send({ type: 'register', uname: u, pass: 'tajna123' }); await c.until(m => m.type === 'account' && m.user); };
+  const reg = async (c, u) => { c.send({ type: 'register', agree: true, uname: u, pass: 'tajna123' }); await c.until(m => m.type === 'account' && m.user); };
 
   const a = client(port), p = client(port);
   await Promise.all([a.open, p.open]);

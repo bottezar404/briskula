@@ -10,6 +10,7 @@
  *   { p, q, m }         kviz: odgovor igrača p na pitanje q
  *   { p, c }            šah: potez ('e2e4') ili 'resign' / 'draw' / 'decline'
  *   { p, c }            četiri u nizu: stupac ('0'–'6') ili 'resign'
+ *   { p, c }            kamen, škare, papir: odabir ('k' / 's' / 'p') ili 'resign'
  *   { h, akuze }        nova ruka (trešeta, poker)
  */
 'use strict';
@@ -85,7 +86,7 @@ function handStart(g) {
 /** početak bilježenja partije */
 function begin(g) {
   MOVES.set(g, []);
-  if (g.kind !== 'kviz' && g.kind !== 'covjece' && g.kind !== 'sah' && g.kind !== 'niz') handStart(g);
+  if (g.kind !== 'kviz' && g.kind !== 'covjece' && g.kind !== 'sah' && g.kind !== 'niz' && g.kind !== 'ksp') handStart(g);
   if (g.kind === 'poker') addLog(g, g.log);
 }
 

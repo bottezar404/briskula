@@ -12,7 +12,10 @@
  *    help:  { d, m: { <uid vlasnika>: koliko puta je danas zalio } },   (pomoć koju sam dao)
  *    gift:  { d, to: [uid], rcv: n },   box: [{ f: ime, it, n }],   (darovi)
  *    log:   [{ t, n: ime, a: 'w'|'g', k }],   st: { h, o, s }   (statistika: berbe, narudžbe, zarada od prodaje)
+ *    land:  stranica kupljene zemlje (kvadrat land × land),
+ *    pos:   { p: [[x, y]] (uz plots), t: [[x, y]] (uz trees), a: [[x, y]] (uz pens), b: { zgrada: [x, y] }, d: [[ukras, x, y]], h: [x, y] (kuća) }
  *  }
+ * Karta: polje, stablo, životinja i ukras zauzimaju 1 × 1, zgrade i kuća 2 × 2.
  */
 (function (root) {
   'use strict';
@@ -96,10 +99,27 @@
     ulje: { b: 'uljara', lv: 9, in: { masline: 5 }, m: 180, y: 1, xp: 12 },
     dzemper: { b: 'tkalja', lv: 10, in: { vuna: 2 }, m: 120, y: 1, xp: 10 },
   };
+  // ---------- ukrasi (samo za ljepotu) ----------
+  const DECOS = {
+    staza: { n: 'Kamena staza', e: '🪨', lv: 1, c: 5 },
+    cvijece: { n: 'Cvjetna gredica', e: '🌼', lv: 1, c: 15 },
+    suhozid: { n: 'Suhozid', e: '🧱', lv: 2, c: 10 },
+    lavanda: { n: 'Lavanda', e: '💜', lv: 3, c: 30 },
+    cempres: { n: 'Čempres', e: '🌲', lv: 3, c: 40 },
+    klupa: { n: 'Kamena klupa', e: '🪑', lv: 4, c: 60 },
+    amfora: { n: 'Amfora', e: '🏺', lv: 5, c: 80 },
+    fenjer: { n: 'Fenjer', e: '🏮', lv: 6, c: 90 },
+    bunar: { n: 'Bunar', e: '⛲', lv: 8, c: 250 },
+    palma: { n: 'Palma', e: '🌴', lv: 10, c: 300 },
+  };
+  const DECO_MAX = 120;
+  const LAND = { start: 12, step: 2, max: 24 };
+  const landCost = n => Math.round(400 * Math.pow(1.8, (n - LAND.start) / LAND.step));
+  const landLv = n => 2 + 3 * ((n - LAND.start) / LAND.step); // za sljedeće proširenje treba razina
   const QMAX = 3;
   const LV_MAX = 30;
   const START = { c: 150, plots: 6, trees: 2, pens: 2, cap: 60 };
-  const MAX = { plots: 30, trees: 10, pens: 10, capLv: 20 };
+  const MAX = { plots: 40, trees: 16, pens: 16, capLv: 20 };
   const CAP_STEP = 30;
   const WATER = 0.25;        // susjed zalije: usjev raste 25 % brže
   const HELP_DAY = 5;        // koliko polja jedan susjed smije zaliti jednom imanju na dan
@@ -121,8 +141,8 @@
   const penReady = pn => { const a = ANIMALS[pn.k]; return a.f && !pn.t ? 0 : pn.t + a.m * MIN; }; // 0 = gladna
   // koliko mjesta smiješ imati na razini L
   const plotsMax = L => Math.min(MAX.plots, START.plots + 2 * (L - 1));
-  const treesMax = L => L < 4 ? 0 : Math.min(MAX.trees, START.trees + Math.floor((L - 4) / 2));
-  const pensMax = L => L < 2 ? 0 : Math.min(MAX.pens, START.pens + Math.floor((L - 2) / 2));
+  const treesMax = L => L < 4 ? 0 : Math.min(MAX.trees, START.trees + (L - 4));
+  const pensMax = L => L < 2 ? 0 : Math.min(MAX.pens, START.pens + (L - 2));
   // cijena sljedećeg mjesta
   const plotCost = n => Math.round(30 * Math.pow(1.17, n - START.plots));
   const treeSlotCost = n => Math.round(200 * Math.pow(1.35, n - START.trees));
@@ -137,11 +157,57 @@
   function newFarm(now) {
     const f = { v: 1, c: START.c, xp: 0, lv: 1, cap: START.cap, capLv: 0, plots: [], trees: [], pens: [], bld: {}, inv: {}, ord: [], oseq: 0, help: null, gift: null, box: [], log: [], st: { h: 0, o: 0, s: 0 }, at: now };
     for (let i = 0; i < START.plots; i++) f.plots.push({});
-    for (let i = 0; i < START.trees; i++) f.trees.push(null);
-    for (let i = 0; i < START.pens; i++) f.pens.push(null);
     // prva dva polja već imaju pšenicu (da se odmah vidi kako ide)
     f.plots[0] = { c: 'psenica', t: now - cropMs('psenica') }; f.plots[1] = { c: 'psenica', t: now - cropMs('psenica') / 2 };
+    migrate(f);
+    f.pos.d = [['cempres', 1, 4], ['cempres', 1, 6], ['staza', 3, 2], ['staza', 3, 3], ['cvijece', 0, 2]];
     return f;
+  }
+
+  // ---------- karta ----------
+  const SIZE = { p: [1, 1], t: [1, 1], a: [1, 1], d: [1, 1], b: [2, 2], h: [2, 2] };
+  // svi zauzeti komadi: [{ w (vrsta), i, x, y, sw, sh }]
+  function objects(f) {
+    const P = f.pos, out = [];
+    P.p.forEach((q, i) => out.push({ w: 'p', i, x: q[0], y: q[1], sw: 1, sh: 1 }));
+    P.t.forEach((q, i) => out.push({ w: 't', i, x: q[0], y: q[1], sw: 1, sh: 1 }));
+    P.a.forEach((q, i) => out.push({ w: 'a', i, x: q[0], y: q[1], sw: 1, sh: 1 }));
+    P.d.forEach((q, i) => out.push({ w: 'd', i, k: q[0], x: q[1], y: q[2], sw: 1, sh: 1 }));
+    for (const k in P.b) out.push({ w: 'b', i: k, x: P.b[k][0], y: P.b[k][1], sw: 2, sh: 2 });
+    if (P.h) out.push({ w: 'h', i: 0, x: P.h[0], y: P.h[1], sw: 2, sh: 2 });
+    return out;
+  }
+  // je li pravokutnik slobodan (ign = komad koji se premješta)
+  function fits(f, x, y, sw, sh, ign) {
+    if (!(Number.isInteger(x) && Number.isInteger(y)) || x < 0 || y < 0 || x + sw > f.land || y + sh > f.land) return false;
+    for (const o of objects(f)) {
+      if (ign && o.w === ign.w && o.i === ign.i) continue;
+      if (x < o.x + o.sw && o.x < x + sw && y < o.y + o.sh && o.y < y + sh) return false;
+    }
+    return true;
+  }
+  // prvo slobodno mjesto (za staru imanja i automatski raspored)
+  function freeSpot(f, sw, sh, from) {
+    const [fx, fy] = from || [0, 0];
+    for (let y = fy; y < f.land; y++) for (let x = (y === fy ? fx : 0); x < f.land; x++) if (fits(f, x, y, sw, sh)) return [x, y];
+    for (let y = 0; y < f.land; y++) for (let x = 0; x < f.land; x++) if (fits(f, x, y, sw, sh)) return [x, y];
+    return null;
+  }
+  /** imanja iz prve verzije (bez karte) dobiju raspored; vraća true ako je nešto promijenjeno */
+  function migrate(f) {
+    if (f.pos && f.land) return false;
+    f.land = LAND.start;
+    f.trees = (f.trees || []).filter(Boolean);
+    f.pens = (f.pens || []).filter(Boolean);
+    f.pos = { p: [], t: [], a: [], b: {}, d: [], h: [1, 1] };
+    const grow = () => { if (f.land < LAND.max) f.land += LAND.step; };
+    const place = (sw, sh, from) => { let s = freeSpot(f, sw, sh, from); while (!s && f.land < LAND.max) { grow(); s = freeSpot(f, sw, sh, from); } return s || [0, 0]; };
+    // polja u redovima po 6, desno od kuće
+    f.plots.forEach((_, i) => { f.pos.p.push(place(1, 1, [4 + (i % 6), 1 + Math.floor(i / 6)])); });
+    f.trees.forEach(() => f.pos.t.push(place(1, 1, [1, 8])));
+    f.pens.forEach(() => f.pos.a.push(place(1, 1, [7, 8])));
+    for (const k in f.bld) f.pos.b[k] = place(2, 2, [1, 10]);
+    return true;
   }
 
   // dodaj iskustvo; vraća broj novih razina
@@ -229,21 +295,45 @@
         return done(plotState(p, now) === 'wilt' ? null : 'Usjev je iskopan.');
       }
       case 'buyPlot': {
-        const n = f.plots.length;
+        const n = f.plots.length, x = a.x, y = a.y;
         if (n >= plotsMax(L)) return { err: n >= MAX.plots ? 'Imaš najviše polja.' : `Novo polje možeš kupiti na razini ${L + 1}.` };
+        if (!fits(f, x, y, 1, 1)) return { err: 'Tu nema mjesta.' };
         const cost = plotCost(n);
         if (f.c < cost) return { err: 'Nemaš dovoljno novčića.' };
-        f.c -= cost; f.plots.push({});
-        return done('Kupljeno novo polje.');
+        f.c -= cost; f.plots.push({}); f.pos.p.push([x, y]);
+        return done();
       }
-      case 'buyTreeSlot': case 'buyPen': {
-        const arr = a.type === 'buyPen' ? f.pens : f.trees, mx = (a.type === 'buyPen' ? pensMax : treesMax)(L);
-        const n = arr.length;
-        if (n >= mx) return { err: 'Za više mjesta treba viša razina.' };
-        const cost = (a.type === 'buyPen' ? penCost : treeSlotCost)(n);
+      case 'deco': {
+        const D = DECOS[a.k];
+        if (!D) return { err: 'Nepoznat ukras.' };
+        if (D.lv > L) return { err: `${D.n} se otključava na razini ${D.lv}.` };
+        if (f.pos.d.length >= DECO_MAX) return { err: 'Imaš previše ukrasa.' };
+        if (!fits(f, a.x, a.y, 1, 1)) return { err: 'Tu nema mjesta.' };
+        if (f.c < D.c) return { err: 'Nemaš dovoljno novčića.' };
+        f.c -= D.c; f.pos.d.push([a.k, a.x, a.y]);
+        return done();
+      }
+      case 'move': {
+        const w = a.what, sz = SIZE[w];
+        if (!sz) return { err: 'Krivo.' };
+        const i = w === 'b' ? String(a.i) : Math.floor(+a.i);
+        const cur = w === 'h' ? f.pos.h : w === 'b' ? f.pos.b[i] : w === 'd' ? f.pos.d[i] : f.pos[w][i];
+        if (!cur) return { err: 'Toga više nema.' };
+        if (!fits(f, a.x, a.y, sz[0], sz[1], { w, i: w === 'h' ? 0 : i })) return { err: 'Tu nema mjesta.' };
+        if (w === 'h') f.pos.h = [a.x, a.y];
+        else if (w === 'b') f.pos.b[i] = [a.x, a.y];
+        else if (w === 'd') { cur[1] = a.x; cur[2] = a.y; }
+        else f.pos[w][i] = [a.x, a.y];
+        return done();
+      }
+      case 'expand': {
+        if (f.land >= LAND.max) return { err: 'Zemlja je najveća moguća.' };
+        const need = landLv(f.land);
+        if (L < need) return { err: `Zemlju možeš proširiti na razini ${need}.` };
+        const cost = landCost(f.land);
         if (f.c < cost) return { err: 'Nemaš dovoljno novčića.' };
-        f.c -= cost; arr.push(null);
-        return done('Kupljeno novo mjesto.');
+        f.c -= cost; f.land += LAND.step;
+        return done('Zemlja je proširena! 🎉');
       }
       case 'upCap': {
         if (f.capLv >= MAX.capLv) return { err: 'Spremište je najveće moguće.' };
@@ -253,12 +343,13 @@
         return done(`Spremište je sada za ${f.cap} stvari.`);
       }
       case 'tree': {
-        const i = Math.floor(+a.i), t = TREES[a.k];
+        const t = TREES[a.k];
         if (!t) return { err: 'Nepoznato stablo.' };
-        if (!(i >= 0 && i < f.trees.length) || f.trees[i]) return { err: 'To mjesto nije slobodno.' };
         if (t.lv > L) return { err: `${t.n} se otključava na razini ${t.lv}.` };
+        if (f.trees.length >= treesMax(L)) return { err: L < 4 ? 'Voćnjak se otvara na razini 4.' : 'Za više stabala treba viša razina.' };
+        if (!fits(f, a.x, a.y, 1, 1)) return { err: 'Tu nema mjesta.' };
         if (f.c < t.c) return { err: 'Nemaš dovoljno novčića.' };
-        f.c -= t.c; f.trees[i] = { k: a.k, t: now };
+        f.c -= t.c; f.trees.push({ k: a.k, t: now }); f.pos.t.push([a.x, a.y]);
         return done(`Posađeno: ${t.n}.`);
       }
       case 'pick': {
@@ -274,12 +365,13 @@
         return done(full ? 'Spremište je puno, dio je ostao na stablima.' : null, got);
       }
       case 'animal': {
-        const i = Math.floor(+a.i), an = ANIMALS[a.k];
+        const an = ANIMALS[a.k];
         if (!an) return { err: 'Nepoznata životinja.' };
-        if (!(i >= 0 && i < f.pens.length) || f.pens[i]) return { err: 'To mjesto nije slobodno.' };
         if (an.lv > L) return { err: `${an.n} se otključava na razini ${an.lv}.` };
+        if (f.pens.length >= pensMax(L)) return { err: L < 2 ? 'Štala se otvara na razini 2.' : 'Za više životinja treba viša razina.' };
+        if (!fits(f, a.x, a.y, 1, 1)) return { err: 'Tu nema mjesta.' };
         if (f.c < an.c) return { err: 'Nemaš dovoljno novčića.' };
-        f.c -= an.c; f.pens[i] = { k: a.k, t: an.f ? 0 : now };
+        f.c -= an.c; f.pens.push({ k: a.k, t: an.f ? 0 : now }); f.pos.a.push([a.x, a.y]);
         return done(`Kupljeno: ${an.n}.`);
       }
       case 'feed': {
@@ -309,19 +401,23 @@
         return done(full ? 'Spremište je puno, dio je ostao u štali.' : null, got);
       }
       case 'remove': {
-        // makni stablo ili životinju (mjesto ostaje), npr. za zamjenu boljom
-        const arr = a.what === 'pen' ? f.pens : f.trees, i = Math.floor(+a.i);
-        if (!arr[i]) return { err: 'Mjesto je već prazno.' };
-        arr[i] = null;
-        return done('Mjesto je slobodno.');
+        // makni stablo, životinju, ukras ili prazno polje (bez povrata novca)
+        const w = a.what, i = Math.floor(+a.i);
+        const arr = w === 't' ? f.trees : w === 'a' ? f.pens : w === 'p' ? f.plots : w === 'd' ? f.pos.d : null;
+        if (!arr || !arr[i]) return { err: 'Toga više nema.' };
+        if (w === 'p' && arr[i].c) return { err: 'Prvo poberi ili iskopaj usjev.' };
+        arr.splice(i, 1);
+        if (w !== 'd') f.pos[w].splice(i, 1);
+        return done();
       }
       case 'build': {
         const b = BUILDINGS[a.b];
         if (!b) return { err: 'Nepoznata zgrada.' };
         if (f.bld[a.b]) return { err: 'Već je izgrađeno.' };
         if (b.lv > L) return { err: `${b.n} se otključava na razini ${b.lv}.` };
+        if (!fits(f, a.x, a.y, 2, 2)) return { err: 'Tu nema mjesta (zgrada treba 2 × 2).' };
         if (f.c < b.c) return { err: 'Nemaš dovoljno novčića.' };
-        f.c -= b.c; f.bld[a.b] = { q: [] };
+        f.c -= b.c; f.bld[a.b] = { q: [] }; f.pos.b[a.b] = [a.x, a.y];
         return done(`Izgrađeno: ${b.n}! 🎉`);
       }
       case 'make': {
@@ -441,11 +537,11 @@
 
   /** dio imanja koji vidi susjed */
   function publicView(f) {
-    return { lv: f.lv, xp: f.xp, plots: f.plots, trees: f.trees, pens: f.pens, bld: Object.fromEntries(Object.keys(f.bld).map(k => [k, { q: f.bld[k].q.length }])) };
+    return { lv: f.lv, xp: f.xp, plots: f.plots, trees: f.trees, pens: f.pens, land: f.land, pos: f.pos, bld: Object.fromEntries(Object.keys(f.bld).map(k => [k, { q: f.bld[k].q.map(j => ({ r: j.r, e: j.e })) }])) };
   }
 
   const api = {
-    NAME, ITEMS, CROPS, TREES, ANIMALS, BUILDINGS, RECIPES, QMAX, LV_MAX, START, MAX, CAP_STEP, WATER, HELP_DAY, HELP_PAY, GIFT_RCV, BOX_MAX, ORDERS, LEVEL_DUK, MIN, H,
+    NAME, ITEMS, CROPS, TREES, ANIMALS, BUILDINGS, RECIPES, DECOS, DECO_MAX, LAND, SIZE, landCost, landLv, objects, fits, freeSpot, migrate, QMAX, LV_MAX, START, MAX, CAP_STEP, WATER, HELP_DAY, HELP_PAY, GIFT_RCV, BOX_MAX, ORDERS, LEVEL_DUK, MIN, H,
     xpAt, levelOf, cropMs, wiltMs, readyAt, plotState, treeReady, penReady, plotsMax, treesMax, pensMax, plotCost, treeSlotCost, penCost, capCost,
     invCount, has, fmtNeed, producible, newFarm, tick, act, bldJobs, helpLeft, waterable, water, gift, publicView, addXp,
   };

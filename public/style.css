@@ -1751,6 +1751,8 @@ body.fm-on .chat { z-index: 60; } /* chat i poruke iznad Stancije */
 .fm-spl { overflow-y: auto; display: flex; flex-direction: column; gap: 5px; }
 .fm-opt { display: flex; align-items: center; gap: 10px; text-align: left; padding: 8px 10px; border-radius: 12px; background: #fffaf0; color: #2b2213; font-weight: 500; }
 .fm-opt.on { box-shadow: inset 0 0 0 2px #7fb04a; }
+.fm-house .fm-opt { width: 100%; box-sizing: border-box; margin: 6px auto 0; }
+.fm-house .fm-ot { flex: 1; }
 .fm-oe { font-size: 30px; }
 .fm-ot { flex: 1; display: flex; flex-direction: column; }
 .fm-ot small { font-size: 12px; opacity: .75; }

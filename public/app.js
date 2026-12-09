@@ -104,7 +104,7 @@
   // statistika: zbroj svih igara (online + botovi) – partije, pobjede, odigrano vrijeme (ms)
   function statSum(stats) {
     const r = { p: 0, w: 0, t: 0 };
-    for (const sec of ['online', 'bots']) for (const x of Object.values((stats && stats[sec]) || {})) { r.p += x.p || 0; r.w += x.w || 0; r.t += x.t || 0; }
+    for (const sec of ['online', 'bots', 'solo']) for (const x of Object.values((stats && stats[sec]) || {})) { r.p += x.p || 0; r.w += x.w || 0; r.t += x.t || 0; } // solo: samo vrijeme (Stancija, Skakavac…)
     return r;
   }
   const fmtTime = ms => { const m = Math.floor((+ms || 0) / 60000); return m < 60 ? m + ' min' : Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + (m % 60) + ' min' : ''); };
@@ -1057,11 +1057,13 @@
   // igre za jednog: server javi prijateljima da igram (npr. "Igra: 🌾 Stancija")
   let soloSent = null;
   function soloSync() {
-    const k = farmaRun ? 'farma' : skokRun ? 'skok' : galebRun ? 'galeb' : zmijaRun ? 'zmija' : krizRun ? 'kriz' : '';
+    // skrivena kartica se ne broji (ni kao "u igri" ni u vremenu igranja Stancije)
+    const k = document.hidden ? '' : farmaRun ? 'farma' : skokRun ? 'skok' : galebRun ? 'galeb' : zmijaRun ? 'zmija' : krizRun ? 'kriz' : '';
     if (k === soloSent || !net || !loggedIn()) return;
     soloSent = k; net.send({ type: 'solo', k: k || null });
   }
   setInterval(soloSync, 1500);
+  document.addEventListener('visibilitychange', () => soloSync());
   // ---------- prikaz ----------
   function render() {
     if (mustLogin()) { renderGate(); return; }
@@ -3619,7 +3621,7 @@
         ${tile('🏆', x.w, 'pobjeda')}
         ${tile('📈', x.p ? Math.round(100 * x.w / x.p) + '%' : '–', 'uspješnost')}
       </div>
-      <p class="muted st-note">${fav ? `Najdraža igra: <b>${esc(fav)}</b> (${favP} partija). ` : ''}Online: ${fmtTime(sec('online'))}, protiv botova: ${fmtTime(sec('bots'))}.${other ? '' : ' Vrijeme igranja broji se od verzije 1.20.0.'}</p>`;
+      <p class="muted st-note">${fav ? `Najdraža igra: <b>${esc(fav)}</b> (${favP} partija). ` : ''}Online: ${fmtTime(sec('online'))}, protiv botova: ${fmtTime(sec('bots'))}${sec('solo') ? `, igre za jednog i Stancija: ${fmtTime(sec('solo'))}` : ''}.${other ? '' : ' Vrijeme u Stanciji broji se od verzije 2.25.3.'}</p>`;
   }
   function statsHtml() {
     const st = (acc.user && acc.user.stats) || {};

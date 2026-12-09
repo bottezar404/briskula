@@ -107,6 +107,9 @@
     ulje: { b: 'uljara', lv: 9, in: { masline: 5 }, m: 180, y: 1, xp: 12 },
     dzemper: { b: 'tkalja', lv: 10, in: { vuna: 2 }, m: 120, y: 1, xp: 10 },
   };
+  // v2.25.3 (Ivan): usjevi rastu ~40 % brže, radionice rade dvostruko brže
+  for (const k in CROPS) CROPS[k].m = Math.max(1, Math.round(CROPS[k].m * 0.6));
+  for (const k in RECIPES) RECIPES[k].m = Math.max(5, Math.round(RECIPES[k].m * 0.5));
   // ---------- ukrasi (samo za ljepotu) ----------
   // v2.24: ukrasi su puno jeftiniji (prijedlog #40)
   const DECOS = {

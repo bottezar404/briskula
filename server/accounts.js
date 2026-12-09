@@ -30,8 +30,8 @@ const DM_KEEP = 200, LOBBY_KEEP = 100, SUG_KEEP = 500;
 const WALLET_START = 5000, WALLET_MIN = 1000; // koliko zadnjih poruka po razgovoru se čuva
 // vrste igara u statistici
 const MAX_GAME_MS = 3 * 3600e3; // jedna partija se broji najviše 3 sata (npr. ostavljena otvorena)
-const STAT_KEYS = ['briskula', 'briskula_meno', 'treseta', 'treseta_meno', 'poker', 'turnir', 'covjece', 'kviz', 'sah', 'niz', 'xo'];
-const statKey = (kind, low) => kind === 'poker' || kind === 'turnir' || kind === 'covjece' || kind === 'kviz' || kind === 'sah' || kind === 'niz' || kind === 'xo' ? kind : (kind === 'treseta' ? 'treseta' : 'briskula') + (low ? '_meno' : '');
+const STAT_KEYS = ['briskula', 'briskula_meno', 'treseta', 'treseta_meno', 'poker', 'turnir', 'covjece', 'kviz', 'sah', 'niz', 'xo', 'ksp'];
+const statKey = (kind, low) => kind === 'poker' || kind === 'turnir' || kind === 'covjece' || kind === 'kviz' || kind === 'sah' || kind === 'niz' || kind === 'xo' || kind === 'ksp' ? kind : (kind === 'treseta' ? 'treseta' : 'briskula') + (low ? '_meno' : '');
 
 // datum po hrvatskom vremenu (dnevni bonus i granica za botove kreću u ponoć)
 const today = () => { try { return new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Zagreb' }); } catch { return new Date().toISOString().slice(0, 10); } };

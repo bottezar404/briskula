@@ -205,6 +205,28 @@ F.setWeather('oblak'); // vrijeme (kiša, sunce) se posebno provjerava
   F.tick(f, t + F.HUNT.gapMax + 1, () => 0.01); assert(f.wild, 'nakon pauze nova');
   for (let i = 0; i < F.HUNT.tries - 1; i++) F.act(f, { type: 'catch', q: 0 }, t + F.HUNT.gapMax + 2, () => 0.99);
   assert(F.act(f, { type: 'catch', q: 0 }, t + F.HUNT.gapMax + 2, () => 0.99).fled, 'pobjegne nakon 3 promašaja');
+  // razine divljači (v2.25): nikad ispod prirodne rijetkosti vrste, rjeđa = više novčića i teže
+  { let seen = new Set(); for (let i = 0; i < 400; i++) { const h = F.newFarm(t); F.migrate(h); h.lv = 3; F.tick(h, t); assert(h.wild.l >= F.WILD[h.wild.k].r, 'razina ≥ prirodne'); seen.add(h.wild.l); } assert(seen.size >= 4, 'izvlače se razne razine'); }
+  assert(F.wildCoins('zec', 4) > F.wildCoins('zec', 0) * 10, 'legendarna vrijedi puno više');
+  for (let i = 1; i < F.RARITY.length; i++) assert(F.RARITY[i].p < F.RARITY[i - 1].p && F.RARITY[i].c > F.RARITY[i - 1].c, 'rjeđe: teže i vrijednije');
+  { const h = F.newFarm(t); h.lv = 3; h.xp = F.xpAt(3); h.wild = { k: 'zec', l: 4, x: 0, y: 0, t, u: t + 1e6, n: 0 }; const c1 = h.c, rr = F.act(h, { type: 'catch', q: 2 }, t, () => 0.01); assert(rr.caught && rr.l === 4 && h.c - c1 === F.wildCoins('zec', 4) * 2 && h.alt.zec === 4); }
+  { const h = F.newFarm(t); h.lv = 3; h.wild = { k: 'zec', x: 0, y: 0, t, u: t + 1e6, n: 0 }; assert.strictEqual(F.wildTier(h.wild), 0, 'stara pojava bez razine'); }
+  // 🎣 pecanje: mamci, ulov u spremište, prodaja, album
+  { const p = F.newFarm(t); F.migrate(p); p.lv = 2; assert(F.act(p, { type: 'cast' }, t).err, 'zaključano ispod razine 3');
+    p.lv = 3; p.xp = F.xpAt(3); assert.strictEqual(F.baitOf(p, t).n, F.FISHING.max);
+    assert(F.act(p, { type: 'cast' }, t, () => 0.01).ok && p.fh && F.FISH.includes(p.fh.k) && F.ITEMS[p.fh.k].r === p.fh.l);
+    const k = p.fh.k, rr = F.act(p, { type: 'reel', q: 2 }, t + 5000);
+    assert(rr.fish === k && p.inv[k] === 1 && p.ralb[k] === 1 && !p.fh, 'upecana riba u spremištu');
+    const c1 = p.c; assert(F.act(p, { type: 'sell', it: k, n: 1 }, t).ok && p.c === c1 + F.ITEMS[k].p, 'riba se prodaje');
+    F.act(p, { type: 'cast' }, t); assert(F.act(p, { type: 'reel', q: 0 }, t).lost && !p.fh, 'pobjegla');
+    for (let i = 0; i < 20; i++) { F.act(p, { type: 'cast' }, t); F.act(p, { type: 'reel', q: 0 }, t); }
+    assert.strictEqual(F.baitOf(p, t).n, 0); assert(F.act(p, { type: 'cast' }, t).err, 'nema mamaca');
+    assert.strictEqual(F.baitOf(p, t + F.FISHING.regen * 3 + 1).n, 3, 'mamci se obnavljaju');
+    assert.strictEqual(F.baitOf(p, t + F.FISHING.regen * 100).n, F.FISHING.max, 'najviše max');
+    F.act(p, { type: 'cast' }, t + F.FISHING.regen); assert(F.act(p, { type: 'reel', q: 2 }, t + F.FISHING.regen + F.FISHING.stay + 1).err, 'riba ode ako se čeka');
+    const tiers = new Set(); for (let i = 0; i < 300; i++) { const q = F.newFarm(t); q.lv = 3; F.act(q, { type: 'cast' }, t, Math.random); tiers.add(q.fh.l); } assert.strictEqual(tiers.size, 5, 'sve razine riba');
+    const o = F.newFarm(t); assert(!F.producible(20).some(x => x.startsWith('r_')), 'riba nije u narudžbama'); }
+  console.log('stancija: razine divljači i pecanje ok');
   // vrijeme: kiša ubrzava posađeno, sunce daje plod više
   F.setWeather('kisa');
   const g = F.newFarm(t); g.plots[2] = {}; F.act(g, { type: 'plant', i: [2], c: 'mrkva' }, t);

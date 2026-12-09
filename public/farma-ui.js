@@ -136,7 +136,7 @@
     // ---------- svijet (karta imanja) ----------
     let place = null, edit = false, lastCnt = '', sheetAt = 0, syncAt = 0;
     let tipSeen = (() => { try { return !!localStorage.getItem('brk_fmTip'); } catch { return false; } })();
-    const world = window.FarmaWorld.create($('.fm-world'), { onTap });
+    const world = window.FarmaWorld.create($('.fm-world'), { onTap, onHover });
     const wFarm = () => visit ? visit.f : f;
     const seedOf = () => F.CROPS[seed] && F.CROPS[seed].lv <= f.lv ? seed : 'psenica';
     function counts(t) {
@@ -187,7 +187,34 @@
     function endPlace() { place = null; world.setMode(null); render(true); }
     const objLabel = o => o.w === 'p' ? ['🟫', 'Polje'] : o.w === 't' ? [F.TREES[f.trees[o.i].k].e, F.TREES[f.trees[o.i].k].n] : o.w === 'a' ? [F.ANIMALS[f.pens[o.i].k].e, F.ANIMALS[f.pens[o.i].k].n]
       : o.w === 'b' ? [F.BUILDINGS[o.i].e, F.BUILDINGS[o.i].n] : o.w === 'h' ? ['🏡', 'Kuća'] : [F.DECOS[o.k].e, F.DECOS[o.k].n];
+    // miš preko polja, stabla, životinje ili zgrade: mali natpis s imenom i vremenom (prijedlog #38)
+    let hovEl = null;
+    function hoverText(F0, o, t) {
+      const left = e => t >= e ? null : fmtLeft(e - t);
+      if (o.w === 'p') {
+        const p = F0.plots[o.i], st = F.plotState(p, t);
+        if (st === 'empty') return '🟫 Prazno polje';
+        const I0 = I[p.c] || { e: '🌱', n: p.c };
+        return `${I0.e} <b>${esc(I0.n)}</b> · ` + (st === 'grow' ? `⏱ još ${left(F.readyAt(p))}${p.w ? ' 💧' : ''}` : st === 'ready' ? '✨ zrelo' : '🥀 uvenulo');
+      }
+      if (o.w === 't') { const tr = F0.trees[o.i], T = F.TREES[tr.k], l = left(F.treeReady(tr)); return `${T.e} <b>${esc(T.n)}</b> · ${l ? '⏱ još ' + l : '✨ plodovi su zreli'}`; }
+      if (o.w === 'a') { const pn = F0.pens[o.i], A = F.ANIMALS[pn.k], r = F.penReady(pn); return `${A.e} <b>${esc(A.n)}</b> · ${!r ? '🌾 gladna' : left(r) ? '⏱ još ' + left(r) : '✨ gotovo'}`; }
+      if (o.w === 'b') { const B = F.BUILDINGS[o.i], q = (F0.bld[o.i] || { q: [] }).q; const dn = q.filter(j => t >= j.e).length; return `${B.e} <b>${esc(B.n)}</b>` + (dn ? ` · ✨ gotovo: ${dn}` : q.length ? ` · ⏱ još ${left(q[0].e)}` : ''); }
+      if (o.w === 'h') return '🏡 <b>Kuća</b>';
+      const D = F.DECOS[o.k]; return D ? `${D.e} <b>${esc(D.n)}</b>` : '';
+    }
+    function onHover(o, xy) {
+      const F0 = wFarm();
+      const txt = o && F0 && !place && !sheet ? hoverText(F0, o, nowS()) : '';
+      if (!txt) { if (hovEl) hovEl.hidden = true; return; }
+      if (!hovEl) { hovEl = document.createElement('div'); hovEl.className = 'fm-hov'; $('.fm-world').appendChild(hovEl); }
+      const r = $('.fm-world').getBoundingClientRect();
+      hovEl.innerHTML = txt; hovEl.hidden = false;
+      hovEl.style.left = Math.min(xy[0] - r.left + 14, r.width - hovEl.offsetWidth - 6) + 'px';
+      hovEl.style.top = Math.max(4, xy[1] - r.top - hovEl.offsetHeight - 12) + 'px';
+    }
     function onTap(h, tile) {
+      if (hovEl) hovEl.hidden = true;
       if (!f || closed) return;
       if (visit) {
         if (h.o && h.o.w === 'p') opts.send({ type: 'farmaWater', id: visit.id, i: [h.o.i] });

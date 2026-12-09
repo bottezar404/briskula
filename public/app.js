@@ -865,6 +865,7 @@
   const lobbyOnText = () => lobby.loaded ? (lobby.who.length + lobby.guests) + ' online' : '';
   // brojke na gumbima (bez ponovnog crtanja izbornika, da se ne izgubi upisani tekst)
   function lobbyBadges() {
+    if (farmaRun) farmaRun.chatBadge();
     document.querySelectorAll('[data-lobbyb]').forEach(el => { el.innerHTML = lobbyBadge(); });
     document.querySelectorAll('[data-lobbyn]').forEach(el => { el.textContent = lobbyOnText(); });
   }
@@ -1062,6 +1063,7 @@
     renderDm();
     renderLobbyChat();
     renderSideF();
+    if (farmaRun) farmaRun.chatBadge();
   }
 
   // izbor igre: mreža pločica s ikonom i imenom (radi s bindSegs kao i seg)
@@ -2909,13 +2911,17 @@
   }
   function startFarma() {
     if (farmaRun || room) return;
-    modal = null;
+    modal = null; lobbySub();
     renderSideF();
     farmaRun = window.FarmaUI.open(document.body, {
       send: x => net && net.send(x), toast, beep, sound: S.sound, myName: S.name,
       friends: () => acc.friends.filter(f => f.status === 'ok'),
       avatar: (who, cls) => avatar(who, cls),
-      onExit() { farmaRun = null; net && net.send({ type: 'account' }); render(); },
+      // chat unutar Stancije: grupni chat i poruke prijateljima (isti kao u izborniku)
+      chat: window.BRK_OFFLINE ? null : () => setLobby(true),
+      dm: window.BRK_OFFLINE ? null : id => openDm(id),
+      unread: () => lobbyUnread() + acc.friends.reduce((a, f) => a + (f.status === 'ok' && f.unread || 0), 0),
+      onExit() { farmaRun = null; lobby.open = false; dm.with = null; net && net.send({ type: 'account' }); render(); },
     });
   }
 

@@ -58,7 +58,13 @@
       el.innerHTML = `<button class="fm-ib" data-a="${visit ? 'home' : 'exit'}" aria-label="Natrag">←</button>
         <div class="fm-ttl"><b>${visit ? '🏡 ' + esc(visit.name) : '🌾 ' + F.NAME}</b>
           <div class="fm-lv"><span class="fm-lvb">${visit ? visit.f.lv : f.lv}</span><span class="fm-xp"><i style="width:${visit ? 100 : pct}%"></i></span>${visit ? '' : `<small>${num(f.xp)} / ${f.lv >= F.LV_MAX ? 'max' : num(b)}</small>`}</div></div>
-        <div class="fm-res"><span title="Novčići">🪙 <b>${num(f.c)}</b></span><span title="Spremište" class="${F.invCount(f) >= f.cap ? 'full' : ''}">📦 <b>${F.invCount(f)}</b>/${f.cap}</span></div>`;
+        ${chatBtn()}<div class="fm-res"><span title="Novčići">🪙 <b>${num(f.c)}</b></span><span title="Spremište" class="${F.invCount(f) >= f.cap ? 'full' : ''}">📦 <b>${F.invCount(f)}</b>/${f.cap}</span></div>`;
+    }
+    // 💬 chat: kod kuće grupni chat, u posjetu poruka susjedu (koristi postojeći chat aplikacije)
+    function chatBtn() {
+      if (!opts.chat) return '';
+      const n = opts.unread ? opts.unread() : 0;
+      return `<button class="fm-ib fm-chat" data-a="chat" aria-label="${visit ? 'Poruka susjedu' : 'Chat'}" title="${visit ? 'Poruka susjedu' : 'Grupni chat i poruke'}">💬<i class="fm-cb"${n ? '' : ' hidden'}>${n > 9 ? '9+' : n || ''}</i></button>`;
     }
     function renderTabs() {
       const t = nowS();
@@ -118,6 +124,7 @@
       if (!friends.length) h += '<p class="muted">Još nemaš prijatelja. Dodaj ih u izborniku (Prijatelji) pa im posjeti imanja: zalij im usjeve i pošalji dar.</p>';
       else h += `<div class="fm-nb">${friends.map(x => { const k = d[x.id];
         return `<div class="fm-nbr">${opts.avatar(x, 'sm')}<span class="fm-nn"><b>${esc(x.name)}</b><small>${!k ? '…' : k.lv ? `Razina ${k.lv}${k.w ? ` · 💧 može ${k.w}` : k.left <= 0 ? ' · danas si pomogao/la' : ''}` : 'Još nema stanciju'}</small></span>
+          ${opts.dm ? `<button class="small ghost" data-dm="${x.id}" title="Pošalji poruku" aria-label="Pošalji poruku">💬</button>` : ''}
           <button class="small ghost" data-gift="${x.id}" ${k && k.gift ? '' : 'disabled'} title="Pošalji dar (jednom na dan)">🎁</button>
           <button class="small${k && k.w ? '' : ' ghost'}" data-visit="${x.id}">Posjeti</button></div>`; }).join('')}</div>`;
       h += `<p class="muted fm-note">Kod susjeda zalij usjeve koji rastu (💧 rastu ${Math.round(F.WATER * 100)} % brže): za svako polje dobiješ ${F.HELP_PAY.c} 🪙 i ${F.HELP_PAY.xp} ⭐, najviše ${F.HELP_DAY} polja po susjedu na dan. Svakom susjedu možeš jednom na dan poslati dar.</p></section>`;
@@ -320,6 +327,8 @@
       if (d.a === 'zin') return world.zoomBy(1.25);
       if (d.a === 'zout') return world.zoomBy(0.8);
       if (d.a === 'zc') return world.center();
+      if (d.a === 'chat') { if (visit && opts.dm) opts.dm(visit.id); else opts.chat(); return; }
+      if (d.dm) { opts.dm(+d.dm); return; }
       if (d.a === 'home') { visit = null; tab = 'susjedi'; world.set(f, nowS, { recenter: true }); opts.send({ type: 'farmaFriends' }); return render(); }
       if (d.tab) { if (visit) { visit = null; world.set(f, nowS, { recenter: true }); } tab = d.tab; sheet = null; if (place) endPlace(); if (tab === 'susjedi') { opts.send({ type: 'farmaFriends' }); opts.send({ type: 'farmaTop' }); } body.scrollTop = 0; return render(); }
       if (!f) return;
@@ -421,7 +430,12 @@
       opts.onExit();
     }
     render();
-    const api = { msg, close, world, state: () => f };
+    // brojka nepročitanih poruka na 💬 (zove je aplikacija kad stigne poruka)
+    function chatBadge() {
+      const i = wrap.querySelector('.fm-cb'); if (!i || !opts.unread) return;
+      const n = opts.unread(); i.hidden = !n; i.textContent = n > 9 ? '9+' : n || '';
+    }
+    const api = { msg, close, world, chatBadge, state: () => f };
     window.FarmaUI.last = api; // za snimke zaslona i testove u pregledniku
     return api;
   }

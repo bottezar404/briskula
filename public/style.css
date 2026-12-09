@@ -920,6 +920,7 @@ ul.notes li div { margin-top: 2px; }
 .kind-grid .kg-dark { filter: drop-shadow(0 0 1px rgba(255,255,255,.9)) drop-shadow(0 0 3px rgba(255,255,255,.35)); }
 .kind-grid button.on .kg-dark { filter: none; }
 .kind-grid .kg-nm { font-size: 13px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kind-grid .kg-nm.kg-long { white-space: normal; font-size: 11px; line-height: 1.1; text-align: center; }
 @media (max-width: 459px) {
   .seg.kind-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; padding: 5px; }
   .seg.kind-grid button { min-height: 62px; }
@@ -1478,3 +1479,45 @@ body.kz-on .sf-tab, body.kz-on #sideF { display: none; }
   /* ruka je viša, pa su karte na stolu u trešeti malo manje da ne idu preko igrača */
   .table.tre .trick .card { width: calc(var(--cw) * .7); height: calc(var(--ch) * .7); left: calc(var(--cw) * -0.35); top: calc(var(--ch) * -0.35); }
 }
+
+/* ---------- Kamen, škare, papir ---------- */
+.ksp { --bs: min(96vw, 520px); }
+.ks-arena { position: relative; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 14px 8px; border-radius: 18px;
+  background: radial-gradient(ellipse at 50% 45%, rgba(255,255,255,.10), rgba(0,0,0,.18) 75%); box-shadow: inset 0 0 0 1px rgba(255,255,255,.08); }
+.ks-hand { --hs: clamp(92px, 26vw, 128px); width: var(--hs); height: var(--hs); border-radius: 22px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  background: linear-gradient(160deg, #fbf5e6, #e8dcc0); color: var(--ink, #2b241c); box-shadow: 0 6px 14px rgba(0,0,0,.4), inset 0 -3px 0 rgba(0,0,0,.12); position: relative; transition: transform .2s, box-shadow .2s, opacity .2s; }
+.ks-hand .ks-ic { font-size: calc(var(--hs) * .5); line-height: 1; }
+.ks-hand .ks-nm { font-size: 13px; font-weight: 700; opacity: .75; }
+.ks-hand .ks-q { font-size: calc(var(--hs) * .38); font-weight: 800; opacity: .45; }
+.ks-hand.ready { background: linear-gradient(160deg, #2f6b4a, #1d4a32); color: #e7f6ea; }
+.ks-hand.ready .ks-q { opacity: .9; }
+.ks-hand.mine { box-shadow: 0 0 0 3px var(--gold, #e5c77a), 0 6px 14px rgba(0,0,0,.4); }
+.ks-hand.win { box-shadow: 0 0 0 4px #5fd07a, 0 0 22px rgba(95,208,122,.7); transform: scale(1.06); }
+.ks-hand.lose { opacity: .6; transform: scale(.94); }
+.ks-hand.draw { box-shadow: 0 0 0 3px rgba(255,255,255,.5), 0 6px 14px rgba(0,0,0,.4); }
+/* otkrivanje: ruke se protresu tri puta ("kamen, škare, papir!"), pa se pokaže odabir */
+.ks-hand.anim { animation: ks-pump .75s ease-in-out; }
+.ks-hand.anim .ks-ic, .ks-hand.anim .ks-nm { animation: ks-show .75s steps(1, end); }
+.ks-hand.anim::after { content: '✊'; position: absolute; font-size: calc(var(--hs) * .5); line-height: 1; animation: ks-fist .75s steps(1, end) forwards; }
+@keyframes ks-pump { 0%, 33%, 66% { translate: 0 0; } 16%, 50%, 83% { translate: 0 -12px; } 100% { translate: 0 0; } }
+@keyframes ks-show { 0% { opacity: 0; } 100% { opacity: 1; } }
+@keyframes ks-fist { 0% { opacity: 1; } 100% { opacity: 0; } }
+.ks-score { display: flex; align-items: baseline; gap: 6px; font-size: 30px; font-weight: 800; color: var(--cream, #fbf5e6); text-shadow: 0 2px 4px rgba(0,0,0,.4); }
+.ks-score i { font-style: normal; opacity: .6; }
+.ks-score small { font-size: 12px; font-weight: 600; opacity: .7; margin-left: 6px; }
+.ks-dots { display: flex; gap: 4px; padding-left: 4px; }
+.ks-dot { width: 11px; height: 11px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.55); }
+.ks-dot.on { background: var(--gold, #e5c77a); box-shadow: 0 0 6px rgba(229,199,122,.7); }
+.ks-picks { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; width: 100%; }
+.ks-pick { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px 4px 8px; font-weight: 700; }
+.ks-pick .ks-ic { font-size: 38px; line-height: 1.1; }
+.ks-pick kbd { position: absolute; top: 4px; right: 6px; font: 600 10px/1 inherit; opacity: .45; }
+@media (hover: none) { .ks-pick kbd { display: none; } }
+.ks-hist { display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; }
+.ks-hist span { display: inline-flex; align-items: center; gap: 1px; padding: 2px 7px; border-radius: 10px; font-size: 15px; background: rgba(0,0,0,.25); }
+.ks-hist span i { font-style: normal; opacity: .5; font-size: 11px; }
+.ks-hist span.w { background: rgba(95,208,122,.28); } .ks-hist span.l { background: rgba(224,53,43,.25); }
+.overlay .ks-hist { margin: 4px 0 8px; }
+.overlay .ks-hist span { background: rgba(0,0,0,.08); }
+.overlay .ks-hist span.w { background: rgba(60,170,90,.25); } .overlay .ks-hist span.l { background: rgba(200,50,40,.18); }
+@media (max-width: 899px) { .ks-arena { padding: 10px 6px; gap: 8px; } .ks-hand { --hs: clamp(84px, 24vw, 112px); } .ks-pick .ks-ic { font-size: 32px; } }

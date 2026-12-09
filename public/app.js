@@ -10,12 +10,13 @@
   const SA = window.SahEngine, SAB = window.SahBot;
   const NZ = window.NizEngine, NZB = window.NizBot;
   const XO = window.XoEngine, XOB = window.XoBot;
-  const engOf = k => k === 'treseta' ? T : k === 'poker' ? P : k === 'covjece' ? CJ : k === 'kviz' ? KV : k === 'sah' ? SA : k === 'niz' ? NZ : k === 'xo' ? XO : E;
-  const botOf = k => k === 'treseta' ? TB : k === 'poker' ? PB : k === 'covjece' ? CB : k === 'kviz' ? KVB : k === 'sah' ? SAB : k === 'niz' ? NZB : k === 'xo' ? XOB : B;
+  const KSP = window.KspEngine, KSPB = window.KspBot;
+  const engOf = k => k === 'treseta' ? T : k === 'poker' ? P : k === 'covjece' ? CJ : k === 'kviz' ? KV : k === 'sah' ? SA : k === 'niz' ? NZ : k === 'xo' ? XO : k === 'ksp' ? KSP : E;
+  const botOf = k => k === 'treseta' ? TB : k === 'poker' ? PB : k === 'covjece' ? CB : k === 'kviz' ? KVB : k === 'sah' ? SAB : k === 'niz' ? NZB : k === 'xo' ? XOB : k === 'ksp' ? KSPB : B;
   // u pokeru, Čovječe i kvizu svatko igra za sebe (i u četvero); "Chi fa meno" postoji samo za briškulu i trešetu
   const solo = k => k === 'poker' || k === 'covjece' || k === 'kviz' || duo(k);
   // igre samo za dvoje
-  function duo(k) { return k === 'sah' || k === 'niz' || k === 'xo'; }
+  function duo(k) { return k === 'sah' || k === 'niz' || k === 'xo' || k === 'ksp'; }
   const hasLow = k => k === 'briskula' || k === 'treseta';
   // strana za brojanje pobjeda
   const sideOf = (kind, mode, p) => solo(kind) ? p : E.teamOf(mode, p);
@@ -27,15 +28,15 @@
   const LOW_NAME = 'Chi fa meno';
   const CJ_NAME = 'Čovječe ne ljuti se';
   const KV_NAME = 'Kviz ' + KV.NAME;
-  const KIND_NAMES = { briskula: 'Briškula', treseta: 'Trešeta', poker: 'Poker', turnir: 'Turnir', covjece: CJ_NAME, kviz: KV_NAME, sah: 'Šah', niz: 'Četiri u nizu', xo: 'Križić-kružić', skok: SK.NAME, galeb: GB.NAME, kriz: 'Križaljka' };
-  const KINDS = [['briskula', 'Briškula'], ['treseta', 'Trešeta'], ['poker', 'Poker'], ['turnir', 'Turnir'], ['covjece', 'Čovječe'], ['kviz', 'Kviz'], ['sah', 'Šah'], ['niz', '4 u nizu'], ['xo', 'Križić-kružić']];
+  const KIND_NAMES = { briskula: 'Briškula', treseta: 'Trešeta', poker: 'Poker', turnir: 'Turnir', covjece: CJ_NAME, kviz: KV_NAME, sah: 'Šah', niz: 'Četiri u nizu', xo: 'Križić-kružić', ksp: 'Kamen, škare, papir', skok: SK.NAME, galeb: GB.NAME, kriz: 'Križaljka' };
+  const KINDS = [['briskula', 'Briškula'], ['treseta', 'Trešeta'], ['poker', 'Poker'], ['turnir', 'Turnir'], ['covjece', 'Čovječe'], ['kviz', 'Kviz'], ['sah', 'Šah'], ['niz', '4 u nizu'], ['xo', 'Križić-kružić'], ['ksp', 'Kamen škare papir']];
   // izbornik ima i Skakavca, Galeba i Križaljku (igre za jednog, nema sobe ni botova)
   const MENU_KINDS = KINDS.concat([['skok', SK.NAME], ['galeb', GB.NAME], ['kriz', 'Križaljka']]);
   // ikone za mrežu izbora igre
-  const KIND_ICON = { briskula: '🃏', treseta: '🎴', poker: '♠️', turnir: '🏆', covjece: '🎲', kviz: '🧠', sah: '♟️', niz: '🔴', xo: '❌', skok: '🦗', galeb: '🕊️', kriz: '✏️' };
+  const KIND_ICON = { briskula: '🃏', treseta: '🎴', poker: '♠️', turnir: '🏆', covjece: '🎲', kviz: '🧠', sah: '♟️', niz: '🔴', xo: '❌', ksp: '✊', skok: '🦗', galeb: '🕊️', kriz: '✏️' };
   const soloMenu = k => k === 'skok' || k === 'galeb' || k === 'kriz';
   const LOWS = [[0, 'Obično'], [1, LOW_NAME]];
-  const kindLabel = (k, low) => (k === 'treseta' ? ' · Trešeta' : k === 'poker' ? ' · Poker' : k === 'covjece' ? ' · ' + CJ_NAME : k === 'kviz' ? ' · ' + KV_NAME : k === 'sah' ? ' · Šah' : k === 'niz' ? ' · Četiri u nizu' : k === 'xo' ? ' · Križić-kružić' : '') + (low && hasLow(k) ? ' · ' + LOW_NAME : '');
+  const kindLabel = (k, low) => (k === 'treseta' ? ' · Trešeta' : k === 'poker' ? ' · Poker' : k === 'covjece' ? ' · ' + CJ_NAME : k === 'kviz' ? ' · ' + KV_NAME : k === 'sah' ? ' · Šah' : k === 'niz' ? ' · Četiri u nizu' : k === 'xo' ? ' · Križić-kružić' : k === 'ksp' ? ' · Kamen, škare, papir' : '') + (low && hasLow(k) ? ' · ' + LOW_NAME : '');
   // naziv igre za prijatelje, pozive i sl., npr. "Trešeta · Chi fa meno"
   const whatName = (k, low) => k === 'turnir' ? 'Turnir' : (KIND_NAMES[k] || 'Briškula') + (low && hasLow(k) ? ' · ' + LOW_NAME : '');
   // u pokeru i Čovječe se u četvero ne igra u parovima
@@ -126,7 +127,7 @@
   // ---------- korisnički račun (obavezan: bez prijave se vidi samo ekran za prijavu/registraciju) ----------
   const acc = { user: null, friends: [], storage: null, err: '', tab: 'login', busy: false, hist: null, game: null, reset: null };
   const loggedIn = () => !!acc.user;
-  const STAT_ROWS = [['briskula', 'Briškula'], ['briskula_meno', 'Briškula · ' + LOW_NAME], ['treseta', 'Trešeta'], ['treseta_meno', 'Trešeta · ' + LOW_NAME], ['poker', 'Poker'], ['turnir', 'Turnir'], ['covjece', CJ_NAME], ['kviz', KV_NAME], ['sah', 'Šah'], ['niz', 'Četiri u nizu'], ['xo', 'Križić-kružić']];
+  const STAT_ROWS = [['briskula', 'Briškula'], ['briskula_meno', 'Briškula · ' + LOW_NAME], ['treseta', 'Trešeta'], ['treseta_meno', 'Trešeta · ' + LOW_NAME], ['poker', 'Poker'], ['turnir', 'Turnir'], ['covjece', CJ_NAME], ['kviz', KV_NAME], ['sah', 'Šah'], ['niz', 'Četiri u nizu'], ['xo', 'Križić-kružić'], ['ksp', 'Kamen, škare, papir']];
   let profSent = '', profTimer = null;
   // profDirty (u pregledniku): ime/avatar promijenjeni na ovom uređaju, a server ih još nije potvrdio.
   // Tada pri ponovnom spajanju vrijedi ime s ovog uređaja; inače uvijek ono s računa (da stari uređaj ne vrati staro ime).
@@ -381,6 +382,14 @@
       clearTimeout(this.timer);
       const st = this.st;
       if (this.kind === 'kviz') return this.kvSchedule();
+      // kamen, škare, papir: bot bira sam (ne vidi moj odabir); nakon otkrivanja pauza pa novi krug
+      if (this.kind === 'ksp') {
+        if (st.phase === 'collect') this.timer = setTimeout(() => { if (this.E.collect(st)) { this.emit(); this.schedule(); } }, 2600);
+        else if (st.phase === 'play' && !st.picks[1]) this.timer = setTimeout(() => {
+          if (this.E.play(st, 1, this.B.choose(this.E.viewFor(st, 1), this.level))) { this.emit(); this.schedule(); }
+        }, st.picks[0] ? 300 + Math.random() * 400 : 700 + Math.random() * 1100);
+        return;
+      }
       const pk = this.kind === 'poker', cj = this.kind === 'covjece';
       // šah: bot odgovara na moju ponudu remija dok sam ja na potezu
       if (this.kind === 'sah' && st.phase === 'play' && st.turn === 0 && st.offer === 0) {
@@ -510,6 +519,7 @@
       else if (g.kind === 'sah' && og.kind === 'sah') sahSound(g, og);
       else if (g.kind === 'niz' && og.kind === 'niz') nizSound(g, og);
       else if (g.kind === 'xo' && og.kind === 'xo') nizSound(g, og);
+      else if (g.kind === 'ksp' && og.kind === 'ksp') kspSound(g, og);
       else if (g.trick.length > og.trick.length || (g.kind === 'poker' && g.log && og.log && g.trickNo > og.trickNo && g.log.length && g.log[g.log.length - 1].p >= 0)) sfx.play();
       if (g.phase === 'play' && g.turn === g.you && !(og.phase === 'play' && og.turn === og.you)) sfx.turn();
       if (g.phase === 'over' && og.phase !== 'over') setTimeout(() => sfx.win(), 200);
@@ -530,7 +540,7 @@
     const b = document.getElementById('liveBtn'); if (b) b.innerHTML = liveBtnHtml();
     if (modal === 'live') renderModal();
   }
-  const liveIcon = k => ({ briskula: '🃏', treseta: '🂡', poker: '♠️', turnir: '🏆', covjece: '🎲', kviz: '❓', sah: '♞', niz: '🔴', xo: '❌' }[k] || '🃏');
+  const liveIcon = k => ({ briskula: '🃏', treseta: '🂡', poker: '♠️', turnir: '🏆', covjece: '🎲', kviz: '❓', sah: '♞', niz: '🔴', xo: '❌', ksp: '✊' }[k] || '🃏');
   function liveAgo(t) { const m = Math.floor((Date.now() - t) / 60000); return m < 1 ? 'upravo počela' : 'traje ' + m + ' min'; }
   function liveHtml() {
     const gs = live.games;
@@ -1046,7 +1056,7 @@
 
   // izbor igre: mreža pločica s ikonom i imenom (radi s bindSegs kao i seg)
   function kindGrid(name, opts, val) {
-    return `<div class="seg kind-grid" data-seg="${name}">${opts.map(([v, t]) => `<button data-v="${v}" class="${String(v) === String(val) ? 'on' : ''}"><span class="kg-ic${v === 'poker' || v === 'sah' ? ' kg-dark' : ''}" aria-hidden="true">${KIND_ICON[v] || '🎮'}</span><span class="kg-nm">${t}</span></button>`).join('')}</div>`;
+    return `<div class="seg kind-grid" data-seg="${name}">${opts.map(([v, t]) => `<button data-v="${v}" class="${String(v) === String(val) ? 'on' : ''}"><span class="kg-ic${v === 'poker' || v === 'sah' ? ' kg-dark' : ''}" aria-hidden="true">${KIND_ICON[v] || '🎮'}</span><span class="kg-nm${t.length > 12 ? ' kg-long' : ''}">${t}</span></button>`).join('')}</div>`;
   }
   function seg(name, opts, val) {
     return `<div class="seg" data-seg="${name}">${opts.map(([v, t]) => `<button data-v="${v}" class="${String(v) === String(val) ? 'on' : ''}">${t}</button>`).join('')}</div>`;
@@ -1058,6 +1068,7 @@
     poker: 'Poker (Texas Hold\'em) s običnim kartama (52 karte): 2 karte u ruci, 5 na stolu, ulaže se žetonima. Pobjeđuje tko pokupi sve žetone. Prijavljenima se žetoni pamte na računu.',
     covjece: CJ_NAME + ': društvena igra s kockom. Svatko ima 4 figure, iz kućice se izlazi šesticom, a tko stane na tuđu figuru, vraća je u kućicu. Pobjeđuje tko prvi dovede sve figure u cilj.',
     sah: 'Šah: klasična igra za dvoje, po svim pravilima (rokada, en passant, promocija, pat, remi). Online se igra sa šahovskim satom, a protiv botova bez sata.',
+    ksp: 'Kamen, škare, papir: igra za dvoje. U svakom krugu oboje istodobno odaberete kamen, škare ili papir. Kamen tupi škare, škare režu papir, papir zamata kamen, a partiju dobiva tko prvi dobije 3 kruga.',
     xo: 'Križić-kružić: igra za dvoje na ploči 3 × 3. Naizmjence upisujete križić i kružić, a pobjeđuje tko prvi složi tri svoja znaka u red, stupac ili dijagonalu.',
     niz: 'Četiri u nizu: igra za dvoje na uspravnoj ploči sa 7 stupaca. Naizmjence ubacujete žetone, a pobjeđuje tko prvi složi četiri svoja u nizu – vodoravno, okomito ili dijagonalno.',
     skok: SK.NAME + ': skači s grančice na grančicu sve više prema nebu. Ekran se diže sve brže, a tko se zaleti i preskoči više katova odjednom, slaže kombo i dobiva puno više bodova.',
@@ -1223,6 +1234,7 @@
         : r.kind === 'covjece' ? `<p class="muted">Igra se <b>${CJ_NAME}</b>: svatko za sebe, pobjeđuje tko prvi dovede sve 4 figure u cilj.</p>`
         : r.kind === 'sah' ? `<p class="muted">Igra se <b>šah</b>, jedan na jedan. Boje se izmjenjuju svake partije.</p>`
         : r.kind === 'niz' ? `<p class="muted">Igra se <b>Četiri u nizu</b>, jedan na jedan. Boje (i tko počinje) se izmjenjuju svake partije.</p>`
+        : r.kind === 'ksp' ? `<p class="muted">Igra se <b>Kamen, škare, papir</b>, jedan na jedan, do ${KSP.WIN} dobivena kruga.</p>`
         : r.kind === 'xo' ? `<p class="muted">Igra se <b>Križić-kružić</b>, jedan na jedan. Križić igra prvi, a znakovi se izmjenjuju svake partije.</p>`
         : r.kind === 'kviz' ? `<p class="muted">Igra se <b>${KV_NAME}</b>: ${KV.ROUNDS * KV.PER_ROUND} pitanja, svi odgovaraju u isto vrijeme, brži točan odgovor nosi više bodova.</p>`
         : r.kind === 'treseta' ? `<p class="muted">Igra se <b>trešeta</b>${r.low ? ' ' + LOW_NAME + ' (pobjeđuje tko ima manje)' : r.akuze === false ? ' bez akužanja' : ''} do ${r.target} bodova.</p>`
@@ -1242,7 +1254,7 @@
     const sh = $app.querySelector('#share');
     if (sh) sh.onclick = async () => {
       const url = link();
-      if (navigator.share) { try { await navigator.share({ title: 'Shuffle', text: (r.tour ? 'Dođi na turnir (briškula, trešeta, chi fa meno)' : (r.kind === 'sah' ? 'Dođi na partiju šaha' : r.kind === 'covjece' || r.kind === 'kviz' || r.kind === 'niz' || r.kind === 'xo' ? 'Dođi igrati ' + KIND_NAMES[r.kind] : 'Dođi na partiju ' + ({ treseta: 'trešete', poker: 'pokera' }[r.kind] || 'briškule'))) + '! Kod: ' + r.code, url }); return; } catch { } }
+      if (navigator.share) { try { await navigator.share({ title: 'Shuffle', text: (r.tour ? 'Dođi na turnir (briškula, trešeta, chi fa meno)' : (r.kind === 'sah' ? 'Dođi na partiju šaha' : r.kind === 'covjece' || r.kind === 'kviz' || r.kind === 'niz' || r.kind === 'xo' || r.kind === 'ksp' ? 'Dođi igrati ' + KIND_NAMES[r.kind] : 'Dođi na partiju ' + ({ treseta: 'trešete', poker: 'pokera' }[r.kind] || 'briškule'))) + '! Kod: ' + r.code, url }); return; } catch { } }
       try { await navigator.clipboard.writeText(url); toast('Link kopiran'); } catch { toast(url); }
     };
     $app.querySelectorAll('[data-seat]').forEach(b => b.onclick = () => ctrl.send({ type: 'seat', seat: +b.dataset.seat }));
@@ -1269,6 +1281,7 @@
     }
     if (kind === 'kviz') return `⏱ Svako pitanje traje <b>${KV.QTIME / 1000} s</b>. Tko ne odgovori na vrijeme, za to pitanje dobije 0 bodova.`;
     if (!t) return '⏱ Bez ograničenja vremena za potez.';
+    if (kind === 'ksp') return `⏱ Svaki igrač ima <b>${t} s</b> za odabir u krugu. Tko ne odabere na vrijeme, dobije slučajan odabir.`;
     const after = kind === 'covjece' ? 'potez se odigra automatski i igra ide dalje.' : kind === 'poker' ? 'provjeri (ako može) ili odustane od ruke.' : 'gubi partiju.';
     return `⏱ Svaki igrač ima <b>${t} s</b> za potez. Tko ne odigra na vrijeme, ${after}`;
   }
@@ -1347,6 +1360,7 @@
     if (room.game.kind === 'sah') return renderSah();
     if (room.game.kind === 'niz') return renderNiz();
     if (room.game.kind === 'xo') return renderXo();
+    if (room.game.kind === 'ksp') return renderKsp();
     if (room.game.kind === 'kviz') return renderKviz();
     const r = room, g = r.game;
     // gledatelj: stol se crta s 1. mjesta (dolje), ali bez karata i bez "Ti"
@@ -2516,6 +2530,190 @@
       <button id="close" style="width:100%">Zatvori</button></div>`;
   }
 
+  // ---------- Kamen, škare, papir ----------
+  // oba igrača biraju istodobno; nakon otkrivanja kratka pauza pa novi krug, partiju dobiva tko prvi skupi 3 kruga
+  const KS_NAME = 'Kamen, škare, papir';
+  const ksPrev = { n: -1 }; // zadnji prikazani krug (za animaciju otkrivanja)
+  const KS_VERB = { k: 'Kamen tupi škare', s: 'Škare režu papir', p: 'Papir zamata kamen' };
+  function kspSound(g, og) {
+    if (g.trickNo > og.trickNo && g.last) {
+      const me = g.you, w = g.last.w;
+      setTimeout(() => {
+        if (w < 0) beep(330, .12, 'triangle');
+        else if (me < 0 || w === me) { beep(523, .08, 'triangle'); setTimeout(() => beep(784, .12, 'triangle'), 90); }
+        else { beep(300, .1, 'triangle'); setTimeout(() => beep(220, .14, 'triangle'), 90); }
+      }, 750);
+    } else if (g.n > og.n) beep(440, .04, 'triangle');
+  }
+  // jedna ruka (karta) u areni: q = upitnik (još bira), ok = odabrao (skriveno), ili odabir
+  function ksHand(kind, mv, cls) {
+    const inner = kind === 'q' ? '<span class="ks-q">…</span>' : kind === 'ok' ? '<span class="ks-q">✔</span>' : kind === 'wait' ? '<span class="ks-q">?</span>'
+      : `<span class="ks-ic">${KSP.ICONS[mv]}</span><span class="ks-nm">${KSP.NAMES[mv]}</span>`;
+    return `<div class="ks-hand ${cls || ''}">${inner}</div>`;
+  }
+  function kspRoundText(g, last, nm) {
+    if (last.w < 0) return `Oboje ${KSP.NAMES[last.a[0]].toLowerCase()} – krug je neriješen.`;
+    return `${KS_VERB[last.a[last.w]]}: ${last.w === g.you ? 'dobivaš krug!' : nm(last.w) + ' dobiva krug.'}`;
+  }
+  function kspReason(g, nm) {
+    const res = g.result;
+    if (!res) return '';
+    const w = res.winners[0], l = 1 - w;
+    if (res.reason === 'predaja') return `${nm(l)} ${l === g.you ? 'si predao/la' : 'predaje'} partiju.`;
+    return `${nm(w)} ${w === g.you ? 'si prvi/a skupio/la' : 'prvi/a skuplja'} ${g.win} dobivena kruga (${g.score[w]}:${g.score[l]}).`;
+  }
+  function ksHistHtml(g, me) {
+    if (!g.rounds.length) return '';
+    const a = me >= 0 ? me : 0, b = 1 - a;
+    return `<div class="ks-hist">${g.rounds.map(x => `<span class="${x.w < 0 ? 'd' : x.w === a ? 'w' : 'l'}">${KSP.ICONS[x.a[a]]}<i>:</i>${KSP.ICONS[x.a[b]]}</span>`).join('')}</div>`;
+  }
+  function renderKsp() {
+    const r = room, g = r.game, me = g.you, spec = me < 0;
+    const now = Date.now();
+    const { bubbles, sysMsg } = gameBubbles(r, now);
+    const bubble = p => bubbles[p] ? `<div class="bubble ${bubbles[p].chat ? 'chatb' : ''}">${esc(bubbles[p].text)}</div>` : '';
+    const bot = spec ? 0 : me, top = 1 - bot;
+    if (g.phase !== 'over' && sahUI.hideRes) sahUI.hideRes = null;
+    const open = g.phase !== 'play' && g.last;
+    const anim = open && ksPrev.n !== g.last.n;
+    ksPrev.n = g.last ? g.last.n : -1;
+    const nm = p => p === me ? 'Ti' : esc(g.players[p].name);
+    const choosing = !spec && g.phase === 'play' && !g.mine;
+    const plate = p => {
+      const pl = g.players[p], seat = r.seats[p] || { name: pl.name };
+      const off = seat && !seat.bot && seat.connected === false;
+      const turn = g.phase === 'play' && !g.picked[p];
+      const dots = Array.from({ length: g.win }, (_, i) => `<i class="ks-dot${i < g.score[p] ? ' on' : ''}"></i>`).join('');
+      return `<div class="sah-pl ${p === bot ? 'sah-dn' : 'sah-up'}">
+        ${avWrap(seat, turn ? 'turn' : '', bubble(p))}
+        <div class="sah-pi"><div class="nameplate ${turn ? 'turn' : ''}"><span class="nm">${p === me ? 'Ti' : esc(pl.name)}</span>${off ? ' <span class="off">⚠</span>' : ''}</div>
+          <div class="ks-dots" title="Dobiveni krugovi">${dots}</div></div>
+      </div>`;
+    };
+    // karta u areni za igrača p
+    const hand = p => {
+      const side = p === bot ? 'dn' : 'up';
+      if (open) {
+        const w = g.last.w, cls = side + (anim ? ' anim' : '') + (w < 0 ? ' draw' : w === p ? ' win' : ' lose');
+        return ksHand('show', g.last.a[p], cls);
+      }
+      if (g.phase !== 'play') return ksHand('wait', null, side);
+      if (p === me && g.mine) return ksHand('show', g.mine, side + ' mine');
+      return ksHand(g.picked[p] ? 'ok' : 'q', null, side + (g.picked[p] ? ' ready' : ''));
+    };
+    let status = '';
+    if (g.phase === 'play') {
+      if (spec) status = g.picked.every(x => !x) ? 'Igrači biraju…' : g.picked.map((x, p) => esc(g.players[p].name) + (x ? ' je odabrao/la' : ' bira…')).join(' · ');
+      else if (g.mine) status = `Odabrao/la si: <b>${KSP.NAMES[g.mine].toLowerCase()}</b>. ${g.picked[1 - me] ? 'Otkrivanje…' : esc(g.players[1 - me].name) + (g.players[1 - me].bot ? ' razmišlja…' : ' još bira…')}`;
+      else status = (g.rounds.length ? `${g.rounds.length + 1}. krug: ` : '') + 'odaberi kamen, škare ili papir' + (g.picked[1 - me] ? ` · ${esc(g.players[1 - me].name)} je već odabrao/la` : '');
+      if (r.turnDeadline && choosing) status += ` · ⏱ <b class="ttn" data-dl="${r.turnDeadline}">${Math.max(0, Math.ceil((r.turnDeadline - now) / 1000))}</b> s`;
+    } else if (g.phase === 'collect') status = kspRoundText(g, g.last, nm);
+    else if (g.phase === 'over') status = g.result.reason === 'predaja' || !g.last ? kspReason(g, nm) : kspRoundText(g, g.last, nm) + ' ' + kspReason(g, nm);
+    if (sysMsg) status = esc(sysMsg.text);
+    let tally = '';
+    if (!spec && r.wins && r.wins.some(x => x)) tally = ` · ${r.wins[me] || 0}:${r.wins[1 - me] || 0}`;
+    const picks = choosing ? `<div class="ks-picks">${KSP.MOVES.map((m, i) => `<button class="ks-pick" data-ks="${m}" aria-label="${KSP.NAMES[m]}"><span class="ks-ic">${KSP.ICONS[m]}</span><span>${KSP.NAMES[m]}</span><kbd>${i + 1}</kbd></button>`).join('')}</div>` : '';
+    const btns = spec ? '' : g.phase !== 'over' ? '<button class="ghost small" id="ksRes">🏳 Predaj</button>' : '<button class="small" id="ksShowRes">Rezultat</button>';
+    const sigs = spec || g.phase === 'over' ? '' : `<div class="signals">${['👍', '😮', '🤔', '😂', '😤', '🤝'].map(t => `<button class="ghost" data-sig="${t}">${t}</button>`).join('')}</div>`;
+    $app.innerHTML = `
+      <div class="topbar">
+        <button class="ghost small" id="leave">←</button>
+        <div class="mid">${KS_NAME}${r.code ? ' · ' + esc(r.code) : ' · ' + LEVEL_NAMES[r.level]}${tally}${watchTag(r)}</div>
+        ${chatBtn()}
+        <button class="ghost small" id="menuBtn">⚙</button>
+      </div>
+      ${specBar(r)}
+      <div class="sah ksp">
+        <div class="sah-main">
+          ${plate(top)}
+          <div class="ks-arena">
+            ${hand(top)}
+            <div class="ks-score"><b>${g.score[bot]}</b><i>:</i><b>${g.score[top]}</b><small>do ${g.win}</small></div>
+            ${hand(bot)}
+          </div>
+          ${plate(bot)}
+          ${picks}
+          ${ksHistHtml(g, me)}
+        </div>
+        <div class="sah-side">
+          <div class="sah-status">${status}</div>
+          <div class="sah-btns">${btns}</div>
+          ${sigs}
+        </div>
+      </div>`;
+    $app.querySelector('#leave').onclick = () => { if (spec || g.phase === 'over' || confirmLeave()) leave(); };
+    bindSpecBar();
+    $app.querySelector('#menuBtn').onclick = () => { modal = 'settings'; render(); };
+    bindChatBtn();
+    renderKsp.busy = false;
+    $app.querySelectorAll('[data-ks]').forEach(b => b.onclick = () => kspPick(b.dataset.ks));
+    const rs = $app.querySelector('#ksRes'); if (rs) rs.onclick = () => { if (window.confirm('Predati partiju? Protivnik pobjeđuje.')) ctrl.play('resign'); };
+    const sr = $app.querySelector('#ksShowRes'); if (sr) sr.onclick = () => { sahUI.hideRes = null; render(); };
+    $app.querySelectorAll('[data-sig]').forEach(b => b.onclick = () => {
+      const k = Date.now(); if (k - (renderGame.lastSig || 0) < 1500) return; renderGame.lastSig = k;
+      ctrl.signal(b.dataset.sig, false);
+    });
+    clearTimeout(renderGame.bt);
+    if (Object.keys(bubbles).length || sysMsg) renderGame.bt = setTimeout(() => render(), 4100);
+  }
+  function kspPick(m) {
+    const g = room && room.game;
+    if (renderKsp.busy || !g || !(g.legal || []).includes(m)) return;
+    renderKsp.busy = true; ctrl.play(m);
+  }
+  // tipkovnica: 1/2/3 ili K/S/P
+  document.addEventListener('keydown', e => {
+    const g = room && room.game;
+    if (!g || g.kind !== 'ksp' || modal || !ctrl || e.repeat) return;
+    if (e.target && /^(INPUT|TEXTAREA)$/.test(e.target.tagName)) return;
+    const k = e.key.toLowerCase();
+    const m = /^[1-3]$/.test(k) ? KSP.MOVES[+k - 1] : KSP.MOVES.includes(k) ? k : null;
+    if (m) kspPick(m);
+  });
+  function kspResultHtml() {
+    const r = room, g = r.game, res = g.result, me = g.you;
+    const nm = p => p === me ? 'Ti' : esc(g.players[p].name);
+    const w = res.winners[0];
+    const title = w === me ? 'Pobijedio/la si!' : me >= 0 ? 'Izgubio/la si' : esc(g.players[w].name) + ' pobjeđuje';
+    const tally = r.seats.map((s, i) => esc(seatNm(r, i)) + ' ' + (r.wins[i] || 0)).join(' : ');
+    const a = me >= 0 ? me : 0;
+    const canRestart = r.local || r.host;
+    return `<div class="result-big">${title}</div>
+      <p style="text-align:center">${kspReason(g, nm)}</p>
+      ${ksHistHtml(g, me)}
+      <p class="muted" style="text-align:center">Odigrano krugova: ${g.rounds.length} · ${esc(g.players[a].name)} ${g.score[a]} : ${g.score[1 - a]} ${esc(g.players[1 - a].name)}</p>
+      <p class="muted" style="text-align:center">Pobjede u ovoj sobi: ${tally}</p>
+      ${againHtml(r, canRestart)}
+      <div class="row" style="margin-top:8px"><button class="ghost" id="sahBoard">Pogledaj krugove</button>${!r.local && r.host ? '<button class="ghost" id="lobby">Natrag u sobu</button>' : ''}<button class="ghost" id="out">Izlaz</button></div>`;
+  }
+  // povijest: odabiri se ponovno odigraju da se vide svi krugovi
+  function kspLogHtml(g) {
+    const st = KSP.newGame(2, {});
+    const nm = p => p >= 0 && g.players[p] ? esc(g.players[p].name) : '?';
+    let end = '';
+    for (const x of g.moves || []) {
+      if (x.c === 'resign') { end = nm(x.p) + ' predaje.'; break; }
+      if (st.phase === 'collect') KSP.collect(st);
+      KSP.play(st, x.p, x.c);
+    }
+    const rows = st.rounds.map((x, i) => `<div class="ll">${i + 1}. ${nm(0)} ${KSP.ICONS[x.a[0]]} : ${KSP.ICONS[x.a[1]]} ${nm(1)} – ${x.w < 0 ? 'neriješeno' : '<span class="won">' + nm(x.w) + '</span>'}</div>`).join('');
+    if (st.result && !end) end = nm(st.result.winners[0]) + ' pobjeđuje ' + st.score[st.result.winners[0]] + ':' + st.score[1 - st.result.winners[0]] + '.';
+    return (rows || '<div class="ll muted">Nema odigranih krugova.</div>') + (end ? `<div class="ll muted">${end}</div>` : '');
+  }
+  function kspRulesHtml() {
+    return `<div class="rules"><h2>${KS_NAME}</h2>
+      <p>Igraju dvoje. U svakom krugu oboje <b>istodobno i tajno</b> odaberete kamen ✊, škare ✌️ ili papir ✋, a onda se odabiri otkriju.</p>
+      <ul>
+        <li><b>Kamen</b> tupi škare, <b>škare</b> režu papir, a <b>papir</b> zamata kamen.</li>
+        <li>Ako oboje odaberete isto, krug je neriješen i igra se sljedeći.</li>
+        <li>Partiju dobiva tko prvi skupi <b>${KSP.WIN} dobivena kruga</b>.</li>
+        <li>Protivnik ne vidi tvoj odabir dok i sam ne odabere, pa nema varanja. Na računalu možeš birati i tipkama 1–3 (ili K, S, P).</li>
+        <li>Botovi na težoj razini pamte kako igraš i traže obrasce, zato se isplati biti nepredvidiv.</li>
+        <li>Gumb „Predaj” odmah završava partiju porazom. U online sobi izlazak iz partije također znači predaju, a tko ne odabere na vrijeme, dobije slučajan odabir.</li>
+      </ul>
+      <button id="close" style="width:100%">Zatvori</button></div>`;
+  }
+
   // ---------- Skakavac (igra skakanja po platformama, za jednog igrača) ----------
   let skokRun = null, skTop = null, skTopAt = 0;
   const skBest = () => Math.max(store.get('skokBest', 0) || 0, (acc.user && acc.user.skok && acc.user.skok.best) || 0);
@@ -3535,6 +3733,7 @@
     } else if (g.kind === 'sah') body = sahLogHtml(g);
     else if (g.kind === 'niz') body = nizLogHtml(g);
     else if (g.kind === 'xo') body = xoLogHtml(g);
+    else if (g.kind === 'ksp') body = kspLogHtml(g);
     else if (g.kind === 'kviz') {
       (g.qs || []).forEach((q, qi) => {
         const ans = g.moves.filter(x => x.q === qi);
@@ -3782,7 +3981,7 @@
       <div class="lasttrick">${g.lastTrick.cards.map(t => `<div style="text-align:center"><div class="card">${Art.face(t.card)}</div><div class="muted">${esc(g.players[t.p].name)}</div></div>`).join('')}</div>
       <p style="text-align:center">Nosi: <b>${esc(g.players[g.lastTrick.winner].name)}</b>${room.local ? ` (+${ptsText(g, g.lastTrick.points)})` : ''}${g.lastTrick.last ? ' · zadnji štih' : ''}</p>
       <button id="close" style="width:100%">Zatvori</button>`;
-    else if (g && g.phase === 'over') html = g.kind === 'poker' ? pokerResultHtml() : g.kind === 'covjece' ? covjeceResultHtml() : g.kind === 'sah' ? (sahUI.hideRes === g ? '' : sahResultHtml()) : g.kind === 'niz' ? (sahUI.hideRes === g ? '' : nizResultHtml()) : g.kind === 'xo' ? (sahUI.hideRes === g ? '' : xoResultHtml()) : g.kind === 'kviz' ? kvizResultHtml() : g.kind === 'treseta' ? tresetaResultHtml() : resultHtml();
+    else if (g && g.phase === 'over') html = g.kind === 'poker' ? pokerResultHtml() : g.kind === 'covjece' ? covjeceResultHtml() : g.kind === 'sah' ? (sahUI.hideRes === g ? '' : sahResultHtml()) : g.kind === 'niz' ? (sahUI.hideRes === g ? '' : nizResultHtml()) : g.kind === 'xo' ? (sahUI.hideRes === g ? '' : xoResultHtml()) : g.kind === 'ksp' ? (sahUI.hideRes === g ? '' : kspResultHtml()) : g.kind === 'kviz' ? kvizResultHtml() : g.kind === 'treseta' ? tresetaResultHtml() : resultHtml();
     else if (g && g.phase === 'hand') html = g.kind === 'poker' ? pokerHandHtml() : handEndHtml();
     if (!html) { if (el) el.remove(); return; }
     if (!el) { el = document.createElement('div'); el.id = 'overlay'; el.className = 'overlay'; document.body.appendChild(el); }
@@ -3928,6 +4127,7 @@
     if (rk === 'sah') return sahRulesHtml();
     if (rk === 'niz') return nizRulesHtml();
     if (rk === 'xo') return xoRulesHtml();
+    if (rk === 'ksp') return kspRulesHtml();
     if (rk === 'kviz') return kvizRulesHtml();
     if (rk === 'turnir') return `<div class="rules"><h2>Turnir</h2><p>${KIND_DESC.turnir}</p>
       <p>Na kraju pobjeđuje tko ima najviše bodova; ako je izjednačeno, odlučuje bolji plasman u zadnjoj igri (chi fa meno).</p>

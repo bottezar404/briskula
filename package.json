@@ -1,6 +1,6 @@
 {
   "name": "briskula",
-  "version": "2.18.0",
+  "version": "2.19.0",
   "description": "Shuffle – briškula i druge igre online",
   "main": "server/index.js",
   "scripts": {

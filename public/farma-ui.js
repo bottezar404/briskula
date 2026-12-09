@@ -23,26 +23,6 @@
   const num = n => Math.round(+n || 0).toLocaleString('hr-HR');
   const gotTxt = got => Object.keys(got || {}).map(it => `+${got[it]} ${I[it] ? I[it].e : ''}`).join('  ');
 
-  // ---------- slika imanja (SVG, bez vanjskih datoteka) ----------
-  function bannerSvg(lv) {
-    return `<svg class="fm-ban" viewBox="0 0 400 110" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-      <defs><linearGradient id="fmSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7cc4ec"/><stop offset="1" stop-color="#d8eef7"/></linearGradient>
-      <linearGradient id="fmSea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2b8fc0"/><stop offset="1" stop-color="#1c6f9c"/></linearGradient></defs>
-      <rect width="400" height="110" fill="url(#fmSky)"/>
-      <circle cx="350" cy="24" r="13" fill="#ffe27a"/><circle cx="350" cy="24" r="19" fill="#ffe27a" opacity=".25"/>
-      <path d="M0 58 Q40 40 90 52 T190 50 L190 62 L0 62Z" fill="#8fa6a8" opacity=".7"/>
-      <rect y="58" width="400" height="12" fill="url(#fmSea)"/>
-      <path d="M0 70 L400 70 L400 110 L0 110Z" fill="#7fb04a"/>
-      <path d="M0 72 Q100 64 200 72 T400 70 L400 78 L0 80Z" fill="#94c259"/>
-      <g fill="#cfc6b4" stroke="#a69d8a" stroke-width=".6">${Array.from({ length: 27 }, (_, i) => `<rect x="${i * 15}" y="${96 + (i % 2) * 2}" width="14" height="8" rx="2"/>`).join('')}</g>
-      <g transform="translate(232 44)"><rect x="0" y="14" width="44" height="28" fill="#efe6d2" stroke="#b8ab8e"/><path d="M-4 15 L22 0 L48 15Z" fill="#c8553b"/><rect x="18" y="26" width="9" height="16" fill="#6b4a2c"/><rect x="5" y="20" width="8" height="7" fill="#5b8db0"/><rect x="32" y="20" width="8" height="7" fill="#5b8db0"/></g>
-      <g fill="#2f5d2a"><path d="M300 92 Q296 60 303 38 Q310 60 306 92Z"/><path d="M318 92 Q315 66 320 50 Q326 66 323 92Z"/><path d="M200 92 Q197 70 202 56 Q207 70 204 92Z"/></g>
-      <g fill="#6f8f3a"><circle cx="60" cy="84" r="10"/><circle cx="72" cy="80" r="9"/><circle cx="140" cy="86" r="8"/></g>
-      <rect x="64" y="86" width="3" height="10" fill="#6b4a2c"/><rect x="139" y="88" width="3" height="8" fill="#6b4a2c"/>
-      ${lv >= 3 ? '<g transform="translate(355 60)"><rect x="-5" y="0" width="10" height="32" fill="#d9cdb2" stroke="#a69d8a"/><g stroke="#8a5a32" stroke-width="2.5"><line x1="0" y1="2" x2="0" y2="-14"/><line x1="0" y1="2" x2="14" y2="6"/><line x1="0" y1="2" x2="-12" y2="10"/><line x1="0" y1="2" x2="-4" y2="-12" opacity="0"/></g></g>' : ''}
-    </svg>`;
-  }
-
   function open(host, opts) {
     let f = null, off = 0, closed = false, tab = 'imanje', sheet = null, visit = null, fr = null, top = null, busy = 0;
     let seed = (() => { try { return localStorage.getItem(LS_SEED) || 'psenica'; } catch { return 'psenica'; } })();
@@ -50,7 +30,7 @@
     document.body.classList.add('fm-on');
     const wrap = document.createElement('div');
     wrap.className = 'fm';
-    wrap.innerHTML = `<div class="fm-top"></div><div class="fm-body"><p class="muted fm-load">Učitavanje imanja…</p></div><nav class="fm-tabs"></nav><div class="fm-sheet hid"></div><div class="fm-fx"></div>`;
+    wrap.innerHTML = `<div class="fm-top"></div><div class="fm-main"><div class="fm-world hid"><div class="fm-wtb"></div><div class="fm-wbar hid"></div></div><div class="fm-body"><p class="muted fm-load">Učitavanje imanja…</p></div></div><nav class="fm-tabs"></nav><div class="fm-sheet hid"></div><div class="fm-fx"></div>`;
     host.appendChild(wrap);
     const $ = s => wrap.querySelector(s);
     const body = $('.fm-body');
@@ -88,66 +68,9 @@
       $('.fm-tabs').innerHTML = tabs.map(([k, ic, n, badge]) => `<button data-tab="${k}" class="${tab === k && !visit ? 'on' : ''}"><span class="fm-tic">${ic}</span><span>${n}</span>${badge ? `<i class="fm-badge">${badge}</i>` : ''}</button>`).join('');
     }
 
-    // ---------- polja ----------
-    function plotHtml(p, i, t, ro) {
-      const s = F.plotState(p, t);
-      if (s === 'empty') return `<button class="fm-plot empty" data-plot="${i}" ${ro ? 'disabled' : ''}><span class="fm-plus">${ro ? '' : '+'}</span></button>`;
-      const it = I[p.c], st = p.t, end = F.readyAt(p);
-      if (s === 'grow') {
-        const pr = Math.max(0, Math.min(1, (t - st) / (end - st)));
-        const can = ro && ro.left > 0 && !p.w;
-        return `<button class="fm-plot grow${p.w ? ' wet' : ''}${can ? ' can' : ''}" data-plot="${i}" data-s="${st}" data-e="${end}">
-          <span class="fm-crop" style="--g:${(0.35 + 0.65 * pr).toFixed(2)}">${pr < 0.25 ? '🌱' : it.e}</span>
-          ${p.w ? '<span class="fm-drop" title="Zalio susjed">💧</span>' : can ? '<span class="fm-drop fm-can">🚿</span>' : ''}
-          <span class="fm-tm">${fmtLeft(end - t)}</span><span class="fm-pb"><i style="width:${Math.round(pr * 100)}%"></i></span></button>`;
-      }
-      if (s === 'ready') return `<button class="fm-plot ready" data-plot="${i}" ${ro ? 'disabled' : ''}><span class="fm-crop">${it.e}</span><span class="fm-spark">✨</span></button>`;
-      return `<button class="fm-plot wilt" data-plot="${i}" ${ro ? 'disabled' : ''} title="Uvenulo"><span class="fm-crop">🥀</span></button>`;
-    }
-    function fieldHtml(farm, t, ro) {
-      const L = farm.lv, n = farm.plots.length;
-      let extra = '';
-      if (!ro) {
-        if (n < F.plotsMax(L)) extra = `<button class="fm-plot buy" data-a="buyPlot"><b>＋</b><small>Novo polje</small><small>${num(F.plotCost(n))} 🪙</small></button>`;
-        else if (n < F.MAX.plots) extra = `<div class="fm-plot lock"><b>🔒</b><small>Razina ${L + 1}</small></div>`;
-      }
-      return `<div class="fm-field">${farm.plots.map((p, i) => plotHtml(p, i, t, ro)).join('')}${extra}</div>`;
-    }
-    function seedChip() {
-      const c = F.CROPS[seed] ? seed : 'psenica';
-      return `<button class="fm-seed" data-a="seeds">${I[c].e} <span>${I[c].n}</span> <small>${F.CROPS[c].c} 🪙 · ${fmtDur(F.CROPS[c].m)}</small> ▾</button>`;
-    }
-
-    // ---------- voćnjak, štala ----------
-    function treeHtml(tr, i, t, ro) {
-      if (!tr) return `<button class="fm-slot empty" data-tree="${i}" ${ro ? 'disabled' : ''}><span class="fm-plus">${ro ? '' : '+'}</span><small>${ro ? '' : 'Posadi stablo'}</small></button>`;
-      const T = F.TREES[tr.k], end = F.treeReady(tr), ok = t >= end;
-      return `<button class="fm-slot tree${ok ? ' ready' : ''}" data-tree="${i}" ${ok ? '' : `data-s="${tr.t}" data-e="${end}"`} ${ro ? 'disabled' : ''}>
-        <span class="fm-big">🌳</span><span class="fm-fruit">${ok ? I[T.it].e.repeat(Math.min(3, T.y)) : ''}</span><small>${T.n}</small>
-        ${ok ? '<span class="fm-spark">✨</span>' : `<span class="fm-tm">${fmtLeft(end - t)}</span><span class="fm-pb"><i style="width:${Math.round(100 * (t - tr.t) / (end - tr.t))}%"></i></span>`}</button>`;
-    }
-    function penHtml(pn, i, t, ro) {
-      if (!pn) return `<button class="fm-slot pen empty" data-pen="${i}" ${ro ? 'disabled' : ''}><span class="fm-plus">${ro ? '' : '+'}</span><small>${ro ? '' : 'Kupi životinju'}</small></button>`;
-      const A = F.ANIMALS[pn.k], end = F.penReady(pn);
-      if (!end) return `<button class="fm-slot pen hungry" data-pen="${i}" ${ro ? 'disabled' : ''}><span class="fm-big">${A.e}</span><small>${A.n}</small><span class="fm-need">Nahrani: ${F.fmtNeed(A.f)}</span></button>`;
-      const ok = t >= end;
-      return `<button class="fm-slot pen${ok ? ' ready' : ''}" data-pen="${i}" ${ok ? '' : `data-s="${end - A.m * F.MIN}" data-e="${end}"`} ${ro ? 'disabled' : ''}>
-        <span class="fm-big">${A.e}</span>${ok ? `<span class="fm-fruit">${I[A.it].e}</span><span class="fm-spark">✨</span>` : `<span class="fm-tm">${fmtLeft(end - t)}</span><span class="fm-pb"><i style="width:${Math.round(100 * (1 - (end - t) / (A.m * F.MIN)))}%"></i></span>`}<small>${A.n}</small></button>`;
-    }
-    function slotsHtml(kind, farm, t, ro) {
-      const isT = kind === 'tree', arr = isT ? farm.trees : farm.pens, L = farm.lv;
-      const max = (isT ? F.treesMax : F.pensMax)(L), cap = isT ? F.MAX.trees : F.MAX.pens;
-      let extra = '';
-      if (!ro) {
-        if (arr.length < max) extra = `<button class="fm-slot buy" data-a="${isT ? 'buyTreeSlot' : 'buyPen'}"><b>＋</b><small>Novo mjesto</small><small>${num((isT ? F.treeSlotCost : F.penCost)(arr.length))} 🪙</small></button>`;
-        else if (arr.length < cap) extra = `<div class="fm-slot lock"><b>🔒</b><small>Više mjesta na višoj razini</small></div>`;
-      }
-      return `<div class="fm-slots ${isT ? 'orchard' : 'barn'}">${arr.map((x, i) => (isT ? treeHtml : penHtml)(x, i, t, ro)).join('')}${extra}</div>`;
-    }
-
     // ---------- radionice ----------
-    function bldHtml(t) {
-      return `<div class="fm-blds">${Object.keys(F.BUILDINGS).map(k => {
+    function bldHtml(t, only) {
+      return `<div class="fm-blds">${Object.keys(F.BUILDINGS).filter(k => !only || k === only).map(k => {
         const B = F.BUILDINGS[k], b = f.bld[k];
         if (!b) {
           const lock = B.lv > f.lv;
@@ -165,21 +88,6 @@
     }
 
     function secH(t, right) { return `<div class="fm-sh"><h3>${t}</h3>${right || ''}</div>`; }
-    function imanjeHtml() {
-      const t = nowS();
-      const ready = f.plots.filter(p => F.plotState(p, t) !== 'grow' && F.plotState(p, t) !== 'empty').length;
-      const empty = f.plots.filter(p => !p.c).length;
-      const tReady = f.trees.filter(x => x && t >= F.treeReady(x)).length;
-      const pHungry = f.pens.filter(x => x && !F.penReady(x)).length, pReady = f.pens.filter(x => x && F.penReady(x) && t >= F.penReady(x)).length;
-      let h = `<div class="fm-hero">${bannerSvg(f.lv)}<div class="fm-hero-t"><b>Stancija ${esc(opts.myName || '')}</b><small>Razina ${f.lv} · ${f.st.h} berbi · ${f.st.o} narudžbi</small></div></div>`;
-      if (f.st.h < 3 && f.lv < 2) h += `<div class="fm-tip">👋 Dobro došao/la na svoju stanciju! Klikni zrelu pšenicu ✨ da je ubereš, a na prazno polje posadi novo sjeme. Prodaj urod ili ispuni narudžbe 📋 za novčiće i iskustvo.</div>`;
-      h += `<section class="fm-sec">${secH('🌱 Polja', `<div class="fm-acts">${seedChip()}${empty ? `<button class="small ghost" data-a="plantAll">Posadi sve (${empty})</button>` : ''}${ready ? `<button class="small" data-a="harvestAll">Poberi sve (${ready})</button>` : ''}</div>`)}${fieldHtml(f, t)}</section>`;
-      h += `<section class="fm-sec">${secH('🌳 Voćnjak', tReady ? `<button class="small" data-a="pickAll">Uberi sve (${tReady})</button>` : '')}${f.lv < 4 && !f.trees.some(Boolean) ? '<p class="fm-lockline">🔒 Voćnjak se otvara na razini 4 (vinova loza, masline, limun, naranče).</p>' : slotsHtml('tree', f, t)}</section>`;
-      h += `<section class="fm-sec">${secH('🐓 Štala', `<div class="fm-acts">${pHungry ? `<button class="small ghost" data-a="feedAll">Nahrani sve</button>` : ''}${pReady ? `<button class="small" data-a="collectAll">Skupi sve (${pReady})</button>` : ''}</div>`)}${f.lv < 2 && !f.pens.some(Boolean) ? '<p class="fm-lockline">🔒 Štala se otvara na razini 2 (kokoši, koze, ovce, krave, pčele).</p>' : slotsHtml('pen', f, t)}</section>`;
-      h += `<section class="fm-sec">${secH('🏭 Radionice')}${bldHtml(t)}</section>`;
-      return h;
-    }
-
     function spremisteHtml() {
       const n = F.invCount(f), its = Object.keys(I).filter(it => f.inv[it]);
       let h = `<section class="fm-sec">${secH('📦 Spremište', `<span class="muted">${n} / ${f.cap}</span>`)}
@@ -218,56 +126,186 @@
       return h;
     }
 
-    function visitHtml() {
-      const v = visit, t = nowS(), w = F.waterable(v.f, t).length;
-      let h = `<div class="fm-hero">${bannerSvg(v.f.lv)}<div class="fm-hero-t"><b>Stancija ${esc(v.name)}</b><small>Razina ${v.f.lv}</small></div></div>`;
-      h += `<div class="fm-tip">${v.left > 0 ? (w ? `💧 Zalij susjedu usjeve koji rastu: klikni polje s kanticom 🚿. Danas još možeš zaliti <b>${Math.min(v.left, w)}</b>.` : 'Ovdje sad nema ništa za zalijevanje. Svrati kasnije!') : 'Danas si ovom susjedu već pomogao/la. Hvala! 🙏'}</div>`;
-      h += `<section class="fm-sec">${secH('🌱 Polja', v.left > 0 && w ? `<button class="small" data-a="waterAll">Zalij sve (${Math.min(v.left, w)})</button>` : '')}${fieldHtml(v.f, t, { left: v.left })}</section>`;
-      if (v.f.trees.length) h += `<section class="fm-sec">${secH('🌳 Voćnjak')}${slotsHtml('tree', v.f, t, true)}</section>`;
-      if (v.f.pens.length) h += `<section class="fm-sec">${secH('🐓 Štala')}${slotsHtml('pen', v.f, t, true)}</section>`;
-      const bl = Object.keys(v.f.bld);
-      if (bl.length) h += `<section class="fm-sec">${secH('🏭 Radionice')}<div class="fm-chips">${bl.map(k => `<span>${F.BUILDINGS[k].e} ${F.BUILDINGS[k].n}</span>`).join('')}</div></section>`;
-      return h;
+    // ---------- svijet (karta imanja) ----------
+    let place = null, edit = false, lastCnt = '', sheetAt = 0;
+    let tipSeen = (() => { try { return !!localStorage.getItem('brk_fmTip'); } catch { return false; } })();
+    const world = window.FarmaWorld.create($('.fm-world'), { onTap });
+    const wFarm = () => visit ? visit.f : f;
+    const seedOf = () => F.CROPS[seed] && F.CROPS[seed].lv <= f.lv ? seed : 'psenica';
+    function counts(t) {
+      return {
+        ready: f.plots.filter(p => { const s = F.plotState(p, t); return s === 'ready' || s === 'wilt'; }).length,
+        empty: f.plots.filter(p => !p.c).length,
+        trees: f.trees.filter(x => x && t >= F.treeReady(x)).length,
+        hungry: f.pens.filter(x => x && !F.penReady(x)).length,
+        pens: f.pens.filter(x => x && F.penReady(x) && t >= F.penReady(x)).length,
+        bld: Object.values(f.bld).reduce((a, b) => a + b.q.filter(j => t >= j.e).length, 0),
+      };
+    }
+    function renderWorldBar() {
+      const tb = $('.fm-wtb'), pb = $('.fm-wbar');
+      const zoom = `<button class="fm-zb" data-a="zin" aria-label="Približi">＋</button><button class="fm-zb" data-a="zout" aria-label="Udalji">－</button><button class="fm-zb" data-a="zc" aria-label="Na sredinu">🎯</button>`;
+      if (visit) {
+        const w = Math.min(visit.left, F.waterable(visit.f, nowS()).length);
+        tb.innerHTML = `<div class="fm-wl"><span class="fm-wtip">${visit.left > 0 ? (w ? `💧 Klikni usjev s kanticom 🚿 i zalij ga. Danas još: <b>${w}</b>` : 'Ovdje sad nema ništa za zalijevanje.') : 'Danas si ovom susjedu već pomogao/la. 🙏'}</span>${w ? `<button class="small" data-a="waterAll">Zalij sve (${w})</button>` : ''}</div><div class="fm-wr">${zoom}</div>`;
+        pb.classList.add('hid');
+        return;
+      }
+      const c = counts(nowS()), all = c.ready + c.trees + c.pens + c.bld;
+      const sd = seedOf();
+      tb.innerHTML = `<div class="fm-wl">
+          <button class="fm-seed" data-a="seeds" title="Sjeme za prazna polja">${I[sd].e} <span>${I[sd].n}</span> <small>${F.CROPS[sd].c} 🪙</small> ▾</button>
+          ${c.empty ? `<button class="small ghost fm-wb" data-a="plantAll">🌱 Posadi (${c.empty})</button>` : ''}
+          ${all ? `<button class="small fm-wb fm-pulse" data-a="takeAll">✨ Skupi sve (${all})</button>` : ''}
+          ${c.hungry ? `<button class="small ghost fm-wb" data-a="feedAll">🌾 Nahrani (${c.hungry})</button>` : ''}
+        </div>
+        <div class="fm-wr"><button class="small fm-wb" data-a="shop">🛒 Gradi</button><button class="small ${edit ? '' : 'ghost '}fm-wb" data-a="edit">✋ ${edit ? 'Gotovo' : 'Uredi'}</button>${zoom}</div>`;
+      if (place) {
+        const cost = place.move ? '' : place.cost != null ? ` · ${num(place.cost)} 🪙` : '';
+        pb.innerHTML = `<span><b>${place.emoji} ${esc(place.label)}${cost}</b><small>${place.move ? 'Dodirni novo mjesto' : 'Dodirni slobodno mjesto na zemlji'}</small></span><button class="small" data-a="placeEnd">${place.keep ? 'Gotovo' : 'Odustani'}</button>`;
+        pb.classList.remove('hid');
+      } else if (edit) {
+        pb.innerHTML = '<span>✋ <b>Uređivanje</b><small>Dodirni nešto na imanju da ga premjestiš ili ukloniš.</small></span><button class="small" data-a="edit">Gotovo</button>';
+        pb.classList.remove('hid');
+      } else if (f.lv < 2 && f.st.h < 4 && !tipSeen) {
+        pb.innerHTML = `<span><b>👋 Dobro došao/la na svoju stanciju!</b><small>Dodirni zrelu pšenicu ✨ da je ubereš, a prazno polje da posadiš sjeme. Povuci prstom (ili mišem) za pomicanje, a s dva prsta (ili kotačićem) zumiraš. U 🛒 Gradi kupuješ nova polja, stabla, životinje i ukrase.</small></span><button class="small" data-a="tipOk">U redu</button>`;
+        pb.classList.remove('hid');
+      } else pb.classList.add('hid');
+    }
+    function startPlace(p) {
+      place = p; sheet = null; edit = false;
+      world.setMode({ place: { sw: p.sw, sh: p.sh, emoji: p.emoji, move: p.move, ok: (x, y) => F.fits(f, x, y, p.sw, p.sh, p.move ? { w: p.move.w, i: p.move.i } : null) } });
+      render(true);
+    }
+    function endPlace() { place = null; world.setMode(null); render(true); }
+    const objLabel = o => o.w === 'p' ? ['🟫', 'Polje'] : o.w === 't' ? [F.TREES[f.trees[o.i].k].e, F.TREES[f.trees[o.i].k].n] : o.w === 'a' ? [F.ANIMALS[f.pens[o.i].k].e, F.ANIMALS[f.pens[o.i].k].n]
+      : o.w === 'b' ? [F.BUILDINGS[o.i].e, F.BUILDINGS[o.i].n] : o.w === 'h' ? ['🏡', 'Kuća'] : [F.DECOS[o.k].e, F.DECOS[o.k].n];
+    function onTap(h, tile) {
+      if (!f || closed) return;
+      if (visit) {
+        if (h.o && h.o.w === 'p') opts.send({ type: 'farmaWater', id: visit.id, i: [h.o.i] });
+        return;
+      }
+      const t = nowS();
+      if (place) {
+        const [x, y] = [tile.x, tile.y];
+        if (!F.fits(f, x, y, place.sw, place.sh, place.move ? { w: place.move.w, i: place.move.i } : null)) return opts.toast(x >= 0 && y >= 0 && x < f.land && y < f.land ? 'Tu je već nešto.' : 'To nije tvoja zemlja.');
+        if (place.move) { send({ type: 'move', what: place.move.w, i: place.move.i, x, y }); return endPlace(); }
+        const a = place.w === 'p' ? { type: 'buyPlot' } : place.w === 't' ? { type: 'tree', k: place.k } : place.w === 'a' ? { type: 'animal', k: place.k } : place.w === 'b' ? { type: 'build', b: place.k } : { type: 'deco', k: place.k };
+        send(Object.assign(a, { x, y }));
+        if (!place.keep) endPlace();
+        return;
+      }
+      const o = h.o;
+      if (!o) {
+        if (!h.land && h.map) { sheet = { k: 'land' }; return render(true); }
+        if (h.land && edit) return;
+        return;
+      }
+      if (edit) { sheet = { k: 'edit', o }; return render(true); }
+      if (o.w === 'p') {
+        const p = f.plots[o.i], s = F.plotState(p, t);
+        if (s === 'empty') return send({ type: 'plant', i: [o.i], c: seedOf() });
+        if (s === 'ready' || s === 'wilt') return send({ type: 'harvest', i: [o.i] });
+        sheet = { k: 'grow', i: o.i, o }; return render(true);
+      }
+      if (o.w === 't') { const tr = f.trees[o.i]; if (t >= F.treeReady(tr)) return send({ type: 'pick', i: [o.i] }); sheet = { k: 'info', o }; return render(true); }
+      if (o.w === 'a') {
+        const r = F.penReady(f.pens[o.i]);
+        if (!r) return send({ type: 'feed', i: [o.i] });
+        if (t >= r) return send({ type: 'collect', i: [o.i] });
+        sheet = { k: 'info', o }; return render(true);
+      }
+      if (o.w === 'b') { const b = f.bld[o.i]; if (b.q.some(j => t >= j.e)) send({ type: 'takeOut', b: o.i }); sheet = { k: 'bld', b: o.i, o }; return render(true); }
+      sheet = { k: 'edit', o }; render(true);
     }
 
-    // ---------- donji izbornik (sheet) za odabir sjemena, stabla, životinje ----------
+    // ---------- donji izbornik (sheet) ----------
     function sheetHtml() {
-      if (!sheet) return '';
+      if (!sheet || !f) return '';
       const L = f.lv;
-      const row = (k, e, n, lv, sub, cost, on) => `<button class="fm-opt${on ? ' on' : ''}" data-pick="${k}" ${lv > L ? 'disabled' : ''}><span class="fm-oe">${e}</span><span class="fm-ot"><b>${n}</b><small>${lv > L ? '🔒 razina ' + lv : sub}</small></span><span class="fm-oc">${num(cost)} 🪙</span></button>`;
+      const row = (data, e, n, lv, sub, cost, on, off) => `<button class="fm-opt${on ? ' on' : ''}" ${data} ${lv > L || off ? 'disabled' : ''}><span class="fm-oe">${e}</span><span class="fm-ot"><b>${n}</b><small>${lv > L ? '🔒 razina ' + lv : sub}</small></span>${cost != null ? `<span class="fm-oc">${num(cost)} 🪙</span>` : ''}</button>`;
+      const moveBtns = (o, rm) => `<div class="fm-row"><button class="ghost" data-a="move" style="flex:1">✋ Premjesti</button>${rm ? `<button class="ghost" data-a="remove" style="flex:1">🗑 ${rm}</button>` : ''}</div>`;
       let title = '', list = '';
       if (sheet.k === 'seed') {
         title = 'Odaberi sjeme';
-        list = Object.keys(F.CROPS).map(k => { const C = F.CROPS[k]; return row(k, I[k].e, I[k].n, C.lv, `${fmtDur(C.m)} · urod ${C.y} × ${I[k].p} 🪙 · ${C.xp} ⭐`, C.c, k === seed); }).join('');
-      } else if (sheet.k === 'tree') {
-        title = 'Posadi stablo';
-        list = Object.keys(F.TREES).map(k => { const T = F.TREES[k]; return row(k, T.e, T.n, T.lv, `svakih ${T.h} h · ${T.y} × ${I[T.it].e} ${I[T.it].p} 🪙`, T.c); }).join('');
-      } else if (sheet.k === 'pen') {
-        title = 'Kupi životinju';
-        list = Object.keys(F.ANIMALS).map(k => { const A = F.ANIMALS[k]; return row(k, A.e, A.n, A.lv, `${A.f ? 'jede ' + F.fmtNeed(A.f) + ' · ' : 'ne treba hranu · '}${fmtDur(A.m)} → ${A.y} × ${I[A.it].e}`, A.c); }).join('');
+        list = Object.keys(F.CROPS).map(k => { const C = F.CROPS[k]; return row(`data-pick="${k}"`, I[k].e, I[k].n, C.lv, `${fmtDur(C.m)} · urod ${C.y} × ${I[k].p} 🪙 · ${C.xp} ⭐`, C.c, k === seed); }).join('');
+      } else if (sheet.k === 'shop') {
+        title = '🛒 Gradi i sadi';
+        const cat = sheet.cat || 'polja';
+        const cats = [['polja', '🟫 Polja'], ['stabla', '🌳 Stabla'], ['zivotinje', '🐓 Životinje'], ['zgrade', '🏭 Zgrade'], ['ukrasi', '🌼 Ukrasi'], ['zemlja', '🗺️ Zemlja']];
+        list = `<div class="fm-cats">${cats.map(([k, n]) => `<button class="small ${cat === k ? '' : 'ghost'}" data-cat="${k}">${n}</button>`).join('')}</div>`;
+        if (cat === 'polja') {
+          const n = f.plots.length, mx = F.plotsMax(L);
+          list += row('data-shop="p:polje"', '🟫', 'Novo polje', 1, n < mx ? `imaš ${n} od ${mx} (više na višim razinama)` : n >= F.MAX.plots ? 'imaš najviše polja' : `imaš ${n}, novo na razini ${L + 1}`, F.plotCost(n), false, n >= mx);
+        } else if (cat === 'stabla') {
+          const n = f.trees.length, mx = F.treesMax(L);
+          list += `<p class="muted fm-note">${L < 4 ? 'Voćnjak se otvara na razini 4.' : `Stabala: ${n} od ${mx}.`} Stabla daju plod iznova i ne propadaju.</p>`;
+          list += Object.keys(F.TREES).map(k => { const T = F.TREES[k]; return row(`data-shop="t:${k}"`, T.e, T.n, T.lv, `svakih ${T.h} h · ${T.y} × ${I[T.it].e} ${I[T.it].p} 🪙`, T.c, false, n >= mx || f.c < T.c); }).join('');
+        } else if (cat === 'zivotinje') {
+          const n = f.pens.length, mx = F.pensMax(L);
+          list += `<p class="muted fm-note">${L < 2 ? 'Štala se otvara na razini 2.' : `Životinja: ${n} od ${mx}.`}</p>`;
+          list += Object.keys(F.ANIMALS).map(k => { const A = F.ANIMALS[k]; return row(`data-shop="a:${k}"`, A.e, A.n, A.lv, `${A.f ? 'jede ' + F.fmtNeed(A.f) + ' · ' : 'ne treba hranu · '}${fmtDur(A.m)} → ${A.y} × ${I[A.it].e}`, A.c, false, n >= mx || f.c < A.c); }).join('');
+        } else if (cat === 'zgrade') {
+          const ks = Object.keys(F.BUILDINGS).filter(k => !f.bld[k]);
+          list += ks.length ? ks.map(k => { const B = F.BUILDINGS[k]; return row(`data-shop="b:${k}"`, B.e, B.n, B.lv, '2 × 2 · ' + Object.keys(F.RECIPES).filter(r => F.RECIPES[r].b === k).map(r => I[r].e + ' ' + I[r].n).join(', '), B.c, false, f.c < B.c); }).join('') : '<p class="muted">Sve zgrade su izgrađene. 🎉</p>';
+        } else if (cat === 'ukrasi') {
+          list += `<p class="muted fm-note">Ukrasi su samo za ljepotu. Staze i suhozid možeš slagati jedan za drugim.</p>`;
+          list += Object.keys(F.DECOS).map(k => { const D = F.DECOS[k]; return row(`data-shop="d:${k}"`, D.e, D.n, D.lv, k === 'staza' || k === 'suhozid' || k === 'cvijece' ? 'slaži redom' : 'ukras', D.c, false, f.c < D.c); }).join('');
+        } else {
+          list += landRow();
+        }
+      } else if (sheet.k === 'land') {
+        title = '🗺️ Proširi zemlju'; list = landRow();
+      } else if (sheet.k === 'bld') {
+        const B = F.BUILDINGS[sheet.b];
+        title = B.e + ' ' + B.n;
+        list = bldHtml(nowS(), sheet.b) + moveBtns(sheet.o);
       } else if (sheet.k === 'info') {
-        const x = sheet.what === 'tree' ? f.trees[sheet.i] : f.pens[sheet.i];
+        const o = sheet.o, x = o.w === 't' ? f.trees[o.i] : f.pens[o.i];
         if (!x) return '';
-        const D = sheet.what === 'tree' ? F.TREES[x.k] : F.ANIMALS[x.k];
+        const D = o.w === 't' ? F.TREES[x.k] : F.ANIMALS[x.k];
+        const end = o.w === 't' ? F.treeReady(x) : F.penReady(x);
         title = D.e + ' ' + D.n;
-        list = `<p class="muted">${sheet.what === 'tree' ? `Daje ${D.y} × ${I[D.it].e} ${I[D.it].n} svakih ${D.h} h. Plodovi ne propadaju.` : `${D.f ? 'Jede ' + F.fmtNeed(D.f) + ', a nakon ' : 'Svakih '}${fmtDur(D.m)} daje ${D.y} × ${I[D.it].e} ${I[D.it].n}.`}</p>
-          <button class="ghost" data-a="remove" style="width:100%">${sheet.what === 'tree' ? 'Iskrči stablo' : 'Prodaj ' + D.n.toLowerCase() + ' susjedu'} (oslobodi mjesto, bez povrata novca)</button>`;
+        list = `<p class="muted">${o.w === 't' ? `Daje ${D.y} × ${I[D.it].e} ${I[D.it].n} svakih ${D.h} h. Plodovi ne propadaju.` : `${D.f ? 'Jede ' + F.fmtNeed(D.f) + ', a nakon ' : 'Svakih '}${fmtDur(D.m)} daje ${D.y} × ${I[D.it].e} ${I[D.it].n}.`}</p>
+          ${end ? `<p>⏱ Gotovo za <b class="fm-tm" data-e="${end}">${fmtLeft(end - nowS())}</b></p>` : ''}${moveBtns(o, o.w === 't' ? 'Iskrči' : 'Prodaj')}`;
       } else if (sheet.k === 'grow') {
         const p = f.plots[sheet.i];
         if (!p || !p.c) return '';
         title = I[p.c].e + ' ' + I[p.c].n;
-        list = `<p class="muted">Zrelo za ${fmtLeft(F.readyAt(p) - nowS())}.${p.w ? ' 💧 Susjed je zalio ovo polje.' : ' Susjedi ga mogu zaliti da brže raste.'}</p><button class="ghost" data-a="clear" style="width:100%">Iskopaj (bez povrata sjemena)</button>`;
+        list = `<p>⏱ Zrelo za <b class="fm-tm" data-e="${F.readyAt(p)}">${fmtLeft(F.readyAt(p) - nowS())}</b></p><p class="muted">${p.w ? '💧 Susjed je zalio ovo polje.' : 'Susjedi ga mogu zaliti da brže raste.'}</p><div class="fm-row"><button class="ghost" data-a="move" style="flex:1">✋ Premjesti</button><button class="ghost" data-a="clear" style="flex:1">⛏ Iskopaj</button></div>`;
+      } else if (sheet.k === 'edit') {
+        const o = sheet.o, [e, n] = objLabel(o);
+        title = e + ' ' + n;
+        const rm = o.w === 'h' || o.w === 'b' ? null : o.w === 'p' ? (f.plots[o.i] && f.plots[o.i].c ? null : 'Ukloni polje') : o.w === 't' ? 'Iskrči' : o.w === 'a' ? 'Prodaj' : 'Ukloni';
+        list = (o.w === 'h' ? `<p class="muted">Tvoja kamena kuća. Razina ${f.lv}, ${f.st.h} berbi, ${f.st.o} narudžbi.</p>` : '') + moveBtns(o, rm) + (rm ? '<p class="muted fm-note">Uklanjanje ne vraća novac.</p>' : '');
       }
       return `<div class="fm-sbg" data-a="closeSheet"></div><div class="fm-sp"><div class="fm-sph"><b>${title}</b><button class="fm-ib" data-a="closeSheet" aria-label="Zatvori">✕</button></div><div class="fm-spl">${list}</div></div>`;
+    }
+    function landRow() {
+      const L = f.lv;
+      if (f.land >= F.LAND.max) return '<p class="muted">Zemlja je najveća moguća.</p>';
+      const need = F.landLv(f.land), cost = F.landCost(f.land);
+      return `<p class="muted fm-note">Sad imaš ${f.land} × ${f.land} pločica. Proširenje dodaje ${F.LAND.step} reda sa svake strane, do ${F.LAND.max} × ${F.LAND.max}.</p>` +
+        `<button class="fm-opt" data-a="expand" ${L < need || f.c < cost ? 'disabled' : ''}><span class="fm-oe">🗺️</span><span class="fm-ot"><b>Proširi na ${f.land + F.LAND.step} × ${f.land + F.LAND.step}</b><small>${L < need ? '🔒 razina ' + need : 'više mjesta za polja i zgrade'}</small></span><span class="fm-oc">${num(cost)} 🪙</span></button>`;
     }
 
     function render(keepScroll) {
       if (closed) return;
       renderTop(); renderTabs();
-      const sc = body.scrollTop;
-      if (f) body.innerHTML = visit ? visitHtml() : tab === 'imanje' ? imanjeHtml() : tab === 'spremiste' ? spremisteHtml() : tab === 'narudzbe' ? narudzbeHtml() : susjediHtml();
-      if (keepScroll) body.scrollTop = sc;
+      const onWorld = !!f && (tab === 'imanje' || !!visit);
+      $('.fm-world').classList.toggle('hid', !onWorld);
+      body.classList.toggle('hid', onWorld);
+      if (onWorld) {
+        world.set(wFarm(), nowS, visit ? { left: visit.left } : null);
+        renderWorldBar();
+      } else if (f) {
+        const sc = body.scrollTop;
+        body.innerHTML = tab === 'spremiste' ? spremisteHtml() : tab === 'narudzbe' ? narudzbeHtml() : susjediHtml();
+        if (keepScroll) body.scrollTop = sc;
+      }
       const sh = $('.fm-sheet');
+      if (sheet && sh.classList.contains('hid')) sheetAt = Date.now();
       sh.innerHTML = f ? sheetHtml() : '';
       sh.classList.toggle('hid', !sheet || !sh.innerHTML);
     }
@@ -278,51 +316,46 @@
       if (!b || !wrap.contains(b) || b.disabled) return;
       const d = b.dataset;
       if (d.a === 'exit') return close();
-      if (d.a === 'home') { visit = null; tab = 'susjedi'; opts.send({ type: 'farmaFriends' }); return render(); }
-      if (d.tab) { visit = null; tab = d.tab; sheet = null; if (tab === 'susjedi') { opts.send({ type: 'farmaFriends' }); opts.send({ type: 'farmaTop' }); } body.scrollTop = 0; return render(); }
+      if (d.a === 'zin') return world.zoomBy(1.25);
+      if (d.a === 'zout') return world.zoomBy(0.8);
+      if (d.a === 'zc') return world.center();
+      if (d.a === 'home') { visit = null; tab = 'susjedi'; world.set(f, nowS, { recenter: true }); opts.send({ type: 'farmaFriends' }); return render(); }
+      if (d.tab) { if (visit) { visit = null; world.set(f, nowS, { recenter: true }); } tab = d.tab; sheet = null; if (place) endPlace(); if (tab === 'susjedi') { opts.send({ type: 'farmaFriends' }); opts.send({ type: 'farmaTop' }); } body.scrollTop = 0; return render(); }
       if (!f) return;
-      if (d.a === 'closeSheet') { sheet = null; return render(true); }
+      // na mobitelu dodir koji otvori izbornik pošalje i 'click' na pozadinu koja se upravo pojavila: to ne zatvara
+      if (d.a === 'closeSheet') { if (b.classList.contains('fm-sbg') && Date.now() - sheetAt < 450) return; sheet = null; return render(true); }
       if (visit) {
-        if (d.plot != null) { opts.send({ type: 'farmaWater', id: visit.id, i: [+d.plot] }); return; }
         if (d.a === 'waterAll') { opts.send({ type: 'farmaWater', id: visit.id, i: F.waterable(visit.f, nowS()) }); return; }
         return;
       }
-      const t = nowS();
-      if (d.plot != null) {
-        const i = +d.plot, p = f.plots[i], s = F.plotState(p, t);
-        if (s === 'empty') return send({ type: 'plant', i: [i], c: seed });
-        if (s === 'ready' || s === 'wilt') return send({ type: 'harvest', i: [i] });
-        sheet = { k: 'grow', i }; return render(true);
+      if (d.cat) { sheet.cat = d.cat; return render(true); }
+      if (d.shop) {
+        const [w, k] = d.shop.split(':');
+        const meta = w === 'p' ? ['🟫', 'Novo polje', F.plotCost(f.plots.length)] : w === 't' ? [F.TREES[k].e, F.TREES[k].n, F.TREES[k].c] : w === 'a' ? [F.ANIMALS[k].e, F.ANIMALS[k].n, F.ANIMALS[k].c] : w === 'b' ? [F.BUILDINGS[k].e, F.BUILDINGS[k].n, F.BUILDINGS[k].c] : [F.DECOS[k].e, F.DECOS[k].n, F.DECOS[k].c];
+        const sz = w === 'b' ? 2 : 1;
+        return startPlace({ w, k, sw: sz, sh: sz, emoji: meta[0], label: meta[1], cost: meta[2], keep: w === 'p' || w === 'd' });
       }
-      if (d.tree != null) {
-        const i = +d.tree, tr = f.trees[i];
-        if (!tr) { sheet = { k: 'tree', i }; return render(true); }
-        if (t >= F.treeReady(tr)) return send({ type: 'pick', i: [i] });
-        sheet = { k: 'info', what: 'tree', i }; return render(true);
-      }
-      if (d.pen != null) {
-        const i = +d.pen, pn = f.pens[i];
-        if (!pn) { sheet = { k: 'pen', i }; return render(true); }
-        const r = F.penReady(pn);
-        if (!r) return send({ type: 'feed', i: [i] });
-        if (t >= r) return send({ type: 'collect', i: [i] });
-        sheet = { k: 'info', what: 'pen', i }; return render(true);
-      }
-      if (d.pick) {
-        if (sheet.k === 'seed') { seed = d.pick; try { localStorage.setItem(LS_SEED, seed); } catch { } sheet = null; return render(true); }
-        if (sheet.k === 'tree') { send({ type: 'tree', i: sheet.i, k: d.pick }); sheet = null; return; }
-        if (sheet.k === 'pen') { send({ type: 'animal', i: sheet.i, k: d.pick }); sheet = null; return; }
-      }
-      if (d.a === 'remove') { send({ type: 'remove', what: sheet.what, i: sheet.i }); sheet = null; return; }
+      if (d.a === 'move' && sheet && sheet.o) { const o = sheet.o, [e2, n] = objLabel(o); return startPlace({ move: { w: o.w, i: o.i }, sw: o.sw, sh: o.sh, emoji: e2, label: n }); }
+      if (d.a === 'placeEnd') return endPlace();
+      if (d.a === 'tipOk') { tipSeen = true; try { localStorage.setItem('brk_fmTip', '1'); } catch { } return render(true); }
+      if (d.a === 'shop') { sheet = { k: 'shop', cat: sheet && sheet.cat }; if (place) endPlace(); return render(true); }
+      if (d.a === 'edit') { edit = !edit; if (place) { place = null; world.setMode(null); } return render(true); }
+      if (d.a === 'expand') { send({ type: 'expand' }); sheet = null; return render(true); }
+      if (d.pick) { seed = d.pick; try { localStorage.setItem(LS_SEED, seed); } catch { } sheet = null; return render(true); }
+      if (d.a === 'remove' && sheet && sheet.o) { const o = sheet.o; send({ type: 'remove', what: o.w, i: o.i }); sheet = null; return; }
       if (d.a === 'clear') { send({ type: 'clear', i: sheet.i }); sheet = null; return; }
       if (d.a === 'seeds') { sheet = { k: 'seed' }; return render(true); }
-      if (d.a === 'plantAll') return send({ type: 'plant', i: f.plots.map((p, i) => p.c ? -1 : i).filter(i => i >= 0), c: seed });
-      if (d.a === 'harvestAll') return send({ type: 'harvest', i: f.plots.map((p, i) => i) });
-      if (d.a === 'pickAll') return send({ type: 'pick', i: 'all' });
+      if (d.a === 'plantAll') return send({ type: 'plant', i: f.plots.map((p, i) => p.c ? -1 : i).filter(i => i >= 0), c: seedOf() });
+      if (d.a === 'takeAll') {
+        const t = nowS(), c = counts(t);
+        if (c.ready) send({ type: 'harvest', i: f.plots.map((p, i) => i) });
+        if (c.trees) send({ type: 'pick', i: 'all' });
+        if (c.pens) send({ type: 'collect', i: 'all' });
+        if (c.bld) send({ type: 'takeOut', b: 'all' });
+        return;
+      }
       if (d.a === 'feedAll') return send({ type: 'feed', i: 'all' });
-      if (d.a === 'collectAll') return send({ type: 'collect', i: 'all' });
-      if (['buyPlot', 'buyTreeSlot', 'buyPen', 'upCap', 'openBox'].includes(d.a)) return send({ type: d.a });
-      if (d.build) return send({ type: 'build', b: d.build });
+      if (['upCap', 'openBox'].includes(d.a)) return send({ type: d.a });
       if (d.make) return send({ type: 'make', r: d.make });
       if (d.take) return send({ type: 'takeOut', b: d.take });
       if (d.sell) return send({ type: 'sell', it: d.sell, n: +d.n });
@@ -345,7 +378,8 @@
         const cr = el.querySelector('.fm-crop'); if (cr && s && el.matches('.fm-plot')) { const pr = (t - s) / (e - s); cr.style.setProperty('--g', (0.35 + 0.65 * pr).toFixed(2)); }
       });
       if (cross && !sheet) render(true);
-      else if (cross) renderTabs();
+      else if (cross) { renderTabs(); if (tab === 'imanje' || visit) renderWorldBar(); }
+      if (tab === 'imanje' && !visit && f && !place) { const k = JSON.stringify(counts(t)); if (k !== lastCnt) { lastCnt = k; renderWorldBar(); renderTabs(); } }
     }, 1000);
 
     function msg(m) {
@@ -371,7 +405,8 @@
         if (m.err) opts.toast(m.err);
         if (m.msg) { const xy = lastXY; fx('💧 +' + F.HELP_PAY.c + ' 🪙', xy && xy[0], xy && xy[1]); opts.toast(m.msg); }
         sheet = null;
-        if (first) body.scrollTop = 0;
+        if (place) { place = null; world.setMode(null); }
+        if (first) world.set(m.f, nowS, { left: m.left, recenter: true });
         render(!first);
       } else if (m.type === 'farmaErr') {
         opts.toast(m.msg);
@@ -379,12 +414,14 @@
     }
     function close() {
       if (closed) return;
-      closed = true; clearInterval(timer);
+      closed = true; clearInterval(timer); world.destroy();
       wrap.remove(); document.body.classList.remove('fm-on');
       opts.onExit();
     }
     render();
-    return { msg, close };
+    const api = { msg, close, world, state: () => f };
+    window.FarmaUI.last = api; // za snimke zaslona i testove u pregledniku
+    return api;
   }
 
   window.FarmaUI = { open };

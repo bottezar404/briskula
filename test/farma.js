@@ -44,28 +44,32 @@ const MIN = F.MIN;
   assert(F.act(f, { type: 'upCap' }, t).ok); assert.strictEqual(f.cap, F.START.cap + F.CAP_STEP);
   // razine i otključavanje
   assert.strictEqual(F.levelOf(0), 1); assert.strictEqual(F.levelOf(F.xpAt(5)), 5); assert.strictEqual(F.levelOf(F.xpAt(5) - 1), 4);
-  assert(F.act(f, { type: 'buyPlot' }, t).err, 'na razini 1 nema novih polja');
+  assert(F.act(f, { type: 'buyPlot', x: 5, y: 5 }, t).err, 'na razini 1 nema novih polja');
   const lvUp = F.addXp(f, F.xpAt(10));
   assert.strictEqual(f.lv, 10); assert.strictEqual(lvUp, 9);
-  for (let i = 0; i < 4; i++) assert(F.act(f, { type: 'buyPlot' }, t).ok);
+  for (let i = 0; i < 4; i++) assert(F.act(f, { type: 'buyPlot', x: 4 + i, y: 3 }, t).ok);
   assert.strictEqual(f.plots.length, F.START.plots + 4);
+  assert(F.act(f, { type: 'buyPlot', x: 4, y: 3 }, t).err, 'zauzeto mjesto');
+  assert(F.act(f, { type: 'buyPlot', x: 1, y: 1 }, t).err, 'na kući');
+  assert(F.act(f, { type: 'buyPlot', x: f.land, y: 0 }, t).err, 'izvan zemlje');
   // životinje: kokoš jede pšenicu i nese jaja
-  assert(F.act(f, { type: 'animal', i: 0, k: 'kokos' }, t).ok);
+  assert(F.act(f, { type: 'animal', k: 'kokos', x: 6, y: 6 }, t).ok);
   assert(F.act(f, { type: 'collect', i: [0] }, t).err, 'gladna kokoš ne nese');
   assert(F.act(f, { type: 'feed', i: 'all' }, t).ok);
   assert(F.act(f, { type: 'collect', i: 'all' }, t + 19 * MIN).err);
   assert.strictEqual(F.act(f, { type: 'collect', i: 'all' }, t + 20 * MIN).got.jaje, 2);
   assert.strictEqual(f.pens[0].t, 0, 'nakon jaja opet gladna');
   // košnica ne treba hranu
-  assert(F.act(f, { type: 'animal', i: 1, k: 'kosnica' }, t).ok);
+  assert(F.act(f, { type: 'animal', k: 'kosnica', x: 7, y: 6 }, t).ok);
   assert.strictEqual(F.act(f, { type: 'collect', i: [1] }, t + 180 * MIN).got.med, 2);
   // stablo
-  assert(F.act(f, { type: 'tree', i: 0, k: 'loza' }, t).ok);
+  assert(F.act(f, { type: 'tree', k: 'loza', x: 6, y: 8 }, t).ok);
   assert(F.act(f, { type: 'pick', i: 'all' }, t + 60 * MIN).err);
   assert.strictEqual(F.act(f, { type: 'pick', i: 'all' }, t + 120 * MIN).got.grozde, 3);
   // radionica: mlin, red poslova
   assert(F.act(f, { type: 'make', r: 'brasno' }, t).err, 'bez mlina');
-  assert(F.act(f, { type: 'build', b: 'mlin' }, t).ok);
+  assert(F.act(f, { type: 'build', b: 'mlin', x: 7, y: 6 }, t).err, 'zgrada 2 × 2 preko košnice');
+  assert(F.act(f, { type: 'build', b: 'mlin', x: 9, y: 8 }, t).ok);
   f.inv.psenica = 20;
   for (let i = 0; i < 3; i++) assert(F.act(f, { type: 'make', r: 'brasno' }, t).ok);
   assert(/Red je pun/.test(F.act(f, { type: 'make', r: 'brasno' }, t).err));
@@ -82,7 +86,27 @@ const MIN = F.MIN;
   assert.strictEqual(f.c, c0 + o.c); assert.strictEqual(f.xp, x0 + o.xp);
   assert(f.ord[0].wait > t && !f.ord[0].need);
   F.tick(f, t + 4 * MIN); assert(f.ord[0].need, 'nova narudžba stigla');
-  console.log('stancija: spremište, razine, štala, voćnjak, radionice, narudžbe ok');
+  // karta: premještanje, ukrasi, uklanjanje, širenje
+  assert(F.act(f, { type: 'move', what: 'b', i: 'mlin', x: 9, y: 9 }, t).ok, 'zgrada se pomakne i preko sebe');
+  assert.deepStrictEqual(f.pos.b.mlin, [9, 9]);
+  assert(F.act(f, { type: 'move', what: 'h', i: 0, x: 9, y: 8 }, t).err, 'kuća ne može na mlin');
+  assert(F.act(f, { type: 'move', what: 'p', i: 0, x: 0, y: 11 }, t).ok);
+  assert(F.act(f, { type: 'deco', k: 'cempres', x: 0, y: 10 }, t).ok);
+  const nd = f.pos.d.length;
+  assert(F.act(f, { type: 'remove', what: 'd', i: nd - 1 }, t).ok); assert.strictEqual(f.pos.d.length, nd - 1);
+  const nt = f.trees.length;
+  assert(F.act(f, { type: 'remove', what: 't', i: 0 }, t).ok); assert.strictEqual(f.trees.length, nt - 1); assert.strictEqual(f.pos.t.length, nt - 1);
+  F.act(f, { type: 'plant', i: [1], c: 'psenica' }, t);
+  assert(F.act(f, { type: 'remove', what: 'p', i: 1 }, t).err, 'polje s usjevom se ne uklanja');
+  const land = f.land;
+  assert(F.act(f, { type: 'expand' }, t).ok); assert.strictEqual(f.land, land + F.LAND.step);
+  assert(F.act(f, { type: 'buyPlot', x: land, y: land }, t).ok, 'nova zemlja je slobodna');
+  // stara imanja bez karte dobiju raspored
+  const old = { plots: [{}, {}, { c: 'psenica', t }], trees: [null, { k: 'loza', t }], pens: [{ k: 'kokos', t: 0 }, null], bld: { mlin: { q: [] } } };
+  assert(F.migrate(old)); assert.strictEqual(old.trees.length, 1); assert.strictEqual(old.pens.length, 1);
+  assert.strictEqual(old.pos.p.length, 3); assert(old.pos.b.mlin);
+  const os = F.objects(old); for (const a of os) for (const b of os) if (a !== b) assert(!(a.x < b.x + b.sw && b.x < a.x + a.sw && a.y < b.y + b.sh && b.y < a.y + a.sh), 'bez preklapanja');
+  console.log('stancija: spremište, razine, štala, voćnjak, radionice, narudžbe, karta ok');
 }
 { // susjedi: zalijevanje i darovi
   const t = 1e12;
@@ -150,6 +174,12 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   a.send({ type: 'farmaAct', a: { type: 'harvest', i: [0, 2], t: 9e15 } });
   s = await a.until(m => m.type === 'farma' && m.err);
   assert(/zrelo/.test(s.err));
+  // karta: kuća se premješta, preko polja ne može
+  assert.deepStrictEqual(s.f.pos.h, [1, 1]);
+  a.send({ type: 'farmaAct', a: { type: 'move', what: 'h', i: 0, x: 4, y: 1 } });
+  assert(/mjesta/.test((await a.until(m => m.type === 'farma' && m.err)).err));
+  a.send({ type: 'farmaAct', a: { type: 'move', what: 'h', i: 0, x: 6, y: 6 } });
+  s = await a.until(m => m.type === 'farma' && m.f.pos.h[0] === 6);
   // nepoznato / krivo
   a.send({ type: 'farmaAct', a: { type: 'sell', it: 'zlato', n: 5 } });
   assert((await a.until(m => m.type === 'farma' && m.err)).err);

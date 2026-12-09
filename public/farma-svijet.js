@@ -74,7 +74,7 @@
         const inMap = u >= 0 && v >= 0 && u < M && v < M, inLand = u < land && v < land && u >= 0 && v >= 0;
         const d = Math.max(-u, -v, u - M + 1, v - M + 1); // udaljenost od ruba otoka
         const h = hash(u, v);
-        if (inLand) dia(u, v, `hsl(${92 + h * 10}, ${48 + h * 8}%, ${46 + h * 6}%)`, 'rgba(0,0,0,.05)');
+        if (inLand) dia(u, v, `hsl(${88 + h * 10}, ${36 + h * 8}%, ${44 + h * 5}%)`, 'rgba(0,0,0,.025)');
         else if (inMap) dia(u, v, `hsl(${80 + h * 8}, ${30 + h * 6}%, ${42 + h * 5}%)`, 'rgba(0,0,0,.06)');
         else if (d === 1) dia(u, v, `hsl(42, ${30 + h * 10}%, ${74 + h * 6}%)`); // šljunčana plaža
         else if (d === 2) dia(u, v, `hsl(190, 55%, ${52 + h * 4}%)`);         // plićak
@@ -107,10 +107,14 @@
     // ---------- kamera ----------
     function center() {
       if (!farm) return;
-      const L = farm.land;
-      const [cx, cy] = iso(L / 2, L / 2);
-      const fit = Math.min(W / ((L + 2) * HW * 2), Hh / ((L + 2) * HH * 2));
-      cam = { x: cx, y: cy, z: Math.max(W < 600 ? 0.85 : 0.5, Math.min(1.8, fit)) };
+      if (W < 50 || Hh < 50) { camSet = false; return; } // svijet još nije vidljiv: centrira se kad dobije veličinu
+      const L = farm.land, os = F.objects(farm);
+      // sredina onoga što je na imanju (a ako je prazno, sredina zemlje)
+      const mx = os.length ? os.reduce((a, o) => a + o.x + o.sw / 2, 0) / os.length : L / 2;
+      const my = os.length ? os.reduce((a, o) => a + o.y + o.sh / 2, 0) / os.length : L / 2;
+      const [cx, cy] = iso((mx + L / 2) / 2, (my + L / 2) / 2);
+      const fit = Math.min(W / ((L + 1) * HW * 2), (Hh - 60) / ((L + 1) * HH * 2 + 60));
+      cam = { x: cx, y: cy - 10, z: Math.max(W < 600 ? 0.8 : 0.5, Math.min(1.8, fit)) };
       camSet = true; dirty = true;
     }
     const toWorld = (sx, sy) => [(sx - W / 2) / cam.z + cam.x, (sy - Hh / 2) / cam.z + cam.y];
@@ -226,7 +230,7 @@
         for (let k = 0; k < 3; k++) { const a = t / 500 + k * 2.1; ctx.drawImage(emo('🐝'), cx + Math.cos(a) * 14 - 5, cy - 26 + Math.sin(a * 1.3) * 6 - 5, 10, 10); }
       } else {
         ctx.save(); ctx.translate(cx + walk, cy - 4 - hop); if (Math.cos(t / 1200 + o.i * 3) < 0) ctx.scale(-1, 1);
-        const s = pn.k === 'kokos' ? 22 : 28;
+        const s = pn.k === 'kokos' ? 26 : 32;
         ctx.drawImage(emo(A.e), -s / 2, -s + 4, s, s); ctx.restore();
       }
       const end = F.penReady(pn);
@@ -370,7 +374,7 @@
       if (!ro && farm.land < M) {
         const [sx, sy] = iso(farm.land + 1, farm.land / 2);
         ctx.fillStyle = '#7a5532'; ctx.fillRect(sx - 1, sy - 22, 3, 22);
-        ctx.fillStyle = '#fff3cf'; ctx.beginPath(); rrect(sx - 22, sy - 36, 46, 16, 4); ctx.fill();
+        ctx.fillStyle = '#fff3cf'; ctx.beginPath(); rrect(sx - 28, sy - 36, 58, 16, 4); ctx.fill();
         ctx.fillStyle = '#5a3d12'; ctx.font = 'bold 9px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.fillText('PRODAJE SE', sx + 1, sy - 25);
       }
       const objs = F.objects(farm).sort((a, b) => (a.x + a.sw + a.y + a.sh) - (b.x + b.sw + b.y + b.sh) || a.x - b.x);
@@ -480,6 +484,8 @@
       setMode(m) { mode = m; dirty = true; },
       select(s) { sel = s; dirty = true; },
       center,
+      /** sredina pločice na ekranu (za testove i oznake) */
+      tileToScreen(x, y) { const [wx, wy] = iso(x + 0.5, y + 0.5); const r = cv.getBoundingClientRect(); return [r.left + W / 2 + (wx - cam.x) * cam.z, r.top + Hh / 2 + (wy - cam.y) * cam.z]; },
       zoomBy(k) { zoomAt(k, W / 2, Hh / 2); },
       redraw() { dirty = true; },
       destroy() { dead = true; ro_.disconnect(); cv.remove(); },

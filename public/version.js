@@ -7,6 +7,7 @@
 // test/version.js provjerava da se broj slaže s package.json.
 (function () {
   const NOTES = [
+    { v: '2.24.2', d: '2026-12-09', t: 'Stancija: kad otvoriš darove piše tko ti ih je poslao, a dar od susjeda stiže i kao Telegram obavijest.' },
     { v: '2.24.1', d: '2026-12-09', t: 'Nova verzija stiže i dok si u Stanciji (imanje se samo opet otvori), pa prijatelji ispravno vide da si u igri.' },
     { v: '2.24.0', d: '2026-12-09', t: 'Stancija: lov na divlje životinje i album, kiša i sunce, nagrade za razine i dnevni bonus, jeftiniji ukrasi i zemlja.' },
     { v: '2.23.1', d: '2026-12-09', t: 'Prijatelji vide kad igraš Stanciju i druge igre za jednog. Posjet prijatelju koji nema Stanciju više mu je ne otvara.' },

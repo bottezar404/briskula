@@ -131,7 +131,8 @@ F.setWeather('oblak'); // vrijeme (kiša, sunce) se posebno provjerava
   assert(F.gift(b, 2, 'Bruno', a, 1, t, 'd').err, 'jedan dar na dan');
   assert.strictEqual(a.box.length, 1);
   const c0 = a.c;
-  assert(F.act(a, { type: 'openBox' }, t).ok); assert(!a.box.length);
+  { const r = F.act(a, { type: 'openBox' }, t); assert(r.ok); assert(/Bruno/.test(r.msg), 'otvoreni dar kaže tko ga je poslao'); } assert(!a.box.length);
+  assert.strictEqual(a.log[a.log.length - 1].n, 'Bruno'); assert.strictEqual(a.log[a.log.length - 1].a, 'g');
   assert(a.c > c0 || F.invCount(a) > 0);
   console.log('stancija: zalijevanje i darovi ok');
 }

@@ -35,6 +35,7 @@ const History = require('./history.js');
 const Telegram = require('./telegram.js');
 const Report = require('./report.js');
 const Kriz = require('./krizaljka.js');
+const Farma = require('./farma.js');
 History.instrument([E, T, P, CJ, KV, SA, NZ, XO, KS]); // povijest online partija (bilježi samo partije prijavljene s History.begin)
 const STORE = Store.open();
 const ACC = Accounts.create(STORE);
@@ -1028,7 +1029,7 @@ function accountMsg(u, c, withImg) {
   const fv = friendsView(u, c);
   return {
     type: 'account', storage: ACC.kind,
-    user: Object.assign({ id: u.id, uname: u.uname, name: u.name, av: u.av, stats: u.stats, chips: ACC.chipsOf(u), refills: u.refills || 0, chipsLast: u.chipsLast || null, lobbyAdmin: isAdmin(u), admin: isAppAdmin(u), sugN: isAppAdmin(u) ? ACC.sugGet().m.filter(s => !s.done).length : 0, sugRes: ACC.sugNews(u.id), tempPass: !!u.tempPass, kviz: ACC.kvizOf(u), skok: ACC.skokOf(u), galeb: ACC.galebOf(u), zmija: ACC.zmijaOf(u), kriz: ACC.krizOf(u), duk: ACC.dukOf(u), dukLast: u.dukLast || null, kvWin: u.kvWin || null, inv: ACC.invOf(u), eq: ACC.eqOf(u) }, withImg ? { img: u.img } : {}),
+    user: Object.assign({ id: u.id, uname: u.uname, name: u.name, av: u.av, stats: u.stats, chips: ACC.chipsOf(u), refills: u.refills || 0, chipsLast: u.chipsLast || null, lobbyAdmin: isAdmin(u), admin: isAppAdmin(u), sugN: isAppAdmin(u) ? ACC.sugGet().m.filter(s => !s.done).length : 0, sugRes: ACC.sugNews(u.id), tempPass: !!u.tempPass, kviz: ACC.kvizOf(u), skok: ACC.skokOf(u), galeb: ACC.galebOf(u), zmija: ACC.zmijaOf(u), kriz: ACC.krizOf(u), fm: FARMA.summary(u.id), duk: ACC.dukOf(u), dukLast: u.dukLast || null, kvWin: u.kvWin || null, inv: ACC.invOf(u), eq: ACC.eqOf(u) }, withImg ? { img: u.img } : {}),
     friends: fv.list, imgs: fv.imgs, tg: TG.view(u),
   };
 }
@@ -1167,6 +1168,12 @@ function roomTitle(r) {
   return (KIND_TITLES[k] || 'Briškula') + (r.low && lowOk ? ' · Chi fa meno' : '') + ' · ' + mode;
 }
 // Telegram (uključen samo ako postoji TELEGRAM_BOT_TOKEN)
+// Stancija (igra imanja): stanje svakog imanja je u pohrani kao farma:<uid>, vidi server/farma.js
+const FARMA = Farma.create({
+  store: STORE, ACC, send, toUser, newImgs,
+  userRow: x => ({ name: x.name || x.uname, av: x.av === 'img' && x.img ? 'i:' + storeImg(x.img) : x.av || AV.forName(x.name || x.uname) }),
+  day: () => { try { return new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Zagreb' }); } catch { return new Date().toISOString().slice(0, 10); } },
+});
 const TG = Telegram.create({
   acc: ACC,
   sendDm: (u, fid, text) => { const t = cleanChat(text, DM_LEN); return t ? deliverDm(u, +fid, t) : { error: 'Prazna poruka.' }; },
@@ -1768,6 +1775,7 @@ wss.on('connection', (ws, req) => {
     if (m.type === 'galebTop') return send(ws, galebTopMsg(c));
     if (m.type === 'zmijaTop') return send(ws, zmijaTopMsg(c));
     if (m.type === 'krizTop') return send(ws, krizTopMsg(c, m.cat === 'day' ? 'day' : 'all'));
+    if (Farma.MSGS.has(m.type)) { if (ACC.isReady()) FARMA.message(m, c, ws, ACC.user(c.uid)); return; }
     if (m.type === 'live') { c.live = !m.off; if (c.live) sendLive(c); return; }
     if (m.type === 'watch') {
       const nr = rooms.get(clean(m.code, 8).toUpperCase());

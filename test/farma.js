@@ -1,0 +1,211 @@
+// Stancija (imanje): pravila (sadnja, rast, berba, uvenuće, spremište, životinje, radionice, narudžbe, razine)
+// i server (stanje na računu, vrijeme mjeri server, zalijevanje i darovi među prijateljima, ljestvica, dukati za razinu).
+'use strict';
+process.env.PORT = 0; process.env.BRK_FARMA_SCALE = '600'; // minuta traje 0,1 s
+if (!process.env.DATABASE_URL) process.env.BRK_DATA_FILE = ':memory:';
+const assert = require('assert');
+const F = require('../public/farma.js');
+const MIN = F.MIN;
+
+{ // sadnja, rast, berba
+  let t = 1e12;
+  const f = F.newFarm(t);
+  assert.strictEqual(f.c, F.START.c); assert.strictEqual(f.plots.length, F.START.plots);
+  assert.strictEqual(F.plotState(f.plots[0], t), 'ready', 'prvo polje je odmah zrelo');
+  assert(F.act(f, { type: 'harvest', i: [0, 1] }, t).ok);
+  assert.strictEqual(f.inv.psenica, 2, 'ubrano samo zrelo polje'); assert(f.plots[1].c, 'nezrelo ostaje');
+  assert(F.act(f, { type: 'plant', i: [0, 2, 3], c: 'mrkva' }, t).ok);
+  assert.strictEqual(f.c, F.START.c - 3 * F.CROPS.mrkva.c);
+  assert(F.act(f, { type: 'plant', i: [0], c: 'mrkva' }, t).err, 'zauzeto polje');
+  assert(F.act(f, { type: 'plant', i: [4], c: 'lubenica' }, t).err, 'lubenica je zaključana');
+  assert(F.act(f, { type: 'harvest', i: [0] }, t + 4 * MIN).err, 'mrkva još raste');
+  const r = F.act(f, { type: 'harvest', i: f.plots.map((_, i) => i) }, t + 5 * MIN);
+  assert(r.ok); assert.strictEqual(r.got.mrkva, 6); assert.strictEqual(r.got.psenica, 2);
+  // uvenuće
+  F.act(f, { type: 'plant', i: [0], c: 'psenica' }, t);
+  assert.strictEqual(F.plotState(f.plots[0], t + 2 * MIN + F.wiltMs('psenica') + 1), 'wilt');
+  const w = F.act(f, { type: 'harvest', i: [0] }, t + 2 * MIN + F.wiltMs('psenica') + 1);
+  assert(w.ok && !w.got.psenica && !f.plots[0].c, 'uvenulo se samo očisti');
+  // prodaja
+  const c0 = f.c;
+  assert(F.act(f, { type: 'sell', it: 'mrkva', n: 6 }, t).ok);
+  assert.strictEqual(f.c, c0 + 6 * F.ITEMS.mrkva.p); assert(!f.inv.mrkva);
+  assert(F.act(f, { type: 'sell', it: 'mrkva', n: 1 }, t).err);
+  assert(F.act(f, { type: 'sell', it: 'psenica', n: -3 }, t).err, 'negativna prodaja');
+  console.log('stancija: sadnja, berba, uvenuće, prodaja ok');
+}
+{ // spremište, razine, životinje, radionice, stabla, narudžbe
+  const t = 1e12;
+  const f = F.newFarm(t);
+  f.c = 100000;
+  f.inv = { psenica: F.START.cap };
+  F.act(f, { type: 'plant', i: [2], c: 'psenica' }, t);
+  assert(/puno/.test(F.act(f, { type: 'harvest', i: [0, 2] }, t + 3 * MIN).err), 'puno spremište');
+  assert(F.act(f, { type: 'upCap' }, t).ok); assert.strictEqual(f.cap, F.START.cap + F.CAP_STEP);
+  // razine i otključavanje
+  assert.strictEqual(F.levelOf(0), 1); assert.strictEqual(F.levelOf(F.xpAt(5)), 5); assert.strictEqual(F.levelOf(F.xpAt(5) - 1), 4);
+  assert(F.act(f, { type: 'buyPlot' }, t).err, 'na razini 1 nema novih polja');
+  const lvUp = F.addXp(f, F.xpAt(10));
+  assert.strictEqual(f.lv, 10); assert.strictEqual(lvUp, 9);
+  for (let i = 0; i < 4; i++) assert(F.act(f, { type: 'buyPlot' }, t).ok);
+  assert.strictEqual(f.plots.length, F.START.plots + 4);
+  // životinje: kokoš jede pšenicu i nese jaja
+  assert(F.act(f, { type: 'animal', i: 0, k: 'kokos' }, t).ok);
+  assert(F.act(f, { type: 'collect', i: [0] }, t).err, 'gladna kokoš ne nese');
+  assert(F.act(f, { type: 'feed', i: 'all' }, t).ok);
+  assert(F.act(f, { type: 'collect', i: 'all' }, t + 19 * MIN).err);
+  assert.strictEqual(F.act(f, { type: 'collect', i: 'all' }, t + 20 * MIN).got.jaje, 2);
+  assert.strictEqual(f.pens[0].t, 0, 'nakon jaja opet gladna');
+  // košnica ne treba hranu
+  assert(F.act(f, { type: 'animal', i: 1, k: 'kosnica' }, t).ok);
+  assert.strictEqual(F.act(f, { type: 'collect', i: [1] }, t + 180 * MIN).got.med, 2);
+  // stablo
+  assert(F.act(f, { type: 'tree', i: 0, k: 'loza' }, t).ok);
+  assert(F.act(f, { type: 'pick', i: 'all' }, t + 60 * MIN).err);
+  assert.strictEqual(F.act(f, { type: 'pick', i: 'all' }, t + 120 * MIN).got.grozde, 3);
+  // radionica: mlin, red poslova
+  assert(F.act(f, { type: 'make', r: 'brasno' }, t).err, 'bez mlina');
+  assert(F.act(f, { type: 'build', b: 'mlin' }, t).ok);
+  f.inv.psenica = 20;
+  for (let i = 0; i < 3; i++) assert(F.act(f, { type: 'make', r: 'brasno' }, t).ok);
+  assert(/Red je pun/.test(F.act(f, { type: 'make', r: 'brasno' }, t).err));
+  assert.strictEqual(f.inv.psenica, 11);
+  assert.strictEqual(F.act(f, { type: 'takeOut', b: 'mlin' }, t + 20 * MIN).got.brasno, 2, 'dva su gotova nakon 20 min');
+  assert.strictEqual(f.bld.mlin.q.length, 1);
+  // narudžbe
+  F.tick(f, t, () => 0.5);
+  assert.strictEqual(f.ord.length, F.ORDERS); assert(f.ord.every(o => o.need));
+  const o = f.ord[0];
+  for (const it in o.need) f.inv[it] = (f.inv[it] || 0) + o.need[it];
+  const c0 = f.c, x0 = f.xp;
+  assert(F.act(f, { type: 'deliver', id: o.id }, t).ok);
+  assert.strictEqual(f.c, c0 + o.c); assert.strictEqual(f.xp, x0 + o.xp);
+  assert(f.ord[0].wait > t && !f.ord[0].need);
+  F.tick(f, t + 4 * MIN); assert(f.ord[0].need, 'nova narudžba stigla');
+  console.log('stancija: spremište, razine, štala, voćnjak, radionice, narudžbe ok');
+}
+{ // susjedi: zalijevanje i darovi
+  const t = 1e12;
+  const a = F.newFarm(t), b = F.newFarm(t);
+  F.act(a, { type: 'plant', i: [2, 3, 4, 5], c: 'mrkva' }, t);
+  assert(F.water(a, 1, a, 1, 'Ana', [2], t, 'd').err, 'svoje ne zalijevaš');
+  const w = F.water(a, 1, b, 2, 'Bruno', [0, 1, 2, 3], t + MIN, 'd');
+  assert.strictEqual(w.n, 2, 'zalijevaju se samo usjevi koji rastu (ne zreli ni prazna polja)');
+  assert.strictEqual(F.readyAt(a.plots[2]), t + 0.75 * 5 * MIN, 'zalijevanje ubrza rast');
+  assert(F.water(a, 1, b, 2, 'Bruno', [2], t + MIN, 'd').err, 'već zalijevano');
+  F.water(a, 1, b, 2, 'Bruno', [4, 5], t + MIN, 'd');
+  assert.strictEqual(F.helpLeft(b, 1, 'd'), 1);
+  b.help.m[1] = F.HELP_DAY;
+  F.act(a, { type: 'harvest', i: [0] }, t); F.act(a, { type: 'plant', i: [0], c: 'mrkva' }, t);
+  assert(/dovoljno/.test(F.water(a, 1, b, 2, 'Bruno', [0], t + MIN, 'd').err), 'dnevna granica');
+  assert.strictEqual(F.helpLeft(b, 1, 'e'), F.HELP_DAY, 'novi dan');
+  assert.strictEqual(a.log.length, 1); assert.strictEqual(a.log[0].k, 4, 'isti susjed se zbraja u jedan zapis');
+  assert(F.gift(b, 2, 'Bruno', a, 1, t, 'd').ok);
+  assert(F.gift(b, 2, 'Bruno', a, 1, t, 'd').err, 'jedan dar na dan');
+  assert.strictEqual(a.box.length, 1);
+  const c0 = a.c;
+  assert(F.act(a, { type: 'openBox' }, t).ok); assert(!a.box.length);
+  assert(a.c > c0 || F.invCount(a) > 0);
+  console.log('stancija: zalijevanje i darovi ok');
+}
+
+// ---------- server ----------
+const WebSocket = require('ws');
+const server = require('../server/index.js');
+const uniq = Math.random().toString(36).slice(2, 8);
+function client(port, uname) {
+  const ws = new WebSocket(`ws://localhost:${port}/ws`);
+  const c = { ws, waiters: [], acc: null, friends: [] };
+  ws.on('message', d => {
+    const m = JSON.parse(d);
+    if (m.type === 'account' && m.user) { c.acc = m.user; c.friends = m.friends; }
+    c.waiters = c.waiters.filter(w => !w(m));
+  });
+  c.send = m => ws.send(JSON.stringify(m));
+  c.until = (f, ms) => new Promise((res, rej) => { const t = setTimeout(() => rej(new Error('timeout')), ms || 10000); c.waiters.push(m => f(m) ? (clearTimeout(t), res(m), true) : false); });
+  c.open = new Promise(r => {
+    ws.on('open', () => { c.send({ type: 'hello', name: uname }); c.send({ type: 'register', uname, pass: 'tajna123', agree: true }); });
+    ws.on('message', d => { const m = JSON.parse(d); if (m.type === 'account' && m.user) r(); });
+  });
+  return c;
+}
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+(async () => {
+  await new Promise(r => server.listening ? r() : server.on('listening', r));
+  const port = server.address().port;
+  const a = client(port, 'fa_' + uniq), b = client(port, 'fb_' + uniq);
+  await a.open; await b.open;
+  // otvori imanje
+  a.send({ type: 'farmaOpen' });
+  let s = await a.until(m => m.type === 'farma');
+  assert.strictEqual(s.f.c, F.START.c); assert(!('help' in s.f), 'pomoćna polja se ne šalju');
+  assert.strictEqual(s.f.ord.length, F.ORDERS);
+  // berba prvog polja
+  a.send({ type: 'farmaAct', a: { type: 'harvest', i: [0] } });
+  s = await a.until(m => m.type === 'farma' && m.got);
+  assert.strictEqual(s.f.inv.psenica, 2);
+  // preglednik ne može lažirati vrijeme: sadnja pa odmah berba ne prolazi
+  a.send({ type: 'farmaAct', a: { type: 'plant', i: [0, 2, 3, 4, 5], c: 'mrkva' } });
+  s = await a.until(m => m.type === 'farma' && m.f.plots[5].c);
+  a.send({ type: 'farmaAct', a: { type: 'harvest', i: [0, 2], t: 9e15 } });
+  s = await a.until(m => m.type === 'farma' && m.err);
+  assert(/zrelo/.test(s.err));
+  // nepoznato / krivo
+  a.send({ type: 'farmaAct', a: { type: 'sell', it: 'zlato', n: 5 } });
+  assert((await a.until(m => m.type === 'farma' && m.err)).err);
+  a.send({ type: 'farmaVisit', id: 999999 });
+  assert(/prijatelja/.test((await a.until(m => m.type === 'farmaErr')).msg), 'tuđe imanje samo za prijatelje');
+  // prijateljstvo
+  a.send({ type: 'friendAdd', uname: 'fb_' + uniq });
+  const inB = await b.until(m => m.type === 'account' && m.friends.some(f => f.status === 'in'));
+  const idA = inB.friends[0].id;
+  b.send({ type: 'friendAccept', id: idA });
+  await a.until(m => m.type === 'account' && m.friends.some(f => f.status === 'ok'));
+  const idB = a.friends[0].id;
+  // B posjeti A i zalije
+  b.send({ type: 'farmaVisit', id: idA });
+  const v = await b.until(m => m.type === 'farmaVisit');
+  assert.strictEqual(v.left, F.HELP_DAY); assert(!('inv' in v.f), 'susjed ne vidi spremište');
+  b.send({ type: 'farmaWater', id: idA, i: [2, 3] });
+  const note = a.until(m => m.type === 'farma' && m.note);
+  const vw = await b.until(m => m.type === 'farmaVisit' && m.msg);
+  assert.strictEqual(vw.left, F.HELP_DAY - 2);
+  assert(/zalio/.test((await note).note));
+  // dar
+  b.send({ type: 'farmaGift', id: idA });
+  await b.until(m => m.type === 'farmaFriends' && m.msg);
+  await a.until(m => m.type === 'farma' && /dar/.test(m.note || ''));
+  b.send({ type: 'farmaGift', id: idA });
+  assert(/već/.test((await b.until(m => m.type === 'farmaErr')).msg));
+  // mrkva sazrije (5 min = 0,5 s; zalivena brže)
+  await sleep(700);
+  a.send({ type: 'farmaAct', a: { type: 'harvest', i: [0, 2, 3, 4, 5] } });
+  s = await a.until(m => m.type === 'farma' && m.got);
+  assert.strictEqual(s.got.mrkva, 10);
+  // razina 2 → dukati
+  const duk0 = a.acc.duk;
+  for (let k = 0; k < 6 && s.f.lv < 2; k++) {
+    a.send({ type: 'farmaAct', a: { type: 'plant', i: [0, 1, 2, 3, 4, 5], c: 'mrkva' } });
+    await a.until(m => m.type === 'farma');
+    await sleep(600);
+    a.send({ type: 'farmaAct', a: { type: 'harvest', i: [0, 1, 2, 3, 4, 5] } });
+    s = await a.until(m => m.type === 'farma' && (m.got || m.err));
+    a.send({ type: 'farmaAct', a: { type: 'sell', it: 'mrkva', n: s.f.inv.mrkva || 1 } });
+    s = await a.until(m => m.type === 'farma');
+  }
+  assert(s.f.lv >= 2, 'razina 2');
+  a.send({ type: 'account' });
+  await a.until(m => m.type === 'account');
+  assert.strictEqual(a.acc.duk, duk0 + F.LEVEL_DUK, 'dukati za razinu');
+  assert(a.acc.fm && a.acc.fm.lv >= 2, 'sažetak u računu');
+  // ljestvica
+  b.send({ type: 'farmaTop' });
+  const top = await b.until(m => m.type === 'farmaTop');
+  assert(top.top.some(x => x.lv >= 2));
+  // prijatelji
+  b.send({ type: 'farmaFriends' });
+  const fl = await b.until(m => m.type === 'farmaFriends');
+  assert.strictEqual(fl.list[0].id, idA); assert.strictEqual(fl.list[0].gift, false);
+  console.log('stancija na serveru: imanje, vrijeme, susjedi, darovi, razine i ljestvica ok');
+  process.exit(0);
+})().catch(e => { console.error(e); process.exit(1); });

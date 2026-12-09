@@ -431,7 +431,42 @@
       const flat = o => o.w === 'p' || (o.w === 'd' && (o.k === 'staza' || o.k === 'cvijece'));
       for (const o of objs) if (flat(o)) drawObj(o, t, true);
       for (const o of objs) if (!flat(o)) drawObj(o, t, false);
+      drawWild(t);
       if (mode && mode.place && hover) drawGhost(hover.x, hover.y, mode.place, t);
+      drawWeather(t);
+    }
+    // vrijeme preko cijelog prizora: kiša (kapi i malo tamnije) ili sunce (toplije svjetlo)
+    function drawWeather(t) {
+      const wk = F.weatherAt(nowFn()).k;
+      if (wk === 'oblak') return;
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      const Wd = cv.width, Hd = cv.height;
+      if (wk === 'kisa') {
+        ctx.fillStyle = 'rgba(30,45,70,.16)'; ctx.fillRect(0, 0, Wd, Hd);
+        ctx.strokeStyle = 'rgba(210,225,255,.55)'; ctx.lineWidth = 1.2 * dpr; ctx.beginPath();
+        for (let i = 0; i < 90; i++) {
+          const x0 = (hash(i, 3) * Wd + t * 0.05 * dpr) % Wd, y0 = (hash(i, 7) * Hd + t * 0.6 * dpr) % Hd;
+          ctx.moveTo(x0, y0); ctx.lineTo(x0 - 3 * dpr, y0 + 12 * dpr);
+        }
+        ctx.stroke();
+      } else {
+        const g = ctx.createRadialGradient(Wd * 0.85, 0, 10, Wd * 0.85, 0, Math.max(Wd, Hd) * 0.8);
+        g.addColorStop(0, 'rgba(255,230,150,.28)'); g.addColorStop(1, 'rgba(255,230,150,0)');
+        ctx.fillStyle = g; ctx.fillRect(0, 0, Wd, Hd);
+      }
+    }
+    // divlja životinja na imanju: skakuće, oko nje svjetluca (dodir = hvatanje)
+    function drawWild(t) {
+      const w = farm.wild; if (!w || ro || nowFn() >= w.u) return;
+      const W = F.WILD[w.k]; if (!W) return;
+      const [cx, cy] = iso(w.x + 0.5, w.y + 0.5), hop = Math.abs(Math.sin(t / 220)) * 7;
+      ctx.fillStyle = 'rgba(0,0,0,.2)'; ctx.beginPath(); ctx.ellipse(cx, cy + 2, 12 - hop / 2, 5, 0, 0, Math.PI * 2); ctx.fill();
+      const glow = ctx.createRadialGradient(cx, cy - 14 - hop, 2, cx, cy - 14 - hop, 26);
+      glow.addColorStop(0, W.r >= 2 ? 'rgba(255,215,90,.55)' : 'rgba(255,255,255,.4)'); glow.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(cx, cy - 14 - hop, 26, 0, Math.PI * 2); ctx.fill();
+      ctx.drawImage(emo(W.e), cx - 15, cy - 30 - hop, 30, 30);
+      if (Math.sin(t / 300) > 0.2) ctx.drawImage(emo('✨'), cx + 8, cy - 40 - hop, 12, 12);
+      bubble(cx, cy - 36 - hop, '❗', t);
     }
     function drawObj(o, t, flatPass) {
       const moving = mode && mode.place && mode.place.move && mode.place.move.w === o.w && mode.place.move.i === o.i;
@@ -459,6 +494,8 @@
     // ---------- pogađanje (što je pod prstom) ----------
     function hitAt(sx, sy) {
       const [wx, wy] = toWorld(sx, sy);
+      const w = farm.wild;
+      if (w && !ro && nowFn() < w.u) { const [cx, cy] = iso(w.x + 0.5, w.y + 0.5); if (Math.abs(wx - cx) < 24 && wy > cy - 60 && wy < cy + 10) return { wild: w }; }
       const objs = F.objects(farm).sort((a, b) => (b.x + b.sw + b.y + b.sh) - (a.x + a.sw + a.y + a.sh) || b.x - a.x);
       // visoki komadi (stabla, zgrade, kuća, životinje) – i po svom obrisu, ne samo po pločici
       for (const o of objs) {

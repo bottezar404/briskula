@@ -112,7 +112,20 @@
     fenjer: { n: 'Fenjer', e: '🏮', lv: 6, c: 90 },
     bunar: { n: 'Bunar', e: '⛲', lv: 8, c: 250 },
     palma: { n: 'Palma', e: '🌴', lv: 10, c: 300 },
+    // zaštita od nepodopština susjeda (g = koju nepodopštinu tjera)
+    strasilo: { n: 'Strašilo', e: '🎩', lv: 5, c: 120, g: 'vrane' },
+    pas: { n: 'Pas čuvar', e: '🐕', lv: 6, c: 300, g: 'vepar' },
+    gromobran: { n: 'Gromobran', e: '⚡', lv: 8, c: 400, g: 'oluja' },
   };
+  // ---------- nepodopštine: napad na susjedovo imanje za novčiće ----------
+  // kill = koliko usjeva uništi; bld = pokvari radionicu (treba je popraviti); zaštita (ukras g) ih otjera s GUARD šansom
+  const RAIDS = {
+    vrane: { n: 'Jato vrana', e: '🐦', lv: 5, c: 60, kill: 2, txt: 'pozoba usjeve' },
+    vepar: { n: 'Divlji vepar', e: '🐗', lv: 7, c: 150, kill: 4, txt: 'prerije polja' },
+    oluja: { n: 'Oluja', e: '⛈️', lv: 9, c: 250, bld: 1, txt: 'pokvari radionicu' },
+  };
+  const RAID = { minLv: 5, perDay: 3, hitDay: 2, shield: 3 * 60 * 60 * 1000, guard: 0.75 };
+  const repairCost = k => Math.round(BUILDINGS[k].c * 0.2);
   const DECO_MAX = 120;
   const LAND = { start: 12, step: 2, max: 24 };
   const landCost = n => Math.round(400 * Math.pow(1.8, (n - LAND.start) / LAND.step));
@@ -156,7 +169,7 @@
   // propadanje: zreli usjev čeka barem 12 sati (ili 3 × vrijeme rasta), pa uvene
   const wiltMs = k => Math.max(12 * H, 3 * cropMs(k));
   const readyAt = p => p.t + cropMs(p.c) * (p.w ? 1 - WATER : 1);
-  const plotState = (p, now) => !p || !p.c ? 'empty' : now < readyAt(p) ? 'grow' : now < readyAt(p) + wiltMs(p.c) ? 'ready' : 'wilt';
+  const plotState = (p, now) => p && p.r ? 'ruin' : !p || !p.c ? 'empty' : now < readyAt(p) ? 'grow' : now < readyAt(p) + wiltMs(p.c) ? 'ready' : 'wilt';
   const treeReady = tr => tr.t + TREES[tr.k].h * H;
   const penReady = pn => { const a = ANIMALS[pn.k]; return a.f && !pn.t ? 0 : pn.t + a.m * MIN; }; // 0 = gladna
   // koliko mjesta smiješ imati na razini L
@@ -298,7 +311,7 @@
         const cr = CROPS[a.c];
         if (!cr) return { err: 'Nepoznat usjev.' };
         if (cr.lv > L) return { err: `${ITEMS[a.c].n} se otključava na razini ${cr.lv}.` };
-        const list = idxs(a.i).filter(i => f.plots[i] && !f.plots[i].c);
+        const list = idxs(a.i).filter(i => f.plots[i] && !f.plots[i].c && !f.plots[i].r);
         if (!list.length) return { err: 'Nema praznog polja.' };
         let n = 0;
         for (const i of list) { if (f.c < cr.c) break; f.c -= cr.c; f.plots[i] = { c: a.c, t: now }; n++; }
@@ -323,6 +336,7 @@
       }
       case 'clear': {
         const i = Math.floor(+a.i), p = f.plots[i];
+        if (p && p.r) { f.plots[i] = {}; return done('Polje je opet uređeno. 🧹'); }
         if (!p || !p.c) return { err: 'Polje je već prazno.' };
         f.plots[i] = {};
         return done(plotState(p, now) === 'wilt' ? null : 'Usjev je iskopan.');
@@ -460,6 +474,7 @@
         if (!r) return { err: 'Nepoznat recept.' };
         const b = f.bld[r.b];
         if (!b) return { err: `Prvo izgradi: ${BUILDINGS[r.b].n}.` };
+        if (b.br) return { err: `${BUILDINGS[r.b].n} je oštećen/a u oluji. Prvo popravi.` };
         if (r.lv > L) return { err: `${ITEMS[a.r].n} se otključava na razini ${r.lv}.` };
         if (b.q.length >= QMAX) return { err: 'Red je pun, pričekaj da se nešto napravi.' };
         if (!has(f, r.in)) return { err: `Treba ${fmtNeed(r.in)}.` };
@@ -472,7 +487,7 @@
         const got = {}; let full = false;
         const keys = a.b === 'all' ? Object.keys(f.bld) : [a.b];
         for (const k of keys) {
-          const b = f.bld[k]; if (!b) continue;
+          const b = f.bld[k]; if (!b || b.br) continue;
           while (b.q.length && now >= b.q[0].e) {
             const r = RECIPES[b.q[0].r];
             if (invCount(f) + r.y > f.cap) { full = true; break; }
@@ -481,6 +496,14 @@
         }
         if (!Object.keys(got).length) return { err: full ? 'Spremište je puno!' : 'Još ništa nije gotovo.' };
         return done(full ? 'Spremište je puno, ostatak čeka u radionici.' : null, got);
+      }
+      case 'repair': {
+        const b = f.bld[a.b];
+        if (!b || !b.br) return { err: 'Ništa za popraviti.' };
+        const c = repairCost(a.b);
+        if (f.c < c) return { err: `Popravak košta ${c} 🪙.` };
+        f.c -= c; delete b.br;
+        return done(`🔨 ${BUILDINGS[a.b].n} je popravljen/a.`);
       }
       case 'sell': {
         const it = String(a.it), n = Math.floor(+a.n);
@@ -553,6 +576,44 @@
     if (last && last.n === e.n && last.a === e.a && e.t - last.t < 6 * H) { last.k += e.k; last.t = e.t; }
     else { f.log.push(e); if (f.log.length > LOG_MAX) f.log.splice(0, f.log.length - LOG_MAX); }
   }
+  /** može li att (id aid) danas napraviti nepodopštinu susjedu vic (id vid)? vraća razlog ili null */
+  function raidCheck(vic, vid, att, aid, now, day) {
+    if (aid === vid) return 'Sebi ne možeš.';
+    if (att.lv < RAID.minLv) return `Nepodopštine se otključavaju na razini ${RAID.minLv}.`;
+    if (vic.lv < RAID.minLv) return `Susjed je još početnik (razina ${vic.lv}). Pusti ga da naraste do razine ${RAID.minLv}.`;
+    const r = att.raid && att.raid.d === day ? att.raid : { to: [] };
+    if (r.to.includes(vid)) return 'Ovom susjedu si danas već napravio/la nepodopštinu.';
+    if (r.to.length >= RAID.perDay) return `Danas si napravio/la dosta nepodopština (${RAID.perDay}). Dođi sutra.`;
+    const h = vic.hit && vic.hit.d === day ? vic.hit : { n: 0 };
+    if (h.n >= RAID.hitDay) return 'Ovaj susjed je danas već dovoljno stradao.';
+    if (vic.hit && now - vic.hit.at < RAID.shield) return 'Susjed se još oporavlja od zadnje nepodopštine. Pokušaj za koji sat.';
+    return null;
+  }
+  /** nepodopština: vraća { err } ili { ok, blocked, n, guard } (n = koliko je uništeno) */
+  function raid(vic, vid, att, aid, aname, k, now, day, rnd) {
+    rnd = rnd || Math.random;
+    const R = RAIDS[k];
+    if (!R) return { err: 'Nepoznato.' };
+    const why = raidCheck(vic, vid, att, aid, now, day);
+    if (why) return { err: why };
+    if (att.lv < R.lv) return { err: `${R.n} se otključava na razini ${R.lv}.` };
+    if (att.c < R.c) return { err: `Za to treba ${R.c} 🪙.` };
+    const targets = R.bld ? Object.keys(vic.bld).filter(b => !vic.bld[b].br) : vic.plots.map((p, i) => i).filter(i => { const s = plotState(vic.plots[i], now); return s === 'grow' || s === 'ready'; });
+    if (!targets.length) return { err: R.bld ? 'Susjed nema radionicu koju bi oluja pokvarila.' : 'Kod susjeda sad ništa ne raste.' };
+    att.c -= R.c;
+    if (!att.raid || att.raid.d !== day) att.raid = { d: day, to: [] };
+    att.raid.to.push(vid);
+    vic.hit = { d: day, n: (vic.hit && vic.hit.d === day ? vic.hit.n : 0) + 1, at: now };
+    const guard = Object.keys(DECOS).find(g => DECOS[g].g === k && vic.pos.d.some(d => d[0] === g));
+    const push = e => { vic.log.push(e); if (vic.log.length > LOG_MAX) vic.log.splice(0, vic.log.length - LOG_MAX); };
+    if (guard && rnd() < RAID.guard) { push({ t: now, n: aname, a: 'b', x: k, k: 0 }); return { ok: true, blocked: true, n: 0, guard }; }
+    for (let i = targets.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [targets[i], targets[j]] = [targets[j], targets[i]]; }
+    const hit = targets.slice(0, R.bld || R.kill);
+    if (R.bld) for (const b of hit) vic.bld[b].br = 1;
+    else for (const i of hit) vic.plots[i] = { r: k === 'vepar' ? 'v' : 'c' };
+    push({ t: now, n: aname, a: 'x', x: k, k: hit.length, b: R.bld ? hit[0] : undefined });
+    return { ok: true, blocked: false, n: hit.length, b: R.bld ? hit[0] : null };
+  }
   /** dar: pošiljatelj šalje prijatelju jedan dar na dan (sadržaj bira server, ništa se ne uzima pošiljatelju) */
   function gift(from, fid, fname, to, tid, now, day, rnd) {
     rnd = rnd || Math.random;
@@ -576,7 +637,7 @@
   }
 
   const api = {
-    NAME, HOUSE, houseOf, houseUp, capOf, ITEMS, CROPS, TREES, ANIMALS, BUILDINGS, RECIPES, DECOS, DECO_MAX, LAND, SIZE, landCost, landLv, objects, fits, freeSpot, migrate, QMAX, LV_MAX, START, MAX, CAP_STEP, WATER, HELP_DAY, HELP_PAY, GIFT_RCV, BOX_MAX, ORDERS, LEVEL_DUK, MIN, H,
+    NAME, RAIDS, RAID, raid, raidCheck, repairCost, HOUSE, houseOf, houseUp, capOf, ITEMS, CROPS, TREES, ANIMALS, BUILDINGS, RECIPES, DECOS, DECO_MAX, LAND, SIZE, landCost, landLv, objects, fits, freeSpot, migrate, QMAX, LV_MAX, START, MAX, CAP_STEP, WATER, HELP_DAY, HELP_PAY, GIFT_RCV, BOX_MAX, ORDERS, LEVEL_DUK, MIN, H,
     xpAt, levelOf, cropMs, wiltMs, readyAt, plotState, treeReady, penReady, plotsMax, treesMax, pensMax, plotCost, treeSlotCost, penCost, capCost,
     invCount, has, fmtNeed, producible, newFarm, tick, act, bldJobs, helpLeft, waterable, water, gift, publicView, addXp,
   };

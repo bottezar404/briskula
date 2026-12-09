@@ -7,6 +7,7 @@
 // test/version.js provjerava da se broj slaže s package.json.
 (function () {
   const NOTES = [
+    { v: '2.23.0', d: '2026-12-09', t: 'Stancija: 😈 nepodopštine susjedima (vrane, vepar, oluja) i zaštita: strašilo, pas čuvar i gromobran.' },
     { v: '2.22.0', d: '2026-12-09', t: 'Stancija: 🍀 sreća (dupli urod, vrećice novčića) i nadogradnja kuće za dukate, sve do kaštela s kulom.' },
     { v: '2.21.1', d: '2026-12-09', t: 'Stancija: povrće raste otprilike trećinu brže, a kad mišem prijeđeš preko polja vidiš što raste i koliko je još ostalo.' },
     { v: '2.21.0', d: '2026-12-09', t: 'Stancija: 💬 pokazuje tko ti je pisao, Telegram javlja kad je nešto gotovo za skupljanje, a spremište je veće.' },

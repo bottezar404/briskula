@@ -155,6 +155,39 @@ const MIN = F.MIN;
   console.log('stancija: sreća i nadogradnja kuće ok');
 }
 
+// ---------- nepodopštine ----------
+{
+  const t = 1e12, d = '2026-12-09';
+  const mk = lv => { const f = F.newFarm(t - 10 * F.H); F.migrate(f); f.xp = F.xpAt(lv); f.lv = lv; f.c = 5000; f.plots.forEach((p, i) => { f.plots[i] = { c: 'psenica', t: t - 1000 }; }); return f; };
+  const a = mk(10), v = mk(6), nov = mk(3);
+  assert(/početnik/.test(F.raid(nov, 3, a, 1, 'Ana', 'vrane', t, d).err), 'početnici su zaštićeni');
+  assert(/razini/.test(F.raid(a, 1, mk(4), 2, 'B', 'vrane', t, d).err), 'napadač treba razinu 5');
+  const c0 = a.c, r = F.raid(v, 2, a, 1, 'Ana', 'vrane', t, d, () => 0.5);
+  assert(r.ok && !r.blocked && r.n === 2, 'vrane unište 2 polja'); assert.strictEqual(a.c, c0 - F.RAIDS.vrane.c);
+  assert.strictEqual(v.plots.filter(p => F.plotState(p, t) === 'ruin').length, 2);
+  assert(/već/.test(F.raid(v, 2, a, 1, 'Ana', 'vepar', t, d).err), 'jednom po susjedu na dan');
+  assert(/oporavlja/.test(F.raid(v, 2, mk(10), 5, 'C', 'vrane', t + 1000, d).err), 'zaštita nakon napada');
+  // uređivanje uništenog polja i sadnja
+  const ri = v.plots.findIndex(p => p.r);
+  assert(F.act(v, { type: 'plant', i: [ri], c: 'psenica' }, t).err, 'na uništeno se ne sadi');
+  assert(F.act(v, { type: 'clear', i: ri }, t).ok); assert(F.act(v, { type: 'plant', i: [ri], c: 'psenica' }, t).ok);
+  // strašilo otjera vrane (rnd < 0.75), novčići su potrošeni
+  const v2 = mk(6); v2.pos.d.push(['strasilo', 0, 0]);
+  const b = F.raid(v2, 6, mk(10), 7, 'D', 'vrane', t, d, () => 0.1);
+  assert(b.ok && b.blocked && v2.plots.every(p => !p.r)); assert.strictEqual(v2.log[v2.log.length - 1].a, 'b');
+  // oluja pokvari radionicu: ne radi dok se ne popravi
+  const v3 = mk(6); v3.bld.mlin = { q: [{ r: 'brasno', e: t - 1 }] }; v3.pos.b.mlin = [10, 10];
+  assert(F.raid(v3, 8, mk(10), 9, 'E', 'oluja', t, d, () => 0.5).ok); assert(v3.bld.mlin.br);
+  assert(F.act(v3, { type: 'takeOut', b: 'mlin' }, t).err); v3.inv.psenica = 3; assert(F.act(v3, { type: 'make', r: 'brasno' }, t).err);
+  const c3 = v3.c; assert(F.act(v3, { type: 'repair', b: 'mlin' }, t).ok); assert.strictEqual(v3.c, c3 - F.repairCost('mlin'));
+  assert(F.act(v3, { type: 'takeOut', b: 'mlin' }, t).ok, 'nakon popravka radi');
+  // dnevna granica napadača
+  const z = mk(10); let ok = 0;
+  for (let i = 0; i < 5; i++) if (F.raid(mk(6), 100 + i, z, 99, 'Z', 'vrane', t, d, () => 0.5).ok) ok++;
+  assert.strictEqual(ok, F.RAID.perDay);
+  console.log('stancija: nepodopštine, zaštita i popravci ok');
+}
+
 // ---------- Telegram obavijesti Stancije (bez pravog servera) ----------
 {
   const FS = require('../server/farma.js');
@@ -288,6 +321,10 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   a.send({ type: 'farmaAct', a: { type: 'house' } });
   const hs = await a.until(m => m.type === 'farma' && (m.err || m.msg));
   assert(hs.err, 'kuća s konobom traži razinu 4 (ili dukate)');
+  // nepodopština: početnik (razina < 5) ne može
+  a.send({ type: 'farmaRaid', id: idB, k: 'vrane' });
+  const rd = await a.until(m => m.type === 'farmaVisit' && m.err);
+  assert(/razini|početnik/.test(rd.err), rd.err);
   void accA;
   console.log('stancija na serveru: imanje, vrijeme, susjedi, darovi, razine i ljestvica ok');
   process.exit(0);

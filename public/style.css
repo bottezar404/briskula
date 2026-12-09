@@ -1556,6 +1556,8 @@ body.fm-on .chat { z-index: 60; } /* chat i poruke iznad Stancije */
 .fm-hov { position: absolute; z-index: 2; pointer-events: none; background: rgba(43,34,19,.9); color: #fff8e6; padding: 5px 10px; border-radius: 10px; font-size: 14px; white-space: nowrap; box-shadow: 0 2px 8px rgba(0,0,0,.3); }
 .fm-hov b { color: #f3d27a; }
 .fm-hov[hidden] { display: none; }
+.fm-broken { background: #fde3d6; border-radius: 12px; padding: 8px 10px; margin-bottom: 8px; }
+.fm-broken p { margin: 0 0 6px; }
 .fm-hst { display: flex; gap: 8px; margin: 4px 0 8px; }
 .fm-hst span { flex: 1; display: flex; flex-direction: column; align-items: center; background: #fffaf0; border-radius: 12px; padding: 8px 4px; }
 .fm-hst b { font-size: 18px; }

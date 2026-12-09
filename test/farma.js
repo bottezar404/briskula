@@ -133,6 +133,31 @@ const MIN = F.MIN;
   console.log('stancija: zalijevanje i darovi ok');
 }
 
+// ---------- Telegram obavijesti Stancije (bez pravog servera) ----------
+{
+  const FS = require('../server/farma.js');
+  const docs = new Map(), sent = [], users = { 1: { id: 1, uname: 'a' }, 2: { id: 2, uname: 'b' } };
+  let act = false, hour = 12;
+  const fm = FS.create({ store: { docs, get: k => docs.get(k), put: (k, v) => docs.set(k, v) }, ACC: { user: id => users[id] }, send() {}, toUser() {}, userRow: x => x, newImgs: () => ({}), day: () => '2026-12-09',
+    tg: { can: u => u.id === 1, active: () => act, send: (u, h) => sent.push([u.id, h]), hour: () => hour } });
+  const t0 = fm.now();
+  const mk = () => { const f = F.newFarm(t0 - 10 * F.H); F.migrate(f); f.plots[0] = { c: 'krumpir', t: t0 - F.cropMs('krumpir') - 1000 }; return f; };
+  docs.set('farma:1', mk()); docs.set('farma:2', mk());
+  docs.get('farma:1').tg = { s: t0 - 2 * F.H };
+  act = true; assert.strictEqual(fm.tgSweep(), 0, 'na stranici: ništa');
+  act = false; hour = 23; assert.strictEqual(fm.tgSweep(), 0, 'noću: ništa');
+  hour = 12; assert.strictEqual(fm.tgSweep(), 1, 'samo igrač s Telegramom');
+  assert(/Krumpir ×1/.test(sent[0][1]), sent[0][1]);
+  assert.strictEqual(fm.tgSweep(), 0, 'ne ponavlja odmah');
+  // sve gotovo prije zadnjeg posjeta: nema obavijesti
+  const f2 = mk(); f2.tg = { s: fm.now() }; docs.set('farma:1', f2);
+  assert.strictEqual(fm.tgSweep(), 0, 'već viđeno');
+  // starija imanja dobiju veće spremište
+  const old = F.newFarm(t0); old.cap = 150; old.capLv = 3; F.migrate(old);
+  assert.strictEqual(old.cap, F.START.cap + 3 * F.CAP_STEP);
+  console.log('stancija: telegram obavijesti i veće spremište ok');
+}
+
 // ---------- server ----------
 const WebSocket = require('ws');
 const server = require('../server/index.js');

@@ -21,7 +21,7 @@ const T0 = Date.now();
 const now = () => SCALE === 1 ? Date.now() : Math.round(T0 + (Date.now() - T0) * SCALE);
 const MSGS = new Set(['farmaOpen', 'farmaAct', 'farmaFriends', 'farmaVisit', 'farmaWater', 'farmaGift', 'farmaTop']);
 
-function create({ store, ACC, send, toUser, userRow, newImgs, day }) {
+function create({ store, ACC, send, toUser, userRow, newImgs, day, tg }) {
   const key = uid => 'farma:' + uid;
   const get = uid => store.get(key(uid)) || null;
   const save = (uid, f) => store.put(key(uid), f);
@@ -36,7 +36,7 @@ function create({ store, ACC, send, toUser, userRow, newImgs, day }) {
   // poruka s mojim imanjem (sve osim polja help/gift koja služe samo serveru)
   function view(uid, f, extra) {
     const d = day();
-    const { help, gift, ...rest } = f;
+    const { help, gift, tg: _tg, ...rest } = f;
     return Object.assign({ type: 'farma', f: rest, now: now(), giftsToday: gift && gift.d === d ? gift.to.length : 0 }, extra || {});
   }
   function levelReward(u, f, lvUp) {
@@ -91,7 +91,7 @@ function create({ store, ACC, send, toUser, userRow, newImgs, day }) {
     const err = msg => send(ws, { type: 'farmaErr', msg });
     switch (m.type) {
       case 'farmaOpen': {
-        const f = mine(u.id); F.tick(f, now()); save(u.id, f);
+        const f = mine(u.id); F.tick(f, now()); seen(f); save(u.id, f);
         send(ws, view(u.id, f));
         return true;
       }
@@ -102,7 +102,7 @@ function create({ store, ACC, send, toUser, userRow, newImgs, day }) {
         const res = F.act(f, a, t);
         if (res.err) { send(ws, view(u.id, f, { err: res.err })); return true; }
         F.tick(f, t);
-        save(u.id, f);
+        seen(f); save(u.id, f);
         const lv = levelReward(u, f, res.lvUp);
         // isto stanje i na drugim uređajima istog igrača
         toUser(u.id, view(u.id, f, { msg: [lv, res.msg].filter(Boolean).join(' ') || null, got: res.got || null, lvUp: res.lvUp || 0 }));
@@ -146,6 +146,56 @@ function create({ store, ACC, send, toUser, userRow, newImgs, day }) {
     return true;
   }
 
+  // ---------- Telegram: "gotovo je, dođi skupiti" ----------
+  // f.tg = { s: zadnji put na imanju, a: zadnja obavijest }. Javlja se samo za ono što je postalo gotovo nakon
+  // zadnjeg posjeta i zadnje obavijesti, najviše jednom u TG_GAP, i ne noću (22–8 h po Zagrebu).
+  const TG_GAP = 2 * 60 * 60 * 1000;
+  const seen = f => { (f.tg || (f.tg = {})).s = now(); };
+  // sve što je sad spremno: [{ e, n, at }] (at = kad je postalo spremno)
+  function readyItems(f, t) {
+    const out = [];
+    f.plots.forEach(p => { if (F.plotState(p, t) === 'ready') out.push({ k: 'p', it: F.CROPS[p.c].it || p.c, at: F.readyAt(p) }); });
+    f.trees.forEach(x => { if (x && t >= F.treeReady(x)) out.push({ k: 't', at: F.treeReady(x) }); });
+    f.pens.forEach(x => { const r = x && F.penReady(x); if (r && t >= r) out.push({ k: 'a', at: r }); });
+    for (const b in f.bld) f.bld[b].q.forEach(j => { if (t >= j.e) out.push({ k: 'b', at: j.e }); });
+    return out;
+  }
+  const hourZg = () => { try { return +new Date().toLocaleString('en-GB', { timeZone: 'Europe/Zagreb', hour: '2-digit', hour12: false }) % 24; } catch { return new Date().getUTCHours() + 1; } };
+  function tgText(items) {
+    const crops = {};
+    let tr = 0, an = 0, bl = 0;
+    for (const x of items) if (x.k === 'p') crops[x.it] = (crops[x.it] || 0) + 1; else if (x.k === 't') tr++; else if (x.k === 'a') an++; else bl++;
+    const lines = [];
+    const cs = Object.keys(crops).map(k => { const I = F.ITEMS[k] || { e: '🌱', n: k }; return `${I.e} ${I.n} ×${crops[k]}`; });
+    if (cs.length) lines.push('Zrelo za berbu: ' + cs.join(', '));
+    if (tr) lines.push(`🌳 Plodovi na stablima: ${tr}`);
+    if (an) lines.push(`🐄 Životinje imaju što dati: ${an}`);
+    if (bl) lines.push(`🏭 Gotovo u radionicama: ${bl}`);
+    return '🌾 <b>Stancija</b>: nešto je gotovo i čeka da ga skupiš!\n' + lines.join('\n');
+  }
+  /** jednom u minuti (server/index.js): obavijesti na Telegram; vraća broj poslanih */
+  function tgSweep() {
+    if (!tg || !tg.can) return 0;
+    const t = now(), h = tg.hour ? tg.hour() : hourZg();
+    if (h >= 22 || h < 8) return 0;
+    let sent = 0;
+    for (const [k, f] of store.docs) {
+      if (!k.startsWith('farma:') || !f || !f.plots) continue;
+      const uid = +k.slice(6), u = ACC.user(uid);
+      if (!u || !tg.can(u) || tg.active(uid)) continue;
+      const st = f.tg || {};
+      if (st.a && t - st.a < TG_GAP) continue;
+      const since = Math.max(st.s || 0, st.a || 0);
+      const items = readyItems(f, t);
+      if (!items.some(x => x.at > since)) continue;
+      f.tg = Object.assign({}, st, { a: t });
+      save(uid, f);
+      tg.send(u, tgText(items));
+      sent++;
+    }
+    return sent;
+  }
+
   /** kratki sažetak za izbornik i profil */
   function summary(uid) {
     const f = get(uid);
@@ -158,7 +208,7 @@ function create({ store, ACC, send, toUser, userRow, newImgs, day }) {
     return { lv: f.lv, xp: f.xp, c: f.c, ready, box: f.box.length, h: f.st.h, o: f.st.o };
   }
 
-  return { message, summary, MSGS, get, now };
+  return { message, summary, tgSweep, readyItems, MSGS, get, now };
 }
 
 module.exports = { create, MSGS };

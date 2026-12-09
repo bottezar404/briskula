@@ -105,7 +105,7 @@ async function tgCall(f, from, what) {
   n0 = calls.length;
   await tgMsg(CHAT, '/start ' + code);
   const lb = await b.until(m => m.type === 'account' && m.tg && m.tg.on);
-  assert.deepStrictEqual(lb.tg, { avail: true, on: true, name: '@bruno_tg', dm: true, inv: true });
+  assert.deepStrictEqual(lb.tg, { avail: true, on: true, name: '@bruno_tg', dm: true, inv: true, fm: true });
   assert.match((await tgCall(x => x.method === 'sendMessage', n0, 'povezano')).params.text, /Povezano s računom <b>bruno_/);
   await a.until(m => m.type === 'account' && m.friends.some(f => f.id === idB && f.tg === true), 'prijatelj vidi da ga se može pozvati');
   // isti kod ne radi dvaput

@@ -118,9 +118,10 @@
   const landLv = n => 2 + 3 * ((n - LAND.start) / LAND.step); // za sljedeće proširenje treba razina
   const QMAX = 3;
   const LV_MAX = 30;
-  const START = { c: 150, plots: 6, trees: 2, pens: 2, cap: 60 };
+  const START = { c: 150, plots: 6, trees: 2, pens: 2, cap: 100 };
   const MAX = { plots: 40, trees: 16, pens: 16, capLv: 20 };
-  const CAP_STEP = 30;
+  const CAP_STEP = 40;
+  const capOf = lv => START.cap + lv * CAP_STEP; // v2.21: veće spremište (prije 60 + 30 po proširenju)
   const WATER = 0.25;        // susjed zalije: usjev raste 25 % brže
   const HELP_DAY = 5;        // koliko polja jedan susjed smije zaliti jednom imanju na dan
   const HELP_PAY = { c: 3, xp: 1 }; // nagrada susjedu za svako zalijevanje
@@ -195,7 +196,9 @@
   }
   /** imanja iz prve verzije (bez karte) dobiju raspored; vraća true ako je nešto promijenjeno */
   function migrate(f) {
-    if (f.pos && f.land) return false;
+    let ch = false;
+    if (f.cap < capOf(f.capLv || 0)) { f.cap = capOf(f.capLv || 0); ch = true; } // starija imanja dobiju veće spremište
+    if (f.pos && f.land) return ch;
     f.land = LAND.start;
     f.trees = (f.trees || []).filter(Boolean);
     f.pens = (f.pens || []).filter(Boolean);

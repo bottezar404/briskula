@@ -1553,6 +1553,8 @@ body.fm-on .chat { z-index: 60; } /* chat i poruke iznad Stancije */
 .fm-chat { position: relative; }
 .fm-cb { position: absolute; top: -4px; right: -4px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--red); color: #fff; font: 800 11px/18px system-ui, sans-serif; font-style: normal; text-align: center; box-shadow: 0 0 0 2px #335a22; }
 .fm-cb[hidden] { display: none; }
+.fm-unr { margin-left: auto; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px; background: var(--red); color: #fff; font: 800 12px/22px system-ui, sans-serif; font-style: normal; text-align: center; }
+.fm-oav { flex: 0 0 auto; display: flex; }
 @media (min-width: 900px) and (min-height: 520px) { body.fm-on.chat-open .fm { right: 360px; } }
 /* mobitel: u Stanciji chat je niži pa se gornji dio imanja i dalje vidi */
 @media (max-width: 899px), (max-height: 519px) { body.fm-on .chat.dm, body.fm-on .chat.lobby-chat { height: min(52vh, 440px); height: min(52dvh, 440px); } }

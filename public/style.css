@@ -1756,3 +1756,13 @@ body.fm-on .sf-tab, body.fm-on #sideF { display: none; }
   .fm-wl { flex-direction: column; align-items: flex-start; }
   .fm-world .fm-seed small { display: none; }
 }
+.fm-left { font-size: 16px; margin: 4px 0 8px; }
+.fm-cd { font-variant-numeric: tabular-nums; }
+.fm-pbar { height: 8px; border-radius: 4px; background: rgba(0,0,0,.12); overflow: hidden; margin-bottom: 8px; }
+.fm-pbar i { display: block; height: 100%; background: linear-gradient(90deg, #7fb04a, #b6dc6e); }
+.fm-ord.wait .fm-cd { font-size: 13px; }
+@media (max-width: 600px) {
+  .fm-world .fm-wb, .fm-world .fm-seed { font-size: 13px; padding: 6px 9px; }
+  .fm-zb { width: 32px; height: 32px; font-size: 16px; }
+  .fm-wtip { font-size: 13px; }
+}

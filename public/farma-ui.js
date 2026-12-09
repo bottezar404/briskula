@@ -102,7 +102,7 @@
     function narudzbeHtml() {
       const t = nowS();
       return `<section class="fm-sec">${secH('📋 Narudžbe', '<span class="muted">isplati se više nego prodaja</span>')}<div class="fm-ords">${f.ord.map(o => {
-        if (!o.need) return `<div class="fm-ord wait"><span class="fm-oi">🚚</span><div><b>Nova narudžba stiže</b><small class="fm-tm" data-e="${o.wait}">${fmtLeft(o.wait - t)}</small></div></div>`;
+        if (!o.need) return `<div class="fm-ord wait"><span class="fm-oi">🚚</span><div><b>Nova narudžba stiže</b><small class="fm-cd" ${o.wait > t ? `data-e="${o.wait}"` : ''}>${o.wait > t ? 'za ' + fmtLeft(o.wait - t) : 'upravo stiže…'}</small></div></div>`;
         const [who, ic] = BUYERS[o.id % BUYERS.length], ok = F.has(f, o.need);
         return `<div class="fm-ord${ok ? ' ok' : ''}"><div class="fm-oh"><span class="fm-oi">${ic}</span><b>${who}</b></div>
           <div class="fm-oneed">${Object.keys(o.need).map(it => { const have = f.inv[it] || 0; return `<span class="${have >= o.need[it] ? 'have' : ''}"><i>${I[it].e}</i><small>${Math.min(have, o.need[it])}/${o.need[it]}</small></span>`; }).join('')}</div>
@@ -127,7 +127,7 @@
     }
 
     // ---------- svijet (karta imanja) ----------
-    let place = null, edit = false, lastCnt = '', sheetAt = 0;
+    let place = null, edit = false, lastCnt = '', sheetAt = 0, syncAt = 0;
     let tipSeen = (() => { try { return !!localStorage.getItem('brk_fmTip'); } catch { return false; } })();
     const world = window.FarmaWorld.create($('.fm-world'), { onTap });
     const wFarm = () => visit ? visit.f : f;
@@ -268,12 +268,13 @@
         const end = o.w === 't' ? F.treeReady(x) : F.penReady(x);
         title = D.e + ' ' + D.n;
         list = `<p class="muted">${o.w === 't' ? `Daje ${D.y} × ${I[D.it].e} ${I[D.it].n} svakih ${D.h} h. Plodovi ne propadaju.` : `${D.f ? 'Jede ' + F.fmtNeed(D.f) + ', a nakon ' : 'Svakih '}${fmtDur(D.m)} daje ${D.y} × ${I[D.it].e} ${I[D.it].n}.`}</p>
-          ${end ? `<p>⏱ Gotovo za <b class="fm-tm" data-e="${end}">${fmtLeft(end - nowS())}</b></p>` : ''}${moveBtns(o, o.w === 't' ? 'Iskrči' : 'Prodaj')}`;
+          ${!end ? `<p class="fm-left">🌾 Gladna je: dodirni je da je nahraniš (${F.fmtNeed(D.f)}).</p>` : nowS() >= end ? '<p class="fm-left">✨ Gotovo je! Dodirni da skupiš.</p>' : `<p class="fm-left">⏱ Gotovo za <b class="fm-cd" data-e="${end}">${fmtLeft(end - nowS())}</b></p>`}${moveBtns(o, o.w === 't' ? 'Iskrči' : 'Prodaj')}`;
       } else if (sheet.k === 'grow') {
         const p = f.plots[sheet.i];
         if (!p || !p.c) return '';
         title = I[p.c].e + ' ' + I[p.c].n;
-        list = `<p>⏱ Zrelo za <b class="fm-tm" data-e="${F.readyAt(p)}">${fmtLeft(F.readyAt(p) - nowS())}</b></p><p class="muted">${p.w ? '💧 Susjed je zalio ovo polje.' : 'Susjedi ga mogu zaliti da brže raste.'}</p><div class="fm-row"><button class="ghost" data-a="move" style="flex:1">✋ Premjesti</button><button class="ghost" data-a="clear" style="flex:1">⛏ Iskopaj</button></div>`;
+        const ra = F.readyAt(p), ripe = nowS() >= ra;
+        list = `<p class="fm-left">${ripe ? '✨ Zrelo je! Dodirni polje da ubereš.' : `⏱ Zrelo za <b class="fm-cd" data-e="${ra}">${fmtLeft(ra - nowS())}</b>`}</p><div class="fm-pbar"><i style="width:${Math.round(100 * Math.min(1, (nowS() - p.t) / (ra - p.t)))}%"></i></div><p class="muted">${p.w ? '💧 Susjed je zalio ovo polje.' : 'Susjedi ga mogu zaliti da brže raste.'}</p><div class="fm-row"><button class="ghost" data-a="move" style="flex:1">✋ Premjesti</button><button class="ghost" data-a="clear" style="flex:1">⛏ Iskopaj</button></div>`;
       } else if (sheet.k === 'edit') {
         const o = sheet.o, [e, n] = objLabel(o);
         title = e + ' ' + n;
@@ -373,12 +374,13 @@
       wrap.querySelectorAll('[data-e]').forEach(el => {
         const e = +el.dataset.e, s = +el.dataset.s;
         if (t >= e) { cross = true; return; }
-        const tm = el.matches('.fm-tm') ? el : el.querySelector('.fm-tm'); if (tm) tm.textContent = fmtLeft(e - t);
+        const tm = el.matches('.fm-tm, .fm-cd') ? el : el.querySelector('.fm-tm, .fm-cd'); if (tm) tm.textContent = (el.closest('.fm-ord') ? 'za ' : '') + fmtLeft(e - t);
         const pb = el.querySelector('.fm-pb i'); if (pb && s) pb.style.width = Math.round(100 * (t - s) / (e - s)) + '%';
         const cr = el.querySelector('.fm-crop'); if (cr && s && el.matches('.fm-plot')) { const pr = (t - s) / (e - s); cr.style.setProperty('--g', (0.35 + 0.65 * pr).toFixed(2)); }
       });
-      if (cross && !sheet) render(true);
-      else if (cross) { renderTabs(); if (tab === 'imanje' || visit) renderWorldBar(); }
+      if (cross) render(true);
+      // narudžbe (i sve ostalo što ovisi o vremenu) zna samo server: kad nova narudžba treba stići, pitaj ga
+      if (f.ord.some(o => !o.need && o.wait <= t) && Date.now() - syncAt > 4000) { syncAt = Date.now(); opts.send({ type: 'farmaOpen' }); }
       if (tab === 'imanje' && !visit && f && !place) { const k = JSON.stringify(counts(t)); if (k !== lastCnt) { lastCnt = k; renderWorldBar(); renderTabs(); } }
     }, 1000);
 

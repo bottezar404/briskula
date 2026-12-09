@@ -64,8 +64,12 @@
       el.innerHTML = `<button class="fm-ib" data-a="${visit ? 'home' : 'exit'}" aria-label="Natrag">←</button>
         <div class="fm-ttl"><b>${visit ? '🏡 ' + esc(visit.name) : '🌾 ' + F.NAME}</b>
           <div class="fm-lv"><span class="fm-lvb">${visit ? visit.f.lv : f.lv}</span><span class="fm-xp"><i style="width:${visit ? 100 : pct}%"></i></span>${visit ? '' : `<small>${num(f.xp)} / ${f.lv >= F.LV_MAX ? 'max' : num(b)}</small>`}</div></div>
-        ${chatBtn()}<div class="fm-res"><span title="Novčići">🪙 <b>${num(f.c)}</b></span><span title="Spremište" class="${F.invCount(f) >= f.cap ? 'full' : ''}">📦 <b>${F.invCount(f)}</b>/${f.cap}</span></div>`;
+        ${musBtn()}${chatBtn()}<div class="fm-res"><span title="Novčići">🪙 <b>${num(f.c)}</b></span><span title="Spremište" class="${F.invCount(f) >= f.cap ? 'full' : ''}">📦 <b>${F.invCount(f)}</b>/${f.cap}</span></div>`;
     }
+    // 🔊 8-bitna glazba (public/farma-glazba.js)
+    const G = window.FarmaGlazba;
+    const musBtn = () => G ? `<button class="fm-ib fm-mus" data-a="mus" aria-label="${G.label()}" title="${G.label()} (klikni za promjenu)">${G.icon()}</button>` : '';
+    if (G) G.start();
     // 💬 chat: kod kuće grupni chat, u posjetu poruka susjedu (koristi postojeći chat aplikacije)
     function chatBtn() {
       if (!opts.chat) return '';
@@ -513,6 +517,7 @@
       if (d.a === 'zin') return world.zoomBy(1.25);
       if (d.a === 'zout') return world.zoomBy(0.8);
       if (d.a === 'zc') return world.center();
+      if (d.a === 'mus') { const v = G.cycle(); const b = wrap.querySelector('.fm-mus'); if (b) { b.textContent = G.icon(v); b.title = G.label(v); b.setAttribute('aria-label', G.label(v)); } return opts.toast(G.label(v)); }
       if (d.a === 'chat') { sheet = sheet && sheet.k === 'chat' ? null : { k: 'chat' }; return render(true); }
       if (d.a === 'lobby') { sheet = null; render(true); opts.chat(); return; }
       if (d.dm) { if (sheet && sheet.k === 'chat') { sheet = null; render(true); } opts.dm(+d.dm); return; }
@@ -624,7 +629,7 @@
     }
     function close() {
       if (closed) return;
-      closed = true; clearInterval(timer); world.destroy();
+      closed = true; clearInterval(timer); world.destroy(); if (G) G.stop();
       wrap.remove(); document.body.classList.remove('fm-on');
       opts.onExit();
     }

@@ -6,7 +6,7 @@
   const P = window.PokerEngine, PB = window.PokerBot, TR = window.Turnir;
   const CJ = window.CovjeceEngine, CB = window.CovjeceBot;
   const KV = window.KvizEngine, KVB = window.KvizBot, KVS = window.KvizSlike;
-  const SH = window.Shop, SK = window.Skakavac, GB = window.Galeb, ZM = window.Zmija, KZ = window.Krizaljka;
+  const SH = window.Shop, SK = window.Skakavac, GB = window.Galeb, ZM = window.Zmija, KZ = window.Krizaljka, FM = window.Farma;
   const SA = window.SahEngine, SAB = window.SahBot;
   const NZ = window.NizEngine, NZB = window.NizBot;
   const XO = window.XoEngine, XOB = window.XoBot;
@@ -28,13 +28,13 @@
   const LOW_NAME = 'Chi fa meno';
   const CJ_NAME = 'Čovječe ne ljuti se';
   const KV_NAME = 'Kviz ' + KV.NAME;
-  const KIND_NAMES = { briskula: 'Briškula', treseta: 'Trešeta', poker: 'Poker', turnir: 'Turnir', covjece: CJ_NAME, kviz: KV_NAME, sah: 'Šah', niz: 'Četiri u nizu', xo: 'Križić-kružić', ksp: 'Kamen, škare, papir', skok: SK.NAME, galeb: GB.NAME, zmija: ZM.NAME, kriz: 'Križaljka' };
+  const KIND_NAMES = { briskula: 'Briškula', treseta: 'Trešeta', poker: 'Poker', turnir: 'Turnir', covjece: CJ_NAME, kviz: KV_NAME, sah: 'Šah', niz: 'Četiri u nizu', xo: 'Križić-kružić', ksp: 'Kamen, škare, papir', skok: SK.NAME, galeb: GB.NAME, zmija: ZM.NAME, kriz: 'Križaljka', farma: FM.NAME };
   const KINDS = [['briskula', 'Briškula'], ['treseta', 'Trešeta'], ['poker', 'Poker'], ['turnir', 'Turnir'], ['covjece', 'Čovječe'], ['kviz', 'Kviz'], ['sah', 'Šah'], ['niz', '4 u nizu'], ['xo', 'Križić-kružić'], ['ksp', 'Kamen škare papir']];
-  // izbornik ima i Skakavca, Galeba, Zmiju i Križaljku (igre za jednog, nema sobe ni botova)
-  const MENU_KINDS = KINDS.concat([['skok', SK.NAME], ['galeb', GB.NAME], ['zmija', ZM.NAME], ['kriz', 'Križaljka']]);
+  // izbornik ima i Skakavca, Galeba, Zmiju, Križaljku i Stanciju (igre za jednog, nema sobe ni botova)
+  const MENU_KINDS = KINDS.concat([['skok', SK.NAME], ['galeb', GB.NAME], ['zmija', ZM.NAME], ['kriz', 'Križaljka'], ['farma', FM.NAME]]);
   // ikone za mrežu izbora igre
-  const KIND_ICON = { briskula: '🃏', treseta: '🎴', poker: '♠️', turnir: '🏆', covjece: '🎲', kviz: '🧠', sah: '♟️', niz: '🔴', xo: '❌', ksp: '✊', skok: '🦗', galeb: '🕊️', zmija: '🐍', kriz: '✏️' };
-  const soloMenu = k => k === 'skok' || k === 'galeb' || k === 'zmija' || k === 'kriz';
+  const KIND_ICON = { briskula: '🃏', treseta: '🎴', poker: '♠️', turnir: '🏆', covjece: '🎲', kviz: '🧠', sah: '♟️', niz: '🔴', xo: '❌', ksp: '✊', skok: '🦗', galeb: '🕊️', zmija: '🐍', kriz: '✏️', farma: '🌾' };
+  const soloMenu = k => k === 'skok' || k === 'galeb' || k === 'zmija' || k === 'kriz' || k === 'farma';
   const LOWS = [[0, 'Obično'], [1, LOW_NAME]];
   const kindLabel = (k, low) => (k === 'treseta' ? ' · Trešeta' : k === 'poker' ? ' · Poker' : k === 'covjece' ? ' · ' + CJ_NAME : k === 'kviz' ? ' · ' + KV_NAME : k === 'sah' ? ' · Šah' : k === 'niz' ? ' · Četiri u nizu' : k === 'xo' ? ' · Križić-kružić' : k === 'ksp' ? ' · Kamen, škare, papir' : '') + (low && hasLow(k) ? ' · ' + LOW_NAME : '');
   // naziv igre za prijatelje, pozive i sl., npr. "Trešeta · Chi fa meno"
@@ -476,6 +476,13 @@
         else if (m.type === 'watchEnd') { if (ctrl === this && room && room.spec) { room = null; chat.open = false; if (modal !== 'live') modal = null; render(); } if (m.msg) toast(m.msg, 3500); }
         else if (m.type === 'skokTop') { if (m.imgs) Object.assign(imgCache, m.imgs); skTop = m; skTopAt = Date.now(); skTopPaint(); }
         else if (m.type === 'kriz') krizOpen(m);
+        else if (m.type === 'farma' || m.type === 'farmaFriends' || m.type === 'farmaVisit' || m.type === 'farmaTop' || m.type === 'farmaErr') {
+          if (m.imgs) Object.assign(imgCache, m.imgs);
+          if (m.type === 'farma' && acc.user) { const f = m.f, fm = acc.user.fm || {}; acc.user.fm = Object.assign({}, fm, { lv: f.lv, xp: f.xp, c: f.c, box: f.box.length }); }
+          if (farmaRun) farmaRun.msg(m);
+          else if (m.note) toast(m.note, 4000);
+          else if (m.type === 'farmaErr') toast(m.msg);
+        }
         else if (m.type === 'krizChk' || m.type === 'krizHint' || m.type === 'krizWrong' || m.type === 'krizDone') { if (krizRun) krizRun.msg(m); if (m.type === 'krizDone') kzTopAt = 0; }
         else if (m.type === 'krizTop') { if (m.imgs) Object.assign(imgCache, m.imgs); kzTop[m.cat] = m; kzTopPaint(); }
         else if (m.type === 'galebTop') { if (m.imgs) Object.assign(imgCache, m.imgs); gbTop = m; gbTopAt = Date.now(); gbTopPaint(); }
@@ -1046,7 +1053,7 @@
   // ---------- prikaz ----------
   function render() {
     if (mustLogin()) { renderGate(); return; }
-    if (skokRun || galebRun || zmijaRun || krizRun) { /* Skakavac, Galeb, Zmija i Križaljka crtaju sami preko cijelog ekrana */ }
+    if (skokRun || galebRun || zmijaRun || krizRun || farmaRun) { /* Skakavac, Galeb, Zmija i Križaljka crtaju sami preko cijelog ekrana */ }
     else if (!room) { maybeWhatsNew(); renderMenu(); }
     else if (!room.game) renderLobby();
     else renderGame();
@@ -1077,6 +1084,7 @@
     skok: SK.NAME + ': skači s grančice na grančicu sve više prema nebu. Ekran se diže sve brže, a tko se zaleti i preskoči više katova odjednom, slaže kombo i dobiva puno više bodova.',
     galeb: GB.NAME + ': galeb leti iznad luke, a dodirom zamahne krilima. Proleti kroz procjep između jarbola brodova i tereta na dizalicama, hvataj ribe i ne diraj more. Što dalje letiš, to je brže.',
     zmija: ZM.NAME + ': zmija gmiže po livadi ograđenoj suhozidom i jede grozdove, a svaki grozd je produži. Smokva donosi dodatne bodove, ali brzo nestane. Ne udaraj u zid, kamenje ni u svoj rep. Što je zmija sitija, to je brža.',
+    farma: FM.NAME + ': tvoje imanje uz more. Sadi pšenicu, rajčice i lubenice, uzgajaj masline i lozu, drži kokoši, koze i pčele, a u mlinu, konobi i uljari radi kruh, vino i maslinovo ulje. Sve raste u stvarnom vremenu, i kad nisi tu. Ispunjavaj narudžbe, penji se po razinama i posjećuj imanja prijatelja.',
     kriz: 'Križaljka: svaki dan nova, ista za sve igrače. Upiši pojmove vodoravno i okomito što brže možeš i usporedi vrijeme s ostalima na dnevnoj ljestvici.',
     kviz: KV_NAME + ': kviz općeg znanja. Svi odgovaraju na ista pitanja u isto vrijeme, a tko točno odgovori brže, dobije više bodova. Tri runde po pet pitanja, u finalu dvostruki bodovi.',
     turnir: 'Turnir: tri igre zaredom, <b>briškula → trešeta → chi fa meno</b> (briškula u kojoj pobjeđuje tko skupi manje bodova). U svakoj igri dobiješ bod za svakog protivnika kojeg nadigraš; pobjeđuje tko na kraju ima najviše bodova. U četvero se sve tri igraju u parovima.',
@@ -1111,7 +1119,7 @@
         ${S.kind === 'treseta' && !S.naManje ? seg('akuze', AKUZE_OPTS, S.akuze) : ''}
         <p class="muted" style="margin:0">${kindDesc(S.kind, S.naManje)}</p>
       </div>
-      ${S.kind === 'skok' ? skokPanelHtml() : S.kind === 'galeb' ? galebPanelHtml() : S.kind === 'zmija' ? zmijaPanelHtml() : S.kind === 'kriz' ? krizPanelHtml() : `<div class="panel">
+      ${S.kind === 'skok' ? skokPanelHtml() : S.kind === 'galeb' ? galebPanelHtml() : S.kind === 'zmija' ? zmijaPanelHtml() : S.kind === 'kriz' ? krizPanelHtml() : S.kind === 'farma' ? farmaPanelHtml() : `<div class="panel">
         <h2>Igraj protiv botova</h2>
         ${seg('botMode', modeSeg(S.kind), modeOf(S.kind, S.botMode))}
         ${seg('botLevel', [['easy', 'Lako'], ['normal', 'Srednje'], ['hard', 'Teško']], S.botLevel)}
@@ -1156,6 +1164,7 @@
     else if (S.kind === 'galeb') { bindGalebPanel(needName); }
     else if (S.kind === 'zmija') { bindZmijaPanel(needName); }
     else if (S.kind === 'kriz') { bindKrizPanel(); }
+    else if (S.kind === 'farma') { bindFarmaPanel(); }
     else $app.querySelector('#playBots').onclick = () => {
       needName();
       const low = hasLow(S.kind) && !!S.naManje;
@@ -2879,6 +2888,37 @@
     renderSideF(); // ladica prijatelja se skriva tek kad igra već teče
   }
 
+  // ---------- Stancija (imanje; sve stanje i vrijeme su na serveru, vidi server/farma.js) ----------
+  let farmaRun = null;
+  function farmaPanelHtml() {
+    const k = acc.user && acc.user.fm;
+    return `<div class="panel sk-panel fm-panel">
+        <h2>🌾 ${FM.NAME}</h2>
+        <div class="sk-stats"><div><b>${k ? k.lv : 1}</b><small>razina</small></div><div><b>${k ? k.c.toLocaleString('hr-HR') : FM.START.c}</b><small>novčića</small></div><div><b>${k ? k.h || 0 : 0}</b><small>berbi</small></div></div>
+        ${k && k.ready ? `<p class="kz-status">✨ Na imanju te čeka ${k.ready} ${k.ready === 1 ? 'stvar' : 'stvari'} za ubrati ili skupiti.</p>` : ''}
+        ${k && k.box ? `<p class="kz-status">🎁 Susjedi su ti poslali ${k.box === 1 ? 'dar' : k.box + ' dara'}!</p>` : ''}
+        <button id="playFarma" style="width:100%">${k ? 'Na imanje' : 'Započni svoju stanciju'}</button>
+        <p class="muted sk-how">Usjevi rastu i kad nisi tu, pa svrati kad sazriju. Zreli urod čeka te barem 12 sati, a onda uvene. Novčići na imanju su samo za imanje, a za svaku novu razinu dobiješ ${FM.LEVEL_DUK} ${SH.cur(FM.LEVEL_DUK)}.</p>
+      </div>`;
+  }
+  function bindFarmaPanel() {
+    $app.querySelector('#playFarma').onclick = () => {
+      if (!loggedIn() || !net) return toast('Prijavi se za Stanciju.');
+      startFarma();
+    };
+  }
+  function startFarma() {
+    if (farmaRun || room) return;
+    modal = null;
+    renderSideF();
+    farmaRun = window.FarmaUI.open(document.body, {
+      send: x => net && net.send(x), toast, beep, sound: S.sound, myName: S.name,
+      friends: () => acc.friends.filter(f => f.status === 'ok'),
+      avatar: (who, cls) => avatar(who, cls),
+      onExit() { farmaRun = null; net && net.send({ type: 'account' }); render(); },
+    });
+  }
+
   // ---------- Križaljka (dnevna, ista za sve; rješenje zna samo server) ----------
   let krizRun = null, kzTopAt = 0, kzCat = 'day', kzWait = false;
   const kzTop = { day: null, all: null };
@@ -3612,7 +3652,7 @@
     return what + ' · ' + modeName(k, modeOf(k, S.onMode), true);
   }
   function renderSideF() {
-    const show = !room && !skokRun && !galebRun && !zmijaRun && !krizRun && loggedIn() && !window.BRK_OFFLINE && !modal && !(dm.with && friendById(dm.with)) && !lobbyShown();
+    const show = !room && !skokRun && !galebRun && !zmijaRun && !krizRun && !farmaRun && loggedIn() && !window.BRK_OFFLINE && !modal && !(dm.with && friendById(dm.with)) && !lobbyShown();
     document.body.classList.toggle('side-f', !!show);
     if (!show) { if (side.el) side.el.hidden = true; return; }
     if (!side.el) {
@@ -4000,7 +4040,7 @@
   // prozor se pokaže tek u izborniku (ne usred partije ni preko drugog prozora)
   function maybeWhatsNew() {
     if (room) { wnHold = false; return; }
-    if (wnHold || modal || skokRun || galebRun || zmijaRun || krizRun || !popupDue()) return;
+    if (wnHold || modal || skokRun || galebRun || zmijaRun || krizRun || farmaRun || !popupDue()) return;
     modal = 'whatsnew';
   }
   function whatsNewHtml() {
@@ -4231,7 +4271,7 @@
       const m = txt.match(/v:\s*'(\d+\.\d+\.\d+)'/);
       if (!m || verCmp(m[1], VER.VERSION) <= 0) return;
       const a = document.activeElement;
-      if (room || modal || skokRun || galebRun || zmijaRun || krizRun || (a && /^(INPUT|TEXTAREA)$/.test(a.tagName))) return; // kasnije, kad bude mirno
+      if (room || modal || skokRun || galebRun || zmijaRun || krizRun || farmaRun || (a && /^(INPUT|TEXTAREA)$/.test(a.tagName))) return; // kasnije, kad bude mirno
       try { if (sessionStorage.getItem('brk_reloadFor') === m[1]) return; sessionStorage.setItem('brk_reloadFor', m[1]); } catch { }
       // osvježi spremljene datoteke da se ne učita stara verzija iz predmemorije preglednika
       const files = [...document.scripts].map(x => x.getAttribute('src')).filter(Boolean).concat(['style.css', './']);

@@ -1,0 +1,454 @@
+/* Stancija – igra imanja (farme): katalog i pravila.
+ * Isti kod koristi server (sve radnje i vrijeme provjerava samo server) i preglednik (za prikaz: cijene, vremena, razine).
+ *
+ * Stanje imanja (spremljeno na serveru kao dokument farma:<uid>):
+ *  { v, c (novčići), xp, lv, cap (mjesta u spremištu), capLv,
+ *    plots: [{} | { c: usjev, t: kad je posađen, w: uid susjeda koji je zalio }],
+ *    trees: [null | { k, t: zadnja berba / sadnja }],
+ *    pens:  [null | { k, t: kad je nahranjena (0 = gladna) ili zadnje skupljanje za košnicu }],
+ *    bld:   { <zgrada>: { q: [{ r: recept, e: kad je gotovo }] } },
+ *    inv:   { <stvar>: broj },
+ *    ord:   [{ id, need: { stvar: n }, c, xp } | { id, wait: kad stiže nova }],
+ *    help:  { d, m: { <uid vlasnika>: koliko puta je danas zalio } },   (pomoć koju sam dao)
+ *    gift:  { d, to: [uid], rcv: n },   box: [{ f: ime, it, n }],   (darovi)
+ *    log:   [{ t, n: ime, a: 'w'|'g', k }],   st: { h, o, s }   (statistika: berbe, narudžbe, zarada od prodaje)
+ *  }
+ */
+(function (root) {
+  'use strict';
+  const NAME = 'Stancija';
+  const MIN = 60e3, H = 3600e3;
+
+  // ---------- stvari u spremištu (p = prodajna cijena) ----------
+  const ITEMS = {
+    psenica: { n: 'Pšenica', e: '🌾', p: 3 },
+    mrkva: { n: 'Mrkva', e: '🥕', p: 7 },
+    blitva: { n: 'Blitva', e: '🥬', p: 9 },
+    krumpir: { n: 'Krumpir', e: '🥔', p: 12 },
+    rajcica: { n: 'Rajčica', e: '🍅', p: 13 },
+    kukuruz: { n: 'Kukuruz', e: '🌽', p: 16 },
+    paprika: { n: 'Paprika', e: '🫑', p: 21 },
+    jagoda: { n: 'Jagode', e: '🍓', p: 19 },
+    buca: { n: 'Buča', e: '🎃', p: 62 },
+    lubenica: { n: 'Lubenica', e: '🍉', p: 100 },
+    grozde: { n: 'Grožđe', e: '🍇', p: 12 },
+    masline: { n: 'Masline', e: '🫒', p: 14 },
+    limun: { n: 'Limun', e: '🍋', p: 17 },
+    narance: { n: 'Naranče', e: '🍊', p: 20 },
+    jaje: { n: 'Jaja', e: '🥚', p: 7 },
+    mlijeko: { n: 'Mlijeko', e: '🥛', p: 15 },
+    vuna: { n: 'Vuna', e: '🧶', p: 40 },
+    med: { n: 'Med', e: '🍯', p: 30 },
+    brasno: { n: 'Brašno', e: '🥣', p: 13 },
+    kruh: { n: 'Kruh', e: '🍞', p: 52 },
+    fritule: { n: 'Fritule', e: '🍩', p: 78 },
+    marmelada: { n: 'Pekmez', e: '🫙', p: 105 },
+    sir: { n: 'Sir', e: '🧀', p: 72 },
+    vino: { n: 'Vino', e: '🍷', p: 105 },
+    ulje: { n: 'Maslinovo ulje', e: '🫗', p: 120 },
+    dzemper: { n: 'Vuneni džemper', e: '🧥', p: 135 },
+  };
+
+  // ---------- usjevi na poljima: lv = od koje razine, c = cijena sjemena, m = minute rasta, y = koliko se ubere ----------
+  const CROPS = {
+    psenica: { lv: 1, c: 4, m: 2, y: 2, xp: 1 },
+    mrkva: { lv: 1, c: 8, m: 5, y: 2, xp: 2 },
+    blitva: { lv: 2, c: 11, m: 10, y: 2, xp: 2 },
+    krumpir: { lv: 3, c: 15, m: 20, y: 2, xp: 3 },
+    rajcica: { lv: 4, c: 22, m: 30, y: 3, xp: 4 },
+    kukuruz: { lv: 5, c: 28, m: 45, y: 3, xp: 5 },
+    paprika: { lv: 6, c: 38, m: 60, y: 3, xp: 6 },
+    jagoda: { lv: 7, c: 45, m: 90, y: 4, xp: 7 },
+    buca: { lv: 9, c: 70, m: 180, y: 2, xp: 10 },
+    lubenica: { lv: 11, c: 100, m: 360, y: 2, xp: 14 },
+  };
+  // ---------- voćnjak: stabla daju plod svakih h sati (i ne propadaju) ----------
+  const TREES = {
+    loza: { n: 'Vinova loza', e: '🍇', lv: 4, c: 150, h: 2, it: 'grozde', y: 3, xp: 4 },
+    maslina: { n: 'Maslina', e: '🫒', lv: 6, c: 300, h: 4, it: 'masline', y: 4, xp: 6 },
+    limun: { n: 'Limun', e: '🍋', lv: 8, c: 400, h: 3, it: 'limun', y: 3, xp: 6 },
+    naranca: { n: 'Naranča', e: '🍊', lv: 12, c: 550, h: 5, it: 'narance', y: 4, xp: 7 },
+  };
+  // ---------- štala: životinja pojede hranu (f), pa nakon m minuta da proizvod (it × y); košnica ne treba hranu ----------
+  const ANIMALS = {
+    kokos: { n: 'Kokoš', e: '🐔', lv: 2, c: 60, f: { psenica: 2 }, m: 20, it: 'jaje', y: 2, xp: 2 },
+    koza: { n: 'Koza', e: '🐐', lv: 5, c: 250, f: { mrkva: 2 }, m: 60, it: 'mlijeko', y: 2, xp: 4 },
+    kosnica: { n: 'Košnica', e: '🐝', lv: 6, c: 350, f: null, m: 180, it: 'med', y: 2, xp: 5 },
+    ovca: { n: 'Ovca', e: '🐑', lv: 7, c: 400, f: { kukuruz: 2 }, m: 120, it: 'vuna', y: 1, xp: 6 },
+    krava: { n: 'Krava', e: '🐄', lv: 10, c: 700, f: { kukuruz: 3 }, m: 150, it: 'mlijeko', y: 5, xp: 8 },
+  };
+  // ---------- radionice: svaka ima recepte; posao ide u red (najviše QMAX naloga) ----------
+  const BUILDINGS = {
+    mlin: { n: 'Mlin', e: '🌬️', lv: 3, c: 200 },
+    pekara: { n: 'Krušna peć', e: '🔥', lv: 5, c: 500 },
+    sirana: { n: 'Sirana', e: '🧀', lv: 6, c: 700 },
+    konoba: { n: 'Konoba', e: '🛢️', lv: 7, c: 900 },
+    uljara: { n: 'Uljara', e: '🫗', lv: 9, c: 1200 },
+    tkalja: { n: 'Tkalački stan', e: '🧵', lv: 10, c: 1400 },
+  };
+  const RECIPES = {
+    brasno: { b: 'mlin', lv: 3, in: { psenica: 3 }, m: 10, y: 1, xp: 3 },
+    kruh: { b: 'pekara', lv: 5, in: { brasno: 2, jaje: 1 }, m: 30, y: 1, xp: 5 },
+    marmelada: { b: 'pekara', lv: 7, in: { jagoda: 4 }, m: 40, y: 1, xp: 6 },
+    fritule: { b: 'pekara', lv: 8, in: { brasno: 1, jaje: 2, limun: 1 }, m: 45, y: 1, xp: 8 },
+    sir: { b: 'sirana', lv: 6, in: { mlijeko: 3 }, m: 60, y: 1, xp: 6 },
+    vino: { b: 'konoba', lv: 7, in: { grozde: 5 }, m: 180, y: 1, xp: 10 },
+    ulje: { b: 'uljara', lv: 9, in: { masline: 5 }, m: 180, y: 1, xp: 12 },
+    dzemper: { b: 'tkalja', lv: 10, in: { vuna: 2 }, m: 120, y: 1, xp: 10 },
+  };
+  const QMAX = 3;
+  const LV_MAX = 30;
+  const START = { c: 150, plots: 6, trees: 2, pens: 2, cap: 60 };
+  const MAX = { plots: 30, trees: 10, pens: 10, capLv: 20 };
+  const CAP_STEP = 30;
+  const WATER = 0.25;        // susjed zalije: usjev raste 25 % brže
+  const HELP_DAY = 5;        // koliko polja jedan susjed smije zaliti jednom imanju na dan
+  const HELP_PAY = { c: 3, xp: 1 }; // nagrada susjedu za svako zalijevanje
+  const GIFT_RCV = 10, BOX_MAX = 20; // darova na dan i najviše neotvorenih
+  const ORDERS = 3, ORDER_WAIT = 3 * MIN, ORDER_SKIP_WAIT = 10 * MIN;
+  const LEVEL_DUK = 10;      // dukati za svaku novu razinu (vidi server)
+  const LOG_MAX = 20;
+
+  // ukupno iskustva potrebno za razinu L
+  const xpAt = L => L <= 1 ? 0 : Math.round(15 * (L - 1) * (L - 1) + 15 * (L - 1));
+  const levelOf = xp => { let L = 1; while (L < LV_MAX && xp >= xpAt(L + 1)) L++; return L; };
+  const cropMs = k => CROPS[k].m * MIN;
+  // propadanje: zreli usjev čeka barem 12 sati (ili 3 × vrijeme rasta), pa uvene
+  const wiltMs = k => Math.max(12 * H, 3 * cropMs(k));
+  const readyAt = p => p.t + cropMs(p.c) * (p.w ? 1 - WATER : 1);
+  const plotState = (p, now) => !p || !p.c ? 'empty' : now < readyAt(p) ? 'grow' : now < readyAt(p) + wiltMs(p.c) ? 'ready' : 'wilt';
+  const treeReady = tr => tr.t + TREES[tr.k].h * H;
+  const penReady = pn => { const a = ANIMALS[pn.k]; return a.f && !pn.t ? 0 : pn.t + a.m * MIN; }; // 0 = gladna
+  // koliko mjesta smiješ imati na razini L
+  const plotsMax = L => Math.min(MAX.plots, START.plots + 2 * (L - 1));
+  const treesMax = L => L < 4 ? 0 : Math.min(MAX.trees, START.trees + Math.floor((L - 4) / 2));
+  const pensMax = L => L < 2 ? 0 : Math.min(MAX.pens, START.pens + Math.floor((L - 2) / 2));
+  // cijena sljedećeg mjesta
+  const plotCost = n => Math.round(30 * Math.pow(1.17, n - START.plots));
+  const treeSlotCost = n => Math.round(200 * Math.pow(1.35, n - START.trees));
+  const penCost = n => Math.round(150 * Math.pow(1.35, n - START.pens));
+  const capCost = lv => Math.round(100 * Math.pow(lv + 1, 1.5));
+  const invCount = f => Object.values(f.inv).reduce((a, b) => a + b, 0);
+  const has = (f, need, k) => Object.keys(need).every(it => (f.inv[it] || 0) >= need[it] * (k || 1));
+  const take = (f, need) => { for (const it in need) { f.inv[it] -= need[it]; if (!f.inv[it]) delete f.inv[it]; } };
+  const put = (f, it, n) => { f.inv[it] = (f.inv[it] || 0) + n; };
+  const fmtNeed = need => Object.keys(need).map(it => need[it] + ' ' + ITEMS[it].e).join(' + ');
+
+  function newFarm(now) {
+    const f = { v: 1, c: START.c, xp: 0, lv: 1, cap: START.cap, capLv: 0, plots: [], trees: [], pens: [], bld: {}, inv: {}, ord: [], oseq: 0, help: null, gift: null, box: [], log: [], st: { h: 0, o: 0, s: 0 }, at: now };
+    for (let i = 0; i < START.plots; i++) f.plots.push({});
+    for (let i = 0; i < START.trees; i++) f.trees.push(null);
+    for (let i = 0; i < START.pens; i++) f.pens.push(null);
+    // prva dva polja već imaju pšenicu (da se odmah vidi kako ide)
+    f.plots[0] = { c: 'psenica', t: now - cropMs('psenica') }; f.plots[1] = { c: 'psenica', t: now - cropMs('psenica') / 2 };
+    return f;
+  }
+
+  // dodaj iskustvo; vraća broj novih razina
+  function addXp(f, n) {
+    const old = f.lv;
+    f.xp += n;
+    f.lv = levelOf(f.xp);
+    if (f.lv > old) { for (let L = old + 1; L <= f.lv; L++) f.c += 20 * L; }
+    return f.lv - old;
+  }
+
+  // ---------- narudžbe ----------
+  // što igrač na razini L može proizvesti (za narudžbe)
+  function producible(L) {
+    const out = [];
+    for (const k in CROPS) if (CROPS[k].lv <= L) out.push(k);
+    for (const k in TREES) if (TREES[k].lv + 1 <= L) out.push(TREES[k].it);
+    for (const k in ANIMALS) if (ANIMALS[k].lv + 1 <= L && !out.includes(ANIMALS[k].it)) out.push(ANIMALS[k].it);
+    for (const k in RECIPES) if (RECIPES[k].lv + 1 <= L) out.push(k);
+    return out;
+  }
+  function makeOrder(f, rnd) {
+    const pool = producible(f.lv);
+    const kinds = Math.min(pool.length, 1 + Math.floor(rnd() * Math.min(3, 1 + f.lv / 4)));
+    const need = {};
+    let val = 0;
+    // novije (skuplje) stvari češće
+    const pick = () => pool[Math.min(pool.length - 1, Math.floor(Math.pow(rnd(), 0.7) * pool.length))];
+    for (let g = 0; Object.keys(need).length < kinds && g < 20; g++) {
+      const it = pick(); if (need[it]) continue;
+      const p = ITEMS[it].p;
+      const n = Math.max(1, Math.round((2 + rnd() * (3 + f.lv / 3)) * Math.min(1, 20 / p)));
+      need[it] = n; val += n * p;
+    }
+    return { id: ++f.oseq, need, c: Math.round(val * 1.5 + 5), xp: Math.max(2, Math.round(val / 7)) };
+  }
+  function tick(f, now, rnd) {
+    rnd = rnd || Math.random;
+    while (f.ord.length < ORDERS) f.ord.push({ id: ++f.oseq, wait: 0 });
+    for (let i = 0; i < f.ord.length; i++) { const o = f.ord[i]; if (o.wait != null && now >= o.wait) f.ord[i] = makeOrder(f, rnd); }
+  }
+
+  // ---------- radionice ----------
+  // poslovi u redu: gotovi su oni kojima je e <= now
+  function bldJobs(b, now) { return b.q.map(j => ({ r: j.r, e: j.e, done: now >= j.e })); }
+
+  /** Radnja vlasnika na svom imanju. a = { type, ... }; vraća { err } ili { ok, msg?, lvUp?, got? } */
+  function act(f, a, now, rnd) {
+    rnd = rnd || Math.random;
+    const L = f.lv;
+    const idxs = v => (Array.isArray(v) ? v : [v]).map(x => Math.floor(+x)).filter((x, i, arr) => Number.isInteger(x) && arr.indexOf(x) === i);
+    let xp = 0;
+    const done = (msg, got) => { const lvUp = xp ? addXp(f, xp) : 0; return { ok: true, msg, lvUp, got }; };
+    switch (a && a.type) {
+      case 'plant': {
+        const cr = CROPS[a.c];
+        if (!cr) return { err: 'Nepoznat usjev.' };
+        if (cr.lv > L) return { err: `${ITEMS[a.c].n} se otključava na razini ${cr.lv}.` };
+        const list = idxs(a.i).filter(i => f.plots[i] && !f.plots[i].c);
+        if (!list.length) return { err: 'Nema praznog polja.' };
+        let n = 0;
+        for (const i of list) { if (f.c < cr.c) break; f.c -= cr.c; f.plots[i] = { c: a.c, t: now }; n++; }
+        if (!n) return { err: 'Nemaš dovoljno novčića za sjeme.' };
+        return done(n < list.length ? `Posađeno ${n} (nema više novčića).` : null);
+      }
+      case 'harvest': {
+        const list = idxs(a.i).filter(i => f.plots[i] && f.plots[i].c);
+        const got = {}; let full = false, wilted = 0;
+        for (const i of list) {
+          const p = f.plots[i], s = plotState(p, now);
+          if (s === 'wilt') { f.plots[i] = {}; wilted++; continue; }
+          if (s !== 'ready') continue;
+          const cr = CROPS[p.c];
+          if (invCount(f) + cr.y > f.cap) { full = true; continue; }
+          put(f, p.c, cr.y); got[p.c] = (got[p.c] || 0) + cr.y; xp += cr.xp; f.st.h++;
+          f.plots[i] = {};
+        }
+        if (!Object.keys(got).length && !wilted) return { err: full ? 'Spremište je puno! Prodaj nešto ili ga proširi.' : 'Ništa još nije zrelo.' };
+        return done(full ? 'Spremište je puno, dio je ostao na polju.' : wilted && !Object.keys(got).length ? 'Uvenulo je očišćeno.' : null, got);
+      }
+      case 'clear': {
+        const i = Math.floor(+a.i), p = f.plots[i];
+        if (!p || !p.c) return { err: 'Polje je već prazno.' };
+        f.plots[i] = {};
+        return done(plotState(p, now) === 'wilt' ? null : 'Usjev je iskopan.');
+      }
+      case 'buyPlot': {
+        const n = f.plots.length;
+        if (n >= plotsMax(L)) return { err: n >= MAX.plots ? 'Imaš najviše polja.' : `Novo polje možeš kupiti na razini ${L + 1}.` };
+        const cost = plotCost(n);
+        if (f.c < cost) return { err: 'Nemaš dovoljno novčića.' };
+        f.c -= cost; f.plots.push({});
+        return done('Kupljeno novo polje.');
+      }
+      case 'buyTreeSlot': case 'buyPen': {
+        const arr = a.type === 'buyPen' ? f.pens : f.trees, mx = (a.type === 'buyPen' ? pensMax : treesMax)(L);
+        const n = arr.length;
+        if (n >= mx) return { err: 'Za više mjesta treba viša razina.' };
+        const cost = (a.type === 'buyPen' ? penCost : treeSlotCost)(n);
+        if (f.c < cost) return { err: 'Nemaš dovoljno novčića.' };
+        f.c -= cost; arr.push(null);
+        return done('Kupljeno novo mjesto.');
+      }
+      case 'upCap': {
+        if (f.capLv >= MAX.capLv) return { err: 'Spremište je najveće moguće.' };
+        const cost = capCost(f.capLv);
+        if (f.c < cost) return { err: 'Nemaš dovoljno novčića.' };
+        f.c -= cost; f.capLv++; f.cap += CAP_STEP;
+        return done(`Spremište je sada za ${f.cap} stvari.`);
+      }
+      case 'tree': {
+        const i = Math.floor(+a.i), t = TREES[a.k];
+        if (!t) return { err: 'Nepoznato stablo.' };
+        if (!(i >= 0 && i < f.trees.length) || f.trees[i]) return { err: 'To mjesto nije slobodno.' };
+        if (t.lv > L) return { err: `${t.n} se otključava na razini ${t.lv}.` };
+        if (f.c < t.c) return { err: 'Nemaš dovoljno novčića.' };
+        f.c -= t.c; f.trees[i] = { k: a.k, t: now };
+        return done(`Posađeno: ${t.n}.`);
+      }
+      case 'pick': {
+        const got = {}; let full = false;
+        const list = a.i === 'all' ? f.trees.map((_, i) => i) : idxs(a.i);
+        for (const i of list) {
+          const tr = f.trees[i]; if (!tr || now < treeReady(tr)) continue;
+          const t = TREES[tr.k];
+          if (invCount(f) + t.y > f.cap) { full = true; continue; }
+          put(f, t.it, t.y); got[t.it] = (got[t.it] || 0) + t.y; xp += t.xp; tr.t = now; f.st.h++;
+        }
+        if (!Object.keys(got).length) return { err: full ? 'Spremište je puno!' : 'Plodovi još nisu zreli.' };
+        return done(full ? 'Spremište je puno, dio je ostao na stablima.' : null, got);
+      }
+      case 'animal': {
+        const i = Math.floor(+a.i), an = ANIMALS[a.k];
+        if (!an) return { err: 'Nepoznata životinja.' };
+        if (!(i >= 0 && i < f.pens.length) || f.pens[i]) return { err: 'To mjesto nije slobodno.' };
+        if (an.lv > L) return { err: `${an.n} se otključava na razini ${an.lv}.` };
+        if (f.c < an.c) return { err: 'Nemaš dovoljno novčića.' };
+        f.c -= an.c; f.pens[i] = { k: a.k, t: an.f ? 0 : now };
+        return done(`Kupljeno: ${an.n}.`);
+      }
+      case 'feed': {
+        const list = a.i === 'all' ? f.pens.map((_, i) => i) : idxs(a.i);
+        let n = 0, short = null;
+        for (const i of list) {
+          const pn = f.pens[i]; if (!pn) continue;
+          const an = ANIMALS[pn.k]; if (!an.f || pn.t) continue;
+          if (!has(f, an.f)) { short = short || an; continue; }
+          take(f, an.f); pn.t = now; n++;
+        }
+        if (!n) return { err: short ? `Za hranu treba ${fmtNeed(short.f)} (${short.n}).` : 'Nitko nije gladan.' };
+        return done(short ? 'Za ostale nema dovoljno hrane.' : null);
+      }
+      case 'collect': {
+        const got = {}; let full = false;
+        const list = a.i === 'all' ? f.pens.map((_, i) => i) : idxs(a.i);
+        for (const i of list) {
+          const pn = f.pens[i]; if (!pn) continue;
+          const an = ANIMALS[pn.k], r = penReady(pn);
+          if (!r || now < r) continue;
+          if (invCount(f) + an.y > f.cap) { full = true; continue; }
+          put(f, an.it, an.y); got[an.it] = (got[an.it] || 0) + an.y; xp += an.xp;
+          pn.t = an.f ? 0 : now;
+        }
+        if (!Object.keys(got).length) return { err: full ? 'Spremište je puno!' : 'Još ništa za skupiti.' };
+        return done(full ? 'Spremište je puno, dio je ostao u štali.' : null, got);
+      }
+      case 'remove': {
+        // makni stablo ili životinju (mjesto ostaje), npr. za zamjenu boljom
+        const arr = a.what === 'pen' ? f.pens : f.trees, i = Math.floor(+a.i);
+        if (!arr[i]) return { err: 'Mjesto je već prazno.' };
+        arr[i] = null;
+        return done('Mjesto je slobodno.');
+      }
+      case 'build': {
+        const b = BUILDINGS[a.b];
+        if (!b) return { err: 'Nepoznata zgrada.' };
+        if (f.bld[a.b]) return { err: 'Već je izgrađeno.' };
+        if (b.lv > L) return { err: `${b.n} se otključava na razini ${b.lv}.` };
+        if (f.c < b.c) return { err: 'Nemaš dovoljno novčića.' };
+        f.c -= b.c; f.bld[a.b] = { q: [] };
+        return done(`Izgrađeno: ${b.n}! 🎉`);
+      }
+      case 'make': {
+        const r = RECIPES[a.r];
+        if (!r) return { err: 'Nepoznat recept.' };
+        const b = f.bld[r.b];
+        if (!b) return { err: `Prvo izgradi: ${BUILDINGS[r.b].n}.` };
+        if (r.lv > L) return { err: `${ITEMS[a.r].n} se otključava na razini ${r.lv}.` };
+        if (b.q.length >= QMAX) return { err: 'Red je pun, pričekaj da se nešto napravi.' };
+        if (!has(f, r.in)) return { err: `Treba ${fmtNeed(r.in)}.` };
+        take(f, r.in);
+        const last = b.q.length ? b.q[b.q.length - 1].e : 0;
+        b.q.push({ r: a.r, e: Math.max(now, last) + r.m * MIN });
+        return done();
+      }
+      case 'takeOut': {
+        const got = {}; let full = false;
+        const keys = a.b === 'all' ? Object.keys(f.bld) : [a.b];
+        for (const k of keys) {
+          const b = f.bld[k]; if (!b) continue;
+          while (b.q.length && now >= b.q[0].e) {
+            const r = RECIPES[b.q[0].r];
+            if (invCount(f) + r.y > f.cap) { full = true; break; }
+            put(f, b.q[0].r, r.y); got[b.q[0].r] = (got[b.q[0].r] || 0) + r.y; xp += r.xp; b.q.shift();
+          }
+        }
+        if (!Object.keys(got).length) return { err: full ? 'Spremište je puno!' : 'Još ništa nije gotovo.' };
+        return done(full ? 'Spremište je puno, ostatak čeka u radionici.' : null, got);
+      }
+      case 'sell': {
+        const it = String(a.it), n = Math.floor(+a.n);
+        if (!ITEMS[it] || !(n > 0)) return { err: 'Krivo.' };
+        if ((f.inv[it] || 0) < n) return { err: 'Nemaš toliko.' };
+        take(f, { [it]: n });
+        const c = ITEMS[it].p * n; f.c += c; f.st.s += c;
+        return done(`Prodano ${n} ${ITEMS[it].e} za ${c} 🪙`);
+      }
+      case 'deliver': {
+        const o = f.ord.find(x => x.id === +a.id && x.need);
+        if (!o) return { err: 'Te narudžbe više nema.' };
+        if (!has(f, o.need)) return { err: 'Nemaš sve što treba.' };
+        take(f, o.need); f.c += o.c; xp += o.xp; f.st.o++;
+        o.need = null; o.wait = now + ORDER_WAIT;
+        return done(`Narudžba isporučena: +${o.c} 🪙 i +${o.xp} iskustva!`);
+      }
+      case 'skip': {
+        const o = f.ord.find(x => x.id === +a.id && x.need);
+        if (!o) return { err: 'Te narudžbe više nema.' };
+        o.need = null; o.wait = now + ORDER_SKIP_WAIT;
+        return done('Nova narudžba stiže za 10 minuta.');
+      }
+      case 'openBox': {
+        if (!f.box.length) return { err: 'Nema darova.' };
+        const got = {}; let coins = 0, n = 0;
+        while (f.box.length) {
+          const b = f.box[0];
+          if (b.it === 'c') { coins += b.n; f.c += b.n; }
+          else { if (invCount(f) + b.n > f.cap) break; put(f, b.it, b.n); got[b.it] = (got[b.it] || 0) + b.n; }
+          f.box.shift(); n++;
+        }
+        if (!n) return { err: 'Spremište je puno!' };
+        return done(coins ? `Iz darova: +${coins} 🪙` : null, got);
+      }
+    }
+    return { err: 'Nepoznata radnja.' };
+  }
+
+  // ---------- susjedi ----------
+  // dan (po hrvatskom vremenu) dolazi sa servera
+  function helpLeft(visitor, ownerId, day) {
+    const h = visitor.help;
+    return HELP_DAY - (h && h.d === day ? h.m[ownerId] || 0 : 0);
+  }
+  // koja polja susjed može zaliti (rastu i nisu zalivena)
+  const waterable = (owner, now) => owner.plots.map((p, i) => p && p.c && !p.w && plotState(p, now) === 'grow' ? i : -1).filter(i => i >= 0);
+  /** susjed (visitor, uid vid, ime vname) zalije polja na imanju owner (uid oid); vraća { err } ili { n } */
+  function water(owner, oid, visitor, vid, vname, list, now, day) {
+    if (oid === vid) return { err: 'Svoje usjeve zalijevaju susjedi.' };
+    let left = helpLeft(visitor, oid, day);
+    if (left <= 0) return { err: 'Danas si ovom susjedu već dovoljno pomogao/la. Dođi sutra!' };
+    const ok = waterable(owner, now);
+    let n = 0;
+    for (const i of (Array.isArray(list) ? list : [list]).map(x => Math.floor(+x))) {
+      if (left <= 0 || !ok.includes(i) || owner.plots[i].w) continue;
+      owner.plots[i].w = vid; left--; n++;
+    }
+    if (!n) return { err: 'Tu nema ništa za zaliti.' };
+    if (!visitor.help || visitor.help.d !== day) visitor.help = { d: day, m: {} };
+    visitor.help.m[oid] = (visitor.help.m[oid] || 0) + n;
+    visitor.c += HELP_PAY.c * n;
+    const lvUp = addXp(visitor, HELP_PAY.xp * n);
+    logAdd(owner, { t: now, n: vname, a: 'w', k: n });
+    return { n, lvUp };
+  }
+  function logAdd(f, e) {
+    const last = f.log[f.log.length - 1];
+    // isti susjed isti dan: zbroji
+    if (last && last.n === e.n && last.a === e.a && e.t - last.t < 6 * H) { last.k += e.k; last.t = e.t; }
+    else { f.log.push(e); if (f.log.length > LOG_MAX) f.log.splice(0, f.log.length - LOG_MAX); }
+  }
+  /** dar: pošiljatelj šalje prijatelju jedan dar na dan (sadržaj bira server, ništa se ne uzima pošiljatelju) */
+  function gift(from, fid, fname, to, tid, now, day, rnd) {
+    rnd = rnd || Math.random;
+    if (fid === tid) return { err: 'Sebi ne možeš slati dar.' };
+    if (!from.gift || from.gift.d !== day) from.gift = { d: day, to: [], rcv: from.gift && from.gift.d === day ? from.gift.rcv : 0 };
+    if (from.gift.to.includes(tid)) return { err: 'Ovom susjedu si danas već poslao/la dar.' };
+    if (!to.gift || to.gift.d !== day) to.gift = { d: day, to: [], rcv: 0 };
+    if (to.gift.rcv >= GIFT_RCV || to.box.length >= BOX_MAX) return { err: 'Susjed je danas dobio previše darova. Pokušaj sutra!' };
+    const pool = producible(Math.max(1, Math.min(to.lv, 6))).filter(it => ITEMS[it].p <= 25);
+    const b = rnd() < 0.3 ? { f: fname, it: 'c', n: 20 + Math.floor(rnd() * 21) } : (() => { const it = pool[Math.floor(rnd() * pool.length)]; return { f: fname, it, n: Math.max(2, Math.round(30 / ITEMS[it].p)) }; })();
+    from.gift.to.push(tid); to.gift.rcv++;
+    to.box.push(b);
+    const lvUp = addXp(from, 1);
+    logAdd(to, { t: now, n: fname, a: 'g', k: 1 });
+    return { ok: true, lvUp };
+  }
+
+  /** dio imanja koji vidi susjed */
+  function publicView(f) {
+    return { lv: f.lv, xp: f.xp, plots: f.plots, trees: f.trees, pens: f.pens, bld: Object.fromEntries(Object.keys(f.bld).map(k => [k, { q: f.bld[k].q.length }])) };
+  }
+
+  const api = {
+    NAME, ITEMS, CROPS, TREES, ANIMALS, BUILDINGS, RECIPES, QMAX, LV_MAX, START, MAX, CAP_STEP, WATER, HELP_DAY, HELP_PAY, GIFT_RCV, BOX_MAX, ORDERS, LEVEL_DUK, MIN, H,
+    xpAt, levelOf, cropMs, wiltMs, readyAt, plotState, treeReady, penReady, plotsMax, treesMax, pensMax, plotCost, treeSlotCost, penCost, capCost,
+    invCount, has, fmtNeed, producible, newFarm, tick, act, bldJobs, helpLeft, waterable, water, gift, publicView, addXp,
+  };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else root.Farma = api;
+})(typeof window !== 'undefined' ? window : globalThis);

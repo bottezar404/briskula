@@ -84,7 +84,7 @@ function create(hooks, env) {
   function view(u) {
     if (!on) return null;
     const t = u.tg;
-    return t && t.chat ? { avail: true, on: true, name: t.name || '', dm: t.dm !== false, inv: t.inv !== false } : { avail: true, on: false, bot: botName };
+    return t && t.chat ? { avail: true, on: true, name: t.name || '', dm: t.dm !== false, inv: t.inv !== false, fm: t.fm !== false } : { avail: true, on: false, bot: botName };
   }
   /** jednokratna poveznica za povezivanje računa */
   function linkFor(u) {
@@ -108,11 +108,13 @@ function create(hooks, env) {
     if (!u.tg) return false;
     if ('dm' in o) u.tg.dm = !!o.dm;
     if ('inv' in o) u.tg.inv = !!o.inv;
+    if ('fm' in o) u.tg.fm = !!o.fm;
     ACC.save(u); hooks.changed(u.id);
     return true;
   }
   const canDm = u => on && !!(u && u.tg && u.tg.chat && u.tg.dm !== false);
   const canInvite = u => on && !!(u && u.tg && u.tg.chat && u.tg.inv !== false);
+  const canFarm = u => on && !!(u && u.tg && u.tg.chat && u.tg.fm !== false);
 
   // zapamti na koju obavijest se odgovara kome
   function remember(u, msgId, fid) {
@@ -144,6 +146,11 @@ function create(hooks, env) {
     return !!r;
   }
 
+  /** Stancija: nešto je gotovo za skupljanje (html već složen) */
+  async function notifyFarm(u, html) {
+    if (!canFarm(u)) return false;
+    return !!(await say(u.tg.chat, html + '\n\n<i>Ove obavijesti isključuješ u Moj račun → Telegram.</i>', button('🌾 Otvori Stanciju', app + '/?igra=farma')));
+  }
   /** poruka adminu (satni izvještaj); false ako Telegram nije povezan */
   async function sendTo(u, html) {
     if (!on || !u || !u.tg || !u.tg.chat) return false;
@@ -151,7 +158,7 @@ function create(hooks, env) {
   }
   const isAdmin = u => !!(u && hooks.isAdmin && hooks.isAdmin(u));
 
-  const HELP = 'Ovaj bot ti javlja <b>poruke prijatelja</b> i <b>pozive na partiju</b> s <b>Shuffle</b> (' + esc(app.replace(/^https?:\/\//, '')) + ') kad nisi na stranici.\n\n'
+  const HELP = 'Ovaj bot ti javlja <b>poruke prijatelja</b>, <b>pozive na partiju</b> i <b>kad je nešto gotovo na Stanciji</b> s <b>Shuffle</b> (' + esc(app.replace(/^https?:\/\//, '')) + ') kad nisi na stranici.\n\n'
     + '↩️ Na poruku prijatelja odgovori s <b>Reply</b> i odgovor mu stiže na stranicu. Ako samo napišeš poruku, ide onome tko ti je zadnji pisao.\n\n'
     + 'Obavijesti uključuješ i isključuješ na stranici u <b>Moj račun → Telegram</b>. Naredba /odspoji odspaja ovaj chat od računa.';
 
@@ -263,7 +270,7 @@ function create(hooks, env) {
     });
   }
 
-  return { on, init, view, linkFor, unlink, settings, canDm, canInvite, notifyDm, notifyInvite, sendTo, handle, get bot() { return botName; }, secret };
+  return { on, init, view, linkFor, unlink, settings, canDm, canInvite, notifyDm, notifyInvite, notifyFarm, canFarm, sendTo, handle, get bot() { return botName; }, secret };
 }
 
 module.exports = { create };

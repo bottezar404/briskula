@@ -218,6 +218,7 @@
       gate.dm = null;
       if (f) setTimeout(() => openDm(f.id), 0);
     }
+    if (m.user && gate.farma) { gate.farma = false; if (!room) setTimeout(startFarma, 0); }
     // prijava s privremenom lozinkom (admin reset): odmah ponudi promjenu
     if (!was && m.user && m.user.tempPass) { modal = 'account'; acc.err = ''; }
     // upravo riješen prijedlog dok je kutija otvorena: osvježi "Moji prijedlozi"
@@ -2921,6 +2922,7 @@
       chat: window.BRK_OFFLINE ? null : () => setLobby(true),
       dm: window.BRK_OFFLINE ? null : id => openDm(id),
       unread: () => lobbyUnread() + acc.friends.reduce((a, f) => a + (f.status === 'ok' && f.unread || 0), 0),
+      lobbyUnread: () => lobbyUnread(),
       onExit() { farmaRun = null; lobby.open = false; dm.with = null; net && net.send({ type: 'account' }); render(); },
     });
   }
@@ -3460,6 +3462,7 @@
         <p class="muted">Kad nisi na stranici, ovo ti stiže u Telegram. Na poruku prijatelja odgovoriš s <b>Reply</b> ravno iz Telegrama.</p>
         <label class="chk"><input type="checkbox" id="tgDm" ${t.dm ? 'checked' : ''}> 💬 Poruke prijatelja</label>
         <label class="chk"><input type="checkbox" id="tgInv" ${t.inv ? 'checked' : ''}> 🎮 Pozivi na partiju</label>
+        <label class="chk"><input type="checkbox" id="tgFm" ${t.fm !== false ? 'checked' : ''}> 🌾 Stancija: kad je nešto gotovo za skupljanje</label>
         <button class="ghost small" id="tgOff">Odspoji Telegram</button>
       </div>`;
     // jednokratna poveznica (vrijedi 15 min) se zatraži čim se otvori "Moj račun", da gumb odmah otvori Telegram
@@ -3865,6 +3868,7 @@
     const hb = el.querySelector('#histBtn'); if (hb) hb.onclick = () => openHistory();
     const tgd = el.querySelector('#tgDm'); if (tgd) tgd.onchange = () => { acc.tg.dm = tgd.checked; net.send({ type: 'tgSet', dm: tgd.checked }); };
     const tgi = el.querySelector('#tgInv'); if (tgi) tgi.onchange = () => { acc.tg.inv = tgi.checked; net.send({ type: 'tgSet', inv: tgi.checked }); };
+    const tgf = el.querySelector('#tgFm'); if (tgf) tgf.onchange = () => { acc.tg.fm = tgf.checked; net.send({ type: 'tgSet', fm: tgf.checked }); };
     const tgo = el.querySelector('#tgOff'); if (tgo) tgo.onclick = () => { if (window.confirm('Odspojiti Telegram? Više ti neće stizati obavijesti u Telegram.')) net.send({ type: 'tgOff' }); };
     el.querySelectorAll('[data-game]').forEach(b => b.onclick = () => net.send({ type: 'game', id: b.dataset.game }));
     const bk = el.querySelector('#histBack'); if (bk) bk.onclick = () => { acc.game = null; render(); };
@@ -4301,6 +4305,8 @@
     // poveznica ?dm=KORISNIK (iz Telegram obavijesti): nakon prijave otvori razgovor
     const dmWith = params.get('dm');
     if (dmWith) { gate.dm = dmWith.trim().toLowerCase().slice(0, 20); try { history.replaceState(null, '', location.pathname); } catch { } }
+    // poveznica ?igra=farma (Telegram obavijest Stancije): nakon prijave otvori imanje
+    if (params.get('igra') === 'farma') { gate.farma = true; try { history.replaceState(null, '', location.pathname); } catch { } }
     // ponovno spajanje u igru koja je u tijeku (npr. nakon osvježavanja): server vrati sobu nakon provjere prijave
     if (store.get('token', null) && store.get('auth', null)) ctrl = getNet();
     getNet(); // veza treba i za ekran prijave

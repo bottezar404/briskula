@@ -64,7 +64,7 @@
     function chatBtn() {
       if (!opts.chat) return '';
       const n = opts.unread ? opts.unread() : 0;
-      return `<button class="fm-ib fm-chat" data-a="chat" aria-label="${visit ? 'Poruka susjedu' : 'Chat'}" title="${visit ? 'Poruka susjedu' : 'Grupni chat i poruke'}">💬<i class="fm-cb"${n ? '' : ' hidden'}>${n > 9 ? '9+' : n || ''}</i></button>`;
+      return `<button class="fm-ib fm-chat" data-a="chat" aria-label="Poruke" title="Poruke prijatelja i grupni chat">💬<i class="fm-cb"${n ? '' : ' hidden'}>${n > 9 ? '9+' : n || ''}</i></button>`;
     }
     function renderTabs() {
       const t = nowS();
@@ -230,6 +230,7 @@
     // ---------- donji izbornik (sheet) ----------
     function sheetHtml() {
       if (!sheet || !f) return '';
+      if (sheet.k === 'chat') return chatSheet();
       const L = f.lv;
       const row = (data, e, n, lv, sub, cost, on, off) => `<button class="fm-opt${on ? ' on' : ''}" ${data} ${lv > L || off ? 'disabled' : ''}><span class="fm-oe">${e}</span><span class="fm-ot"><b>${n}</b><small>${lv > L ? '🔒 razina ' + lv : sub}</small></span>${cost != null ? `<span class="fm-oc">${num(cost)} 🪙</span>` : ''}</button>`;
       const moveBtns = (o, rm) => `<div class="fm-row"><button class="ghost" data-a="move" style="flex:1">✋ Premjesti</button>${rm ? `<button class="ghost" data-a="remove" style="flex:1">🗑 ${rm}</button>` : ''}</div>`;
@@ -290,6 +291,18 @@
       }
       return `<div class="fm-sbg" data-a="closeSheet"></div><div class="fm-sp"><div class="fm-sph"><b>${title}</b><button class="fm-ib" data-a="closeSheet" aria-label="Zatvori">✕</button></div><div class="fm-spl">${list}</div></div>`;
     }
+    // 💬 poruke: grupni chat + prijatelji (prvo oni koji su ti pisali), kao pretinac
+    function chatSheet() {
+      const fr = (opts.friends ? opts.friends() : []).slice();
+      const vid = visit ? visit.id : 0;
+      fr.sort((a, b) => (b.id === vid) - (a.id === vid) || (b.unread || 0) - (a.unread || 0) || (b.last || 0) - (a.last || 0) || !!b.at - !!a.at || a.name.localeCompare(b.name, 'hr'));
+      const ln = opts.lobbyUnread ? opts.lobbyUnread() : 0;
+      const nb = n => n ? `<i class="fm-unr">${n > 9 ? '9+' : n}</i>` : '';
+      const lobbyRow = `<button class="fm-opt" data-a="lobby"><span class="fm-oe">👥</span><span class="fm-ot"><b>Grupni chat</b><small>${ln ? `${ln} ${ln === 1 ? 'nova poruka' : 'novih poruka'}` : 'poruke za sve koji su online'}</small></span>${nb(ln)}</button>`;
+      const rows = fr.map(x => `<button class="fm-opt${x.unread ? ' on' : ''}" data-dm="${x.id}"><span class="fm-oav">${opts.avatar(x, 'sm')}</span><span class="fm-ot"><b>${esc(x.name)}</b><small>${x.unread ? `💬 ${x.unread === 1 ? 'nova poruka' : x.unread + ' novih poruka'}` : x.id === vid ? 'tvoj susjed (posjet)' : x.at ? '🟢 online' : 'nije online'}</small></span>${nb(x.unread)}</button>`).join('');
+      const list = lobbyRow + (fr.length ? `<p class="muted fm-note">Prijatelji</p>${rows}` : '<p class="muted fm-note">Još nemaš prijatelja. Dodaj ih u izborniku ili u grupnom chatu.</p>');
+      return `<div class="fm-sbg" data-a="closeSheet"></div><div class="fm-sp"><div class="fm-sph"><b>💬 Poruke</b><button class="fm-ib" data-a="closeSheet" aria-label="Zatvori">✕</button></div><div class="fm-spl">${list}</div></div>`;
+    }
     function landRow() {
       const L = f.lv;
       if (f.land >= F.LAND.max) return '<p class="muted">Zemlja je najveća moguća.</p>';
@@ -327,8 +340,9 @@
       if (d.a === 'zin') return world.zoomBy(1.25);
       if (d.a === 'zout') return world.zoomBy(0.8);
       if (d.a === 'zc') return world.center();
-      if (d.a === 'chat') { if (visit && opts.dm) opts.dm(visit.id); else opts.chat(); return; }
-      if (d.dm) { opts.dm(+d.dm); return; }
+      if (d.a === 'chat') { sheet = sheet && sheet.k === 'chat' ? null : { k: 'chat' }; return render(true); }
+      if (d.a === 'lobby') { sheet = null; render(true); opts.chat(); return; }
+      if (d.dm) { if (sheet && sheet.k === 'chat') { sheet = null; render(true); } opts.dm(+d.dm); return; }
       if (d.a === 'home') { visit = null; tab = 'susjedi'; world.set(f, nowS, { recenter: true }); opts.send({ type: 'farmaFriends' }); return render(); }
       if (d.tab) { if (visit) { visit = null; world.set(f, nowS, { recenter: true }); } tab = d.tab; sheet = null; if (place) endPlace(); if (tab === 'susjedi') { opts.send({ type: 'farmaFriends' }); opts.send({ type: 'farmaTop' }); } body.scrollTop = 0; return render(); }
       if (!f) return;
@@ -434,6 +448,7 @@
     function chatBadge() {
       const i = wrap.querySelector('.fm-cb'); if (!i || !opts.unread) return;
       const n = opts.unread(); i.hidden = !n; i.textContent = n > 9 ? '9+' : n || '';
+      if (sheet && sheet.k === 'chat') { const sp = wrap.querySelector('.fm-spl'), y = sp ? sp.scrollTop : 0; render(true); const s2 = wrap.querySelector('.fm-spl'); if (s2) s2.scrollTop = y; }
     }
     const api = { msg, close, world, chatBadge, state: () => f };
     window.FarmaUI.last = api; // za snimke zaslona i testove u pregledniku

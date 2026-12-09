@@ -1174,9 +1174,12 @@ function roomTitle(r) {
 // Stancija (igra imanja): stanje svakog imanja je u pohrani kao farma:<uid>, vidi server/farma.js
 const FARMA = Farma.create({
   store: STORE, ACC, send, toUser, newImgs,
+  tg: { can: u => TG.canFarm(u), active: uid => activeOnSite(uid), send: (u, html) => TG.notifyFarm(u, html) },
   userRow: x => ({ name: x.name || x.uname, av: x.av === 'img' && x.img ? 'i:' + storeImg(x.img) : x.av || AV.forName(x.name || x.uname) }),
   day: () => { try { return new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Zagreb' }); } catch { return new Date().toISOString().slice(0, 10); } },
 });
+// Stancija: jednom u minuti provjeri čija imanja imaju nešto gotovo i javi na Telegram
+setInterval(() => { try { FARMA.tgSweep(); } catch (e) { console.error('farma tg:', e.message); } }, 60e3).unref();
 const TG = Telegram.create({
   acc: ACC,
   sendDm: (u, fid, text) => { const t = cleanChat(text, DM_LEN); return t ? deliverDm(u, +fid, t) : { error: 'Prazna poruka.' }; },
@@ -1578,6 +1581,7 @@ function accountMessage(m, token, c, ws, ip) {
       const o = {};
       if ('dm' in m) o.dm = !!m.dm;
       if ('inv' in m) o.inv = !!m.inv;
+      if ('fm' in m) o.fm = !!m.fm;
       TG.settings(u, o);
       for (const fid in u.friends) if (u.friends[fid] === 'ok' && online.has(+fid)) pushAccount(+fid); // prijatelji vide može li ih se pozvati
       return;

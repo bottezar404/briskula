@@ -7,6 +7,7 @@
 // test/version.js provjerava da se broj slaže s package.json.
 (function () {
   const NOTES = [
+    { v: '2.14.0', d: '2026-12-09', t: 'Nova igra Zmija: vodi zmiju po livadi uz suhozid, jedi grozdove i smokve i pazi na kamenje i svoj rep.' },
     { v: '2.13.0', d: '2026-12-09', t: 'Nastavi stihove: 308 novih stihova iz poznatih domaćih i stranih pjesama (Čolić, Bajaga, Doris, Queen, ABBA, U2, Adele…).' },
     { v: '2.12.0', d: '2026-12-08', t: 'Turnir sada ide briškula → trešeta → chi fa meno (umjesto pokera), i dalje tri igre.' },
     { v: '2.11.2', d: '2026-12-08', t: 'Trešeta na mobitelu: karte u ruci su u dva reda pa se vidi svaka karta, a ne samo broj u kutu.' },

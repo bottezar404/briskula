@@ -91,6 +91,7 @@
     botWin: { easy: 5, normal: 10, hard: 15 }, botLoss: 3, botDay: 250, // protiv botova: najviše botDay na dan
     skokPer: 20, skokMax: 20, // Skakavac: 1 dukat za svakih 20 katova (najviše 20 po igri, u dnevnoj granici za botove)
     galebPer: 10, galebMax: 15, // Galeb: 1 dukat za svakih 10 jarbola (najviše 15 po igri, u dnevnoj granici za botove)
+    zmijaPer: 10, zmijaMax: 15, // Zmija: 1 dukat za svakih 10 grozdova (najviše 15 po igri, u dnevnoj granici za botove)
     kriz: 30,         // riješena dnevna križaljka (jednom na dan)
   };
 

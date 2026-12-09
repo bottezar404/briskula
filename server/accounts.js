@@ -310,6 +310,30 @@ function create(store) {
       return { top: all.slice(0, n).map(row), me: mi >= 0 ? row(all[mi], mi) : null, players: all.length };
     },
 
+    // ---------- Zmija (grozdovi u vinogradu): rekord, grozdovi, smokve, najduža zmija, broj igara, vrijeme ----------
+    zmijaOf: u => (u && u.zmija) || { best: 0, food: 0, figs: 0, len: 0, n: 0, t: 0 },
+    /** završena igra Zmije (server ju je već ponovno odigrao iz zapisa poteza); vraća { best, rec } */
+    addZmija(u, score, food, figs, len, ms) {
+      const k = u.zmija || (u.zmija = { best: 0, food: 0, figs: 0, len: 0, n: 0, t: 0, at: 0 });
+      const rec = score > k.best;
+      if (rec) { k.best = score; k.at = Date.now(); }
+      if (food > (k.most || 0)) k.most = food;
+      if (len > k.len) k.len = len;
+      k.food += food; k.figs += figs;
+      k.n++; k.t += Math.min(Math.max(0, ms), MAX_GAME_MS);
+      save(u);
+      return { best: k.best, rec };
+    },
+    /** ljestvica Zmije: najboljih n po rekordu + mjesto zadanog korisnika */
+    zmijaTop(n, me) {
+      const all = [];
+      for (const [k, u] of store.docs) if (k.startsWith('user:') && u.zmija && u.zmija.best > 0) all.push(u);
+      all.sort((a, b) => b.zmija.best - a.zmija.best || (a.zmija.at || 0) - (b.zmija.at || 0) || a.id - b.id);
+      const row = (u, i) => ({ u, pts: u.zmija.best, food: u.zmija.most || 0, rank: i + 1 });
+      const mi = me ? all.findIndex(u => u.id === me.id) : -1;
+      return { top: all.slice(0, n).map(row), me: mi >= 0 ? row(all[mi], mi) : null, players: all.length };
+    },
+
     // ---------- Križaljka (dnevna, ista za sve) ----------
     KRIZ: KRIZ_RULES,
     krizDay,

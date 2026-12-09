@@ -4292,7 +4292,9 @@
       const m = txt.match(/v:\s*'(\d+\.\d+\.\d+)'/);
       if (!m || verCmp(m[1], VER.VERSION) <= 0) return;
       const a = document.activeElement;
-      if (room || modal || skokRun || galebRun || zmijaRun || krizRun || farmaRun || (a && /^(INPUT|TEXTAREA)$/.test(a.tagName))) return; // kasnije, kad bude mirno
+      // Stancija se može osvježiti i dok je otvorena (stanje je na serveru), pa se nakon osvježavanja opet otvori
+      if (room || modal || skokRun || galebRun || zmijaRun || krizRun || lobby.open || dm.with || (a && /^(INPUT|TEXTAREA)$/.test(a.tagName))) return; // kasnije, kad bude mirno
+      if (farmaRun) try { sessionStorage.setItem('brk_reopen', 'farma'); } catch { }
       try { if (sessionStorage.getItem('brk_reloadFor') === m[1]) return; sessionStorage.setItem('brk_reloadFor', m[1]); } catch { }
       // osvježi spremljene datoteke da se ne učita stara verzija iz predmemorije preglednika
       const files = [...document.scripts].map(x => x.getAttribute('src')).filter(Boolean).concat(['style.css', './']);
@@ -4300,6 +4302,8 @@
       location.reload();
     } catch { }
   }
+  // i svakih 5 minuta (netko može dugo biti na istom ekranu, npr. u Stanciji)
+  setInterval(() => { if (document.visibilityState === 'visible') checkNewVersion(); }, 5 * 60 * 1000);
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') checkNewVersion(); else if (profTimer) flushProfile();
     // server zna je li stranica u pozadini: tada poruke i pozivi stižu i u Telegram
@@ -4318,6 +4322,8 @@
     if (dmWith) { gate.dm = dmWith.trim().toLowerCase().slice(0, 20); try { history.replaceState(null, '', location.pathname); } catch { } }
     // poveznica ?igra=farma (Telegram obavijest Stancije): nakon prijave otvori imanje
     if (params.get('igra') === 'farma') { gate.farma = true; try { history.replaceState(null, '', location.pathname); } catch { } }
+    // osvježeno zbog nove verzije dok je Stancija bila otvorena: otvori je opet
+    try { if (sessionStorage.getItem('brk_reopen') === 'farma') { sessionStorage.removeItem('brk_reopen'); gate.farma = true; } } catch { }
     // ponovno spajanje u igru koja je u tijeku (npr. nakon osvježavanja): server vrati sobu nakon provjere prijave
     if (store.get('token', null) && store.get('auth', null)) ctrl = getNet();
     getNet(); // veza treba i za ekran prijave

@@ -274,6 +274,7 @@
     const a = f.at;
     if (!a) return f.seen ? 'Offline · ' + agoText(f.seen) : 'Offline';
     if (a.where === 'menu') return 'Online · u izborniku';
+    if (a.where === 'solo') return 'Igra: ' + (KIND_ICON[a.kind] ? KIND_ICON[a.kind] + ' ' : '') + (KIND_NAMES[a.kind] || a.kind);
     if (a.kvName) return 'Kviz soba: ' + a.kvName + ' · ' + a.mode + (a.mode === 1 ? ' igrač' : a.mode < 5 ? ' igrača' : ' igrača');
     const what = whatName(a.kind, a.low);
     const pre = a.where === 'bots' ? 'Igra s botovima: ' : a.where === 'game' ? 'Igra: ' : a.where === 'watch' ? 'Gleda: ' : 'U sobi: ';
@@ -454,6 +455,7 @@
           this.token = m.token; store.set('token', m.token);
           // ponovno spajanje usred partije protiv botova: server opet zna da igram (prijatelji, sati igranja)
           if (ctrl instanceof LocalGame && room && loggedIn()) this.send({ type: 'botGame', kind: ctrl.kind, low: ctrl.low, mode: ctrl.mode, ago: Date.now() - ctrl.t0 });
+          soloSent = null; soloSync();
         }
         else if (m.type === 'room') { if (m.imgs) Object.assign(imgCache, m.imgs); if (ctrl === this) onRoom(m); }
         else if (m.type === 'left') { if (ctrl === this) { room = null; chat.open = false; render(); } }
@@ -1052,6 +1054,14 @@
     bindNotes($app);
   }
 
+  // igre za jednog: server javi prijateljima da igram (npr. "Igra: 🌾 Stancija")
+  let soloSent = null;
+  function soloSync() {
+    const k = farmaRun ? 'farma' : skokRun ? 'skok' : galebRun ? 'galeb' : zmijaRun ? 'zmija' : krizRun ? 'kriz' : '';
+    if (k === soloSent || !net || !loggedIn()) return;
+    soloSent = k; net.send({ type: 'solo', k: k || null });
+  }
+  setInterval(soloSync, 1500);
   // ---------- prikaz ----------
   function render() {
     if (mustLogin()) { renderGate(); return; }

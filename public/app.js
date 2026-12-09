@@ -478,7 +478,7 @@
         else if (m.type === 'kriz') krizOpen(m);
         else if (m.type === 'farma' || m.type === 'farmaFriends' || m.type === 'farmaVisit' || m.type === 'farmaTop' || m.type === 'farmaErr') {
           if (m.imgs) Object.assign(imgCache, m.imgs);
-          if (m.type === 'farma' && acc.user) { const f = m.f, fm = acc.user.fm || {}; acc.user.fm = Object.assign({}, fm, { lv: f.lv, xp: f.xp, c: f.c, box: f.box.length }); }
+          if (m.type === 'farma' && acc.user) { const f = m.f, fm = acc.user.fm || {}; acc.user.fm = Object.assign({}, fm, { lv: f.lv, xp: f.xp, c: f.c, box: f.box.length, h: f.st.h }); }
           if (farmaRun) farmaRun.msg(m);
           else if (m.note) toast(m.note, 4000);
           else if (m.type === 'farmaErr') toast(m.msg);

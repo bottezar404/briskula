@@ -17,7 +17,7 @@
 const HOUR = 3600e3, TICK = 15000, KEEP_H = 48, TOP_N = 12;
 const GAME_NAMES = {
   briskula: 'Briškula', briskula_meno: 'Briškula (Chi fa meno)', treseta: 'Trešeta', treseta_meno: 'Trešeta (Chi fa meno)',
-  poker: 'Poker', turnir: 'Turnir', covjece: 'Čovječe', kviz: 'Kviz', sah: 'Šah', niz: 'Četiri u nizu', ksp: 'Kamen, škare, papir', skok: 'Skakavac', galeb: 'Galeb', krizaljka: 'Križaljka',
+  poker: 'Poker', turnir: 'Turnir', covjece: 'Čovječe', kviz: 'Kviz', sah: 'Šah', niz: 'Četiri u nizu', xo: 'Križić-kružić', ksp: 'Kamen, škare, papir', skok: 'Skakavac', galeb: 'Galeb', krizaljka: 'Križaljka',
 };
 const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const hourOf = t => Math.floor(t / HOUR);

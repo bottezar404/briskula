@@ -1,11 +1,11 @@
 {
   "name": "briskula",
-  "version": "2.14.0",
+  "version": "2.15.0",
   "description": "Shuffle – briškula i druge igre online",
   "main": "server/index.js",
   "scripts": {
     "start": "node server/index.js",
-    "test": "node test/sim.js && node test/dijeljenje.js && node test/timer.js && node test/ready.js && node test/poker.js && node test/poker-online.js && node test/turnir.js && node test/accounts.js && node test/ime.js && node test/dm.js && node test/lobby.js && node test/version.js && node test/headers.js && node test/covjece.js && node test/kviz.js && node test/history.js && node test/shop.js && node test/prijedlozi.js && node test/skok.js && node test/galeb.js && node test/fair.js && node test/gledanje.js && node test/sah.js && node test/prijava.js && node test/telegram.js && node test/izvjestaj.js && node test/krizaljka.js && node test/reakcije.js && node test/poke.js && node test/niz.js && node test/ksp.js && node test/akuze.js && node test/nova-partija.js"
+    "test": "node test/sim.js && node test/dijeljenje.js && node test/timer.js && node test/ready.js && node test/poker.js && node test/poker-online.js && node test/turnir.js && node test/accounts.js && node test/ime.js && node test/dm.js && node test/lobby.js && node test/version.js && node test/headers.js && node test/covjece.js && node test/kviz.js && node test/history.js && node test/shop.js && node test/prijedlozi.js && node test/skok.js && node test/galeb.js && node test/fair.js && node test/gledanje.js && node test/sah.js && node test/prijava.js && node test/telegram.js && node test/izvjestaj.js && node test/krizaljka.js && node test/reakcije.js && node test/poke.js && node test/niz.js && node test/xo.js && node test/ksp.js && node test/akuze.js && node test/nova-partija.js"
   },
   "author": "",
   "license": "ISC",

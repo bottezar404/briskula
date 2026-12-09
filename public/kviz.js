@@ -124,10 +124,34 @@
     return rounds;
   }
   // pitanje za igru: ponuđeni odgovori izmiješani (ans = indeks točnog), ili na pisanje
+  // Nastavi stihove na pisanje: nasumično odaberi riječ koju treba upisati (barem 4 slova, nije iz naslova pjesme)
+  const WORD_RE = /^[^\p{L}]*([\p{L}’']+)[^\p{L}]*$/u;
+  const STOP = new Set('that this with from have they them their there what when where your will just into very been were than then also only some much such like want cause ćeš nisam jesam koji koja koje kako samo sada više neće nema jer kad kada svoj svoje tvoj tvoje moja moje'.split(' ').map(w => norm(w)));
+  function blankWord(q, rng) {
+    const toks = String(q.full).split(/\s+/).filter(Boolean);
+    const title = new Set(norm(q.song ? q.song.s : '').split(/[^a-z0-9]+/).filter(Boolean));
+    const ok = [];
+    toks.forEach((t, i) => {
+      const m = t.match(WORD_RE);
+      if (!m || m[1].replace(/[’']/g, '').length < 4 || title.has(norm(m[1])) || STOP.has(norm(m[1]))) return;
+      if (toks.length - 1 < 4) return; // stih mora ostati dovoljno dug
+      ok.push(i);
+    });
+    if (!ok.length) return null;
+    const i = ok[Math.floor(rng() * ok.length)];
+    const w = toks[i].match(WORD_RE)[1];
+    const shown = toks.map((t, j) => j === i ? t.replace(w, '…') : t).join(' ');
+    const accept = norm(w) === norm(q.answer) ? q.accept.slice() : [w];
+    return { text: 'Upiši što nedostaje: „' + shown + '”', answer: w, accept };
+  }
   function makeQ(q, rng, round, k, mult) {
     const base = { id: q.id, cat: q.cat, text: q.text, round, k, mult, hard: q.org === 'ist' };
     if (q.song) base.song = { a: q.song.a, s: q.song.s, y: q.song.y || '' };
-    if (isW(q)) return Object.assign(base, { type: 'w', answer: q.answer, accept: q.accept.slice(), opts: null, ans: -1, time: WTIME });
+    if (isW(q)) {
+      const b = q.full && blankWord(q, rng);
+      if (b) return Object.assign(base, { type: 'w', text: b.text, answer: b.answer, accept: b.accept, opts: null, ans: -1, time: WTIME });
+      return Object.assign(base, { type: 'w', answer: q.answer, accept: q.accept.slice(), opts: null, ans: -1, time: WTIME });
+    }
     const order = shuffle([0, 1, 2, 3], rng);
     return Object.assign(base, { type: 'c', opts: order.map(i => q.opts[i]), ans: order.indexOf(0), time: QTIME });
   }

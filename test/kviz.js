@@ -222,6 +222,21 @@ const wrong = (q, k) => q.type === 'w' ? 't:krivo' + k : 'a:' + ((q.ans + k) % 4
     for (const a of ['Oliver Dragojević', 'Mišo Kovač', 'Mladen Grdović']) assert(st.filter(q => q.song.a.startsWith(a)).length >= 8, 'dovoljno pjesama: ' + a);
     K.newKrug(r); assert(r.qs.every(q => q.song && q.song.s), 'pjesma ide u igru');
     const v = K.viewFor(r, 0, Date.now()); assert(!v.q || v.q.song, 'pjesma u prikazu');
+    // prijedlog #32: kod pisanja se izostavlja svaki put druga riječ (nije iz naziva pjesme), a upisana riječ je točna
+    const forms = {};
+    for (let n = 0; n < 200; n++) {
+      K.newKrug(r);
+      for (const q of r.qs.filter(x => x.type === 'w')) {
+        const shown = q.text.match(/„(.*)”/)[1];
+        assert(shown.includes('…') && shown.split(/\s+/).length >= 4, 'stih s prazninom: ' + q.text);
+        assert(K.matchText(q.accept, q.answer), 'odgovor se prihvaća: ' + q.answer);
+        const tw = new Set(K.norm(q.song.s).split(/[^a-z0-9]+/));
+        assert(!tw.has(K.norm(q.answer)), 'izostavljena riječ nije iz naslova: ' + q.answer);
+        (forms[q.id] = forms[q.id] || new Set()).add(q.answer);
+      }
+    }
+    const ids = Object.keys(forms), multi = ids.filter(id => forms[id].size > 1).length;
+    assert(multi / ids.length > 0.8, 'isti stih pita različite riječi: ' + multi + '/' + ids.length);
   }
   console.log('kviz pisanje i stalne sobe ok');
 }

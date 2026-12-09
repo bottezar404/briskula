@@ -1556,6 +1556,10 @@ body.fm-on .chat { z-index: 60; } /* chat i poruke iznad Stancije */
 .fm-hov { position: absolute; z-index: 2; pointer-events: none; background: rgba(43,34,19,.9); color: #fff8e6; padding: 5px 10px; border-radius: 10px; font-size: 14px; white-space: nowrap; box-shadow: 0 2px 8px rgba(0,0,0,.3); }
 .fm-hov b { color: #f3d27a; }
 .fm-hov[hidden] { display: none; }
+.fm-hst { display: flex; gap: 8px; margin: 4px 0 8px; }
+.fm-hst span { flex: 1; display: flex; flex-direction: column; align-items: center; background: #fffaf0; border-radius: 12px; padding: 8px 4px; }
+.fm-hst b { font-size: 18px; }
+.fm-hst small { font-size: 12px; color: #5d4f37; }
 .fm-unr { margin-left: auto; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px; background: var(--red); color: #fff; font: 800 12px/22px system-ui, sans-serif; font-style: normal; text-align: center; }
 .fm-oav { flex: 0 0 auto; display: flex; }
 @media (min-width: 900px) and (min-height: 520px) { body.fm-on.chat-open .fm { right: 360px; } }

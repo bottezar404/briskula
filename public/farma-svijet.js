@@ -288,17 +288,40 @@
         else if (b.q.length) { const j = b.q[0], R = F.RECIPES[j.r]; bar(g.cx, g.cy + 14, 1 - (j.e - now) / (R.m * F.MIN), '#ffd65a'); }
       }
     }
-    function drawHouse(o) {
-      const g = box(o.x, o.y, 2, 2, ['#f1e8d4', '#d9ccb0'], ['#c8553b', '#a3402b'], 34, 24);
-      // prozori s plavim škurama, vrata, dimnjak
+    // kuća raste s nadogradnjom (prijedlog #37): 0 kamena kuća, 1 + konoba i cvijeće, 2 kat više, 3 kaštel s kulom i zastavom
+    function drawHouse(o, t) {
+      const hl = (farm && farm.hl) || 0;
+      const hgt = hl >= 2 ? 54 : 34;
+      let tower = null;
+      if (hl >= 3) tower = box(o.x - 0.1, o.y - 0.1, 0.8, 0.8, ['#d9cba8', '#c1b28c'], ['#8f8169', '#7a6d57'], hgt + 34, 4); // kula iza kuće
+      const g = box(o.x, o.y, 2, 2, hl >= 3 ? ['#efe2c2', '#d6c7a2'] : ['#f1e8d4', '#d9ccb0'], ['#c8553b', '#a3402b'], hgt, 24);
       const win = (px, py) => { ctx.fillStyle = '#3d6f97'; ctx.beginPath(); ctx.moveTo(px - 4, py + 2); ctx.lineTo(px + 4, py - 2); ctx.lineTo(px + 4, py - 11); ctx.lineTo(px - 4, py - 7); ctx.fill(); };
+      const shut = (lx, ly) => { ctx.fillStyle = '#4e86b0'; ctx.beginPath(); ctx.moveTo(lx - 12, ly - 16); ctx.lineTo(lx - 4, ly - 12); ctx.lineTo(lx - 4, ly - 22); ctx.lineTo(lx - 12, ly - 26); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(lx + 4, ly - 12); ctx.lineTo(lx + 12, ly - 8); ctx.lineTo(lx + 12, ly - 18); ctx.lineTo(lx + 4, ly - 22); ctx.fill(); };
+      const flowers = (lx, ly) => { const cols = ['#ff6b8a', '#ffd34e', '#ff8c42']; ctx.fillStyle = '#8a5a35'; ctx.fillRect(lx - 13, ly - 12, 26, 4); for (let i = 0; i < 6; i++) { ctx.fillStyle = cols[i % 3]; ctx.beginPath(); ctx.arc(lx - 11 + i * 4.4, ly - 13 + (i % 2), 2, 0, Math.PI * 2); ctx.fill(); } };
       const lx = (g.Lp[0] + g.Bp[0]) / 2, ly = (g.Lp[1] + g.Bp[1]) / 2;
-      ctx.fillStyle = '#4e86b0'; ctx.beginPath(); ctx.moveTo(lx - 12, ly - 16); ctx.lineTo(lx - 4, ly - 12); ctx.lineTo(lx - 4, ly - 22); ctx.lineTo(lx - 12, ly - 26); ctx.fill();
-      ctx.beginPath(); ctx.moveTo(lx + 4, ly - 12); ctx.lineTo(lx + 12, ly - 8); ctx.lineTo(lx + 12, ly - 18); ctx.lineTo(lx + 4, ly - 22); ctx.fill();
+      shut(lx, ly); if (hl >= 1) flowers(lx, ly + 2);
+      if (hl >= 2) { shut(lx, ly - 22); if (hl >= 1) flowers(lx, ly - 20); }
       const rx = (g.Bp[0] + g.Rp[0]) / 2, ry = (g.Bp[1] + g.Rp[1]) / 2;
       ctx.fillStyle = '#6b4a2c'; ctx.beginPath(); ctx.moveTo(rx - 5, ry + 2.5); ctx.lineTo(rx + 5, ry - 2.5); ctx.lineTo(rx + 5, ry - 20); ctx.lineTo(rx - 5, ry - 15); ctx.fill();
       win(rx + 15, ry - 9); win(rx - 15, ry - 1);
+      if (hl >= 2) { win(rx + 15, ry - 31); win(rx - 15, ry - 23); win(rx, ry - 27); }
       ctx.fillStyle = '#b8aa8c'; ctx.fillRect(g.apex[0] + 10, g.apex[1] + 6, 7, 14);
+      if (hl >= 1) { // konoba: niži kameni dodatak sprijeda lijevo, s vratima i bačvom
+        const kb = box(o.x - 0.1, o.y + 1.15, 0.85, 0.85, ['#d8cdb3', '#c2b597'], ['#b9533a', '#97402b'], 16, 9);
+        const dx = (kb.Lp[0] + kb.Bp[0]) / 2, dy = (kb.Lp[1] + kb.Bp[1]) / 2;
+        ctx.fillStyle = '#5a3d22'; ctx.beginPath(); ctx.moveTo(dx - 5, dy - 2); ctx.lineTo(dx + 3, dy + 2); ctx.lineTo(dx + 3, dy - 11); ctx.lineTo(dx - 5, dy - 15); ctx.fill();
+        ctx.fillStyle = '#8a5a35'; ctx.beginPath(); ctx.ellipse(kb.Lp[0] - 2, kb.Lp[1] - 4, 5, 7, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#4a3220'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(kb.Lp[0] - 7, kb.Lp[1] - 6); ctx.lineTo(kb.Lp[0] + 3, kb.Lp[1] - 6); ctx.moveTo(kb.Lp[0] - 7, kb.Lp[1] - 2); ctx.lineTo(kb.Lp[0] + 3, kb.Lp[1] - 2); ctx.stroke();
+      }
+      if (hl >= 3) { // kula na stražnjem kutu i zastava koja se vije
+        const k = tower;
+        const fx = k.apex[0], fy = k.apex[1];
+        ctx.strokeStyle = '#4a3b28'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(fx, fy); ctx.lineTo(fx, fy - 26); ctx.stroke();
+        const wv = Math.sin((t || 0) / 300) * 2;
+        ctx.fillStyle = '#d6332f'; ctx.beginPath(); ctx.moveTo(fx, fy - 26); ctx.quadraticCurveTo(fx + 9, fy - 24 + wv, fx + 18, fy - 22); ctx.lineTo(fx, fy - 16); ctx.fill();
+        ctx.fillStyle = '#3d6f97'; ctx.fillRect(k.Lp[0] + 8, k.Lp[1] - hgt - 20, 4, 8);
+      }
     }
     function drawDeco(o, t) {
       const [cx, cy] = iso(o.x + 0.5, o.y + 0.5), k = o.k;
@@ -393,7 +416,7 @@
       else if (o.w === 't') drawTree(o, t);
       else if (o.w === 'a') drawPen(o, t);
       else if (o.w === 'b') drawBld(o, t);
-      else if (o.w === 'h') drawHouse(o);
+      else if (o.w === 'h') drawHouse(o, t);
       else if (o.w === 'd') drawDeco(o, t);
       ctx.globalAlpha = 1;
       void flatPass;

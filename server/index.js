@@ -1174,6 +1174,7 @@ function roomTitle(r) {
 // Stancija (igra imanja): stanje svakog imanja je u pohrani kao farma:<uid>, vidi server/farma.js
 const FARMA = Farma.create({
   store: STORE, ACC, send, toUser, newImgs,
+  pushAccount: uid => pushAccount(uid),
   tg: { can: u => TG.canFarm(u), active: uid => activeOnSite(uid), send: (u, html) => TG.notifyFarm(u, html) },
   userRow: x => ({ name: x.name || x.uname, av: x.av === 'img' && x.img ? 'i:' + storeImg(x.img) : x.av || AV.forName(x.name || x.uname) }),
   day: () => { try { return new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Zagreb' }); } catch { return new Date().toISOString().slice(0, 10); } },

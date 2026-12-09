@@ -200,7 +200,7 @@
       if (o.w === 't') { const tr = F0.trees[o.i], T = F.TREES[tr.k], l = left(F.treeReady(tr)); return `${T.e} <b>${esc(T.n)}</b> · ${l ? '⏱ još ' + l : '✨ plodovi su zreli'}`; }
       if (o.w === 'a') { const pn = F0.pens[o.i], A = F.ANIMALS[pn.k], r = F.penReady(pn); return `${A.e} <b>${esc(A.n)}</b> · ${!r ? '🌾 gladna' : left(r) ? '⏱ još ' + left(r) : '✨ gotovo'}`; }
       if (o.w === 'b') { const B = F.BUILDINGS[o.i], q = (F0.bld[o.i] || { q: [] }).q; const dn = q.filter(j => t >= j.e).length; return `${B.e} <b>${esc(B.n)}</b>` + (dn ? ` · ✨ gotovo: ${dn}` : q.length ? ` · ⏱ još ${left(q[0].e)}` : ''); }
-      if (o.w === 'h') return '🏡 <b>Kuća</b>';
+      if (o.w === 'h') { const H0 = F.houseOf(F0); return `${H0.e} <b>${esc(H0.n)}</b> · 🍀 ${Math.round(H0.luck * 100)} %`; }
       const D = F.DECOS[o.k]; return D ? `${D.e} <b>${esc(D.n)}</b>` : '';
     }
     function onHover(o, xy) {
@@ -314,7 +314,8 @@
         const o = sheet.o, [e, n] = objLabel(o);
         title = e + ' ' + n;
         const rm = o.w === 'h' || o.w === 'b' ? null : o.w === 'p' ? (f.plots[o.i] && f.plots[o.i].c ? null : 'Ukloni polje') : o.w === 't' ? 'Iskrči' : o.w === 'a' ? 'Prodaj' : 'Ukloni';
-        list = (o.w === 'h' ? `<p class="muted">Tvoja kamena kuća. Razina ${f.lv}, ${f.st.h} berbi, ${f.st.o} narudžbi.</p>` : '') + moveBtns(o, rm) + (rm ? '<p class="muted fm-note">Uklanjanje ne vraća novac.</p>' : '');
+        if (o.w === 'h') title = F.houseOf(f).e + ' ' + F.houseOf(f).n;
+        list = (o.w === 'h' ? houseHtml() : '') + moveBtns(o, rm) + (rm ? '<p class="muted fm-note">Uklanjanje ne vraća novac.</p>' : '');
       }
       return `<div class="fm-sbg" data-a="closeSheet"></div><div class="fm-sp"><div class="fm-sph"><b>${title}</b><button class="fm-ib" data-a="closeSheet" aria-label="Zatvori">✕</button></div><div class="fm-spl">${list}</div></div>`;
     }
@@ -329,6 +330,19 @@
       const rows = fr.map(x => `<button class="fm-opt${x.unread ? ' on' : ''}" data-dm="${x.id}"><span class="fm-oav">${opts.avatar(x, 'sm')}</span><span class="fm-ot"><b>${esc(x.name)}</b><small>${x.unread ? `💬 ${x.unread === 1 ? 'nova poruka' : x.unread + ' novih poruka'}` : x.id === vid ? 'tvoj susjed (posjet)' : x.at ? '🟢 online' : 'nije online'}</small></span>${nb(x.unread)}</button>`).join('');
       const list = lobbyRow + (fr.length ? `<p class="muted fm-note">Prijatelji</p>${rows}` : '<p class="muted fm-note">Još nemaš prijatelja. Dodaj ih u izborniku ili u grupnom chatu.</p>');
       return `<div class="fm-sbg" data-a="closeSheet"></div><div class="fm-sp"><div class="fm-sph"><b>💬 Poruke</b><button class="fm-ib" data-a="closeSheet" aria-label="Zatvori">✕</button></div><div class="fm-spl">${list}</div></div>`;
+    }
+    // 🏠 kuća: razina, sreća i nadogradnja za dukate (prijedlog #37)
+    function houseHtml() {
+      const H0 = F.houseOf(f), nx = F.HOUSE[(f.hl || 0) + 1], duk = opts.duk ? opts.duk() : 0;
+      const pc = x => Math.round(x * 100) + ' %';
+      let h = `<div class="fm-house"><div class="fm-hst"><span>🍀 <b>${pc(H0.luck)}</b><small>dupli urod</small></span><span>💰 <b>${pc(H0.find)}</b><small>vrećica novčića</small></span><span>📦 <b>+${H0.cap}</b><small>spremište</small></span></div>
+        <p class="muted fm-note">Kod svake berbe, plodova sa stabla i proizvoda iz štale imaš šansu za dupli urod ili vrećicu novčića. Što je kuća veća, to je više sreće. ${f.st.h} berbi, ${f.st.o} narudžbi.</p>`;
+      if (nx) {
+        const lock = f.lv < nx.lv, poor = duk < nx.d;
+        h += `<button class="fm-opt" data-a="house" ${lock || poor ? 'disabled' : ''}><span class="fm-oe">${nx.e}</span><span class="fm-ot"><b>Nadogradi: ${nx.n}</b><small>${lock ? '🔒 razina ' + nx.lv : `🍀 ${pc(nx.luck)} · 💰 ${pc(nx.find)} · 📦 +${nx.cap}`}</small></span><span class="fm-oc">${nx.d} dukata</span></button>`;
+        if (!lock && poor) h += `<p class="muted fm-note">Imaš ${duk} dukata. Dukate dobivaš igrajući igre na stranici (i +${F.LEVEL_DUK} za svaku novu razinu Stancije).</p>`;
+      } else h += '<p class="muted fm-note">🏰 Imaš najveću kuću. Svaka čast!</p>';
+      return h + '</div>';
     }
     function landRow() {
       const L = f.lv;
@@ -386,6 +400,7 @@
         const sz = w === 'b' ? 2 : 1;
         return startPlace({ w, k, sw: sz, sh: sz, emoji: meta[0], label: meta[1], cost: meta[2], keep: w === 'p' || w === 'd' });
       }
+      if (d.a === 'house') { send({ type: 'house' }); return; }
       if (d.a === 'move' && sheet && sheet.o) { const o = sheet.o, [e2, n] = objLabel(o); return startPlace({ move: { w: o.w, i: o.i }, sw: o.sw, sh: o.sh, emoji: e2, label: n }); }
       if (d.a === 'placeEnd') return endPlace();
       if (d.a === 'tipOk') { tipSeen = true; try { localStorage.setItem('brk_fmTip', '1'); } catch { } return render(true); }

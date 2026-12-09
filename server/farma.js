@@ -21,7 +21,7 @@ const T0 = Date.now();
 const now = () => SCALE === 1 ? Date.now() : Math.round(T0 + (Date.now() - T0) * SCALE);
 const MSGS = new Set(['farmaOpen', 'farmaAct', 'farmaFriends', 'farmaVisit', 'farmaWater', 'farmaGift', 'farmaTop']);
 
-function create({ store, ACC, send, toUser, userRow, newImgs, day, tg }) {
+function create({ store, ACC, send, toUser, userRow, newImgs, day, tg, pushAccount }) {
   const key = uid => 'farma:' + uid;
   const get = uid => store.get(key(uid)) || null;
   const save = (uid, f) => store.put(key(uid), f);
@@ -97,6 +97,16 @@ function create({ store, ACC, send, toUser, userRow, newImgs, day, tg }) {
       }
       case 'farmaAct': {
         const f = mine(u.id), a = m.a && typeof m.a === 'object' ? m.a : {};
+        if (a.type === 'house') { // nadogradnja kuće plaća se dukatima s računa
+          const nx = F.HOUSE[(f.hl || 0) + 1];
+          if (nx && f.lv >= nx.lv && ACC.dukOf(u) < nx.d) { send(ws, view(u.id, f, { err: `Za to treba ${nx.d} dukata (imaš ${ACC.dukOf(u)}).` })); return true; }
+          const res = F.houseUp(f);
+          if (res.err) { send(ws, view(u.id, f, { err: res.err })); return true; }
+          u.duk -= nx.d; ACC.save(u); seen(f); save(u.id, f);
+          if (pushAccount) pushAccount(u.id);
+          toUser(u.id, view(u.id, f, { msg: res.msg + ` (−${nx.d} dukata)` }));
+          return true;
+        }
         const t = now();
         F.tick(f, t);
         const res = F.act(f, a, t);

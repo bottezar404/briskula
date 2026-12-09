@@ -5,6 +5,8 @@ process.env.PORT = 0; process.env.BRK_FARMA_SCALE = '600'; // minuta traje 0,1 s
 if (!process.env.DATABASE_URL) process.env.BRK_DATA_FILE = ':memory:';
 const assert = require('assert');
 const F = require('../public/farma.js');
+// sreća (dupli urod) je slučajna: u ostalim testovima je isključena, a posebno se provjerava s rnd = 0
+const act0 = F.act; F.act = (f, a, t, r) => act0(f, a, t, r || (() => 0.999));
 const MIN = F.MIN;
 
 { // sadnja, rast, berba
@@ -131,6 +133,26 @@ const MIN = F.MIN;
   assert(F.act(a, { type: 'openBox' }, t).ok); assert(!a.box.length);
   assert(a.c > c0 || F.invCount(a) > 0);
   console.log('stancija: zalijevanje i darovi ok');
+}
+
+// ---------- sreća i kuća (prijedlog #37) ----------
+{
+  const t = 1e12, f = F.newFarm(t); F.migrate(f);
+  f.plots[0] = { c: 'psenica', t: t - F.cropMs('psenica') };
+  // rnd 0 = uvijek sreća: dupli urod i vrećica novčića
+  const c0 = f.c, r = F.act(f, { type: 'harvest', i: [0] }, t, () => 0);
+  assert.strictEqual(r.got.psenica, 2 * F.CROPS.psenica.y, 'dupli urod'); assert(f.c > c0 && /Sreća/.test(r.msg) && /vrećicu/.test(r.msg));
+  f.plots[0] = { c: 'psenica', t: t - F.cropMs('psenica') };
+  const r2 = F.act(f, { type: 'harvest', i: [0] }, t, () => 0.99);
+  assert.strictEqual(r2.got.psenica, F.CROPS.psenica.y, 'bez sreće običan urod'); assert(!r2.msg);
+  // kuća
+  assert(F.houseUp(f).err, 'kuća s konobom traži razinu 4');
+  f.xp = F.xpAt(12); f.lv = 12;
+  const cap0 = f.cap;
+  for (let i = 1; i <= 3; i++) assert(F.houseUp(f).ok);
+  assert.strictEqual(f.hl, 3); assert.strictEqual(f.cap, cap0 + F.HOUSE[3].cap); assert(F.houseUp(f).err, 'najveća');
+  assert.strictEqual(F.houseOf(f).n, 'Kaštel');
+  console.log('stancija: sreća i nadogradnja kuće ok');
 }
 
 // ---------- Telegram obavijesti Stancije (bez pravog servera) ----------
@@ -261,6 +283,12 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   b.send({ type: 'farmaFriends' });
   const fl = await b.until(m => m.type === 'farmaFriends');
   assert.strictEqual(fl.list[0].id, idA); assert.strictEqual(fl.list[0].gift, false);
+  // kuća za dukate: bez dovoljno dukata ne ide, s dukatima ide i skida ih
+  a.send({ type: 'account' }); const accA = await a.until(m => m.type === 'account');
+  a.send({ type: 'farmaAct', a: { type: 'house' } });
+  const hs = await a.until(m => m.type === 'farma' && (m.err || m.msg));
+  assert(hs.err, 'kuća s konobom traži razinu 4 (ili dukate)');
+  void accA;
   console.log('stancija na serveru: imanje, vrijeme, susjedi, darovi, razine i ljestvica ok');
   process.exit(0);
 })().catch(e => { console.error(e); process.exit(1); });

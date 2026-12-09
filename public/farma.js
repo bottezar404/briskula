@@ -122,7 +122,25 @@
   const START = { c: 150, plots: 6, trees: 2, pens: 2, cap: 100 };
   const MAX = { plots: 40, trees: 16, pens: 16, capLv: 20 };
   const CAP_STEP = 40;
-  const capOf = lv => START.cap + lv * CAP_STEP; // v2.21: veće spremište (prije 60 + 30 po proširenju)
+  // ---------- kuća: nadogradnja za dukate (prijedlog #37) ----------
+  // luck = šansa za duplu berbu / plodove / proizvod; find = šansa za vrećicu novčića; cap = dodatna mjesta u spremištu
+  const HOUSE = [
+    { n: 'Kamena kuća', e: '🏠', luck: 0.06, find: 0.02, cap: 0 },
+    { n: 'Kuća s konobom', e: '🏡', lv: 4, d: 150, luck: 0.10, find: 0.03, cap: 20 },
+    { n: 'Kuća na kat', e: '🏘️', lv: 8, d: 300, luck: 0.14, find: 0.04, cap: 60 },
+    { n: 'Kaštel', e: '🏰', lv: 12, d: 600, luck: 0.18, find: 0.05, cap: 120 },
+  ];
+  const houseOf = f => HOUSE[Math.min(HOUSE.length - 1, f.hl || 0)];
+  const capOf = (lv, hl) => START.cap + lv * CAP_STEP + HOUSE[Math.min(HOUSE.length - 1, hl || 0)].cap; // v2.21: veće spremište (prije 60 + 30 po proširenju)
+  /** nadogradnja kuće (dukate provjerava i skida server); vraća { err } ili { ok, msg } */
+  function houseUp(f) {
+    const nx = HOUSE[(f.hl || 0) + 1];
+    if (!nx) return { err: 'Kuća je već najveća.' };
+    if (f.lv < nx.lv) return { err: `${nx.n} se otključava na razini ${nx.lv}.` };
+    const old = houseOf(f);
+    f.hl = (f.hl || 0) + 1; f.cap += nx.cap - old.cap;
+    return { ok: true, msg: `${nx.e} Sad imaš ${nx.n}! Sreća je ${Math.round(nx.luck * 100)} %, a spremište ${f.cap}.` };
+  }
   const WATER = 0.25;        // susjed zalije: usjev raste 25 % brže
   const HELP_DAY = 5;        // koliko polja jedan susjed smije zaliti jednom imanju na dan
   const HELP_PAY = { c: 3, xp: 1 }; // nagrada susjedu za svako zalijevanje
@@ -198,7 +216,7 @@
   /** imanja iz prve verzije (bez karte) dobiju raspored; vraća true ako je nešto promijenjeno */
   function migrate(f) {
     let ch = false;
-    if (f.cap < capOf(f.capLv || 0)) { f.cap = capOf(f.capLv || 0); ch = true; } // starija imanja dobiju veće spremište
+    if (f.cap < capOf(f.capLv || 0, f.hl)) { f.cap = capOf(f.capLv || 0, f.hl); ch = true; } // starija imanja dobiju veće spremište
     if (f.pos && f.land) return ch;
     f.land = LAND.start;
     f.trees = (f.trees || []).filter(Boolean);
@@ -263,8 +281,18 @@
     rnd = rnd || Math.random;
     const L = f.lv;
     const idxs = v => (Array.isArray(v) ? v : [v]).map(x => Math.floor(+x)).filter((x, i, arr) => Number.isInteger(x) && arr.indexOf(x) === i);
-    let xp = 0;
-    const done = (msg, got) => { const lvUp = xp ? addXp(f, xp) : 0; return { ok: true, msg, lvUp, got }; };
+    let xp = 0, lucky = 0, found = 0;
+    // 🍀 sreća: ponekad dupli urod i vrećica novčića (veća kuća = više sreće)
+    const luck = (it, y, got) => {
+      const H0 = houseOf(f);
+      if (rnd() < H0.luck && invCount(f) + y <= f.cap) { put(f, it, y); got[it] = (got[it] || 0) + y; lucky++; }
+      if (rnd() < H0.find) { const c = Math.round((10 + rnd() * 30) * (1 + 0.5 * (f.hl || 0))); f.c += c; found += c; }
+    };
+    const done = (msg, got) => {
+      const lvUp = xp ? addXp(f, xp) : 0;
+      const lm = [lucky ? `🍀 Sreća! Dupli urod ×${lucky}.` : '', found ? `💰 Našao/la si vrećicu s ${found} 🪙!` : ''].filter(Boolean).join(' ');
+      return { ok: true, msg: [msg, lm].filter(Boolean).join(' ') || null, lvUp, got, luck: lucky || found ? { n: lucky, c: found } : undefined };
+    };
     switch (a && a.type) {
       case 'plant': {
         const cr = CROPS[a.c];
@@ -288,6 +316,7 @@
           if (invCount(f) + cr.y > f.cap) { full = true; continue; }
           put(f, p.c, cr.y); got[p.c] = (got[p.c] || 0) + cr.y; xp += cr.xp; f.st.h++;
           f.plots[i] = {};
+          luck(p.c, cr.y, got);
         }
         if (!Object.keys(got).length && !wilted) return { err: full ? 'Spremište je puno! Prodaj nešto ili ga proširi.' : 'Ništa još nije zrelo.' };
         return done(full ? 'Spremište je puno, dio je ostao na polju.' : wilted && !Object.keys(got).length ? 'Uvenulo je očišćeno.' : null, got);
@@ -364,6 +393,7 @@
           const t = TREES[tr.k];
           if (invCount(f) + t.y > f.cap) { full = true; continue; }
           put(f, t.it, t.y); got[t.it] = (got[t.it] || 0) + t.y; xp += t.xp; tr.t = now; f.st.h++;
+          luck(t.it, t.y, got);
         }
         if (!Object.keys(got).length) return { err: full ? 'Spremište je puno!' : 'Plodovi još nisu zreli.' };
         return done(full ? 'Spremište je puno, dio je ostao na stablima.' : null, got);
@@ -400,6 +430,7 @@
           if (invCount(f) + an.y > f.cap) { full = true; continue; }
           put(f, an.it, an.y); got[an.it] = (got[an.it] || 0) + an.y; xp += an.xp;
           pn.t = an.f ? 0 : now;
+          luck(an.it, an.y, got);
         }
         if (!Object.keys(got).length) return { err: full ? 'Spremište je puno!' : 'Još ništa za skupiti.' };
         return done(full ? 'Spremište je puno, dio je ostao u štali.' : null, got);
@@ -541,11 +572,11 @@
 
   /** dio imanja koji vidi susjed */
   function publicView(f) {
-    return { lv: f.lv, xp: f.xp, plots: f.plots, trees: f.trees, pens: f.pens, land: f.land, pos: f.pos, bld: Object.fromEntries(Object.keys(f.bld).map(k => [k, { q: f.bld[k].q.map(j => ({ r: j.r, e: j.e })) }])) };
+    return { lv: f.lv, xp: f.xp, hl: f.hl || 0, plots: f.plots, trees: f.trees, pens: f.pens, land: f.land, pos: f.pos, bld: Object.fromEntries(Object.keys(f.bld).map(k => [k, { q: f.bld[k].q.map(j => ({ r: j.r, e: j.e })) }])) };
   }
 
   const api = {
-    NAME, ITEMS, CROPS, TREES, ANIMALS, BUILDINGS, RECIPES, DECOS, DECO_MAX, LAND, SIZE, landCost, landLv, objects, fits, freeSpot, migrate, QMAX, LV_MAX, START, MAX, CAP_STEP, WATER, HELP_DAY, HELP_PAY, GIFT_RCV, BOX_MAX, ORDERS, LEVEL_DUK, MIN, H,
+    NAME, HOUSE, houseOf, houseUp, capOf, ITEMS, CROPS, TREES, ANIMALS, BUILDINGS, RECIPES, DECOS, DECO_MAX, LAND, SIZE, landCost, landLv, objects, fits, freeSpot, migrate, QMAX, LV_MAX, START, MAX, CAP_STEP, WATER, HELP_DAY, HELP_PAY, GIFT_RCV, BOX_MAX, ORDERS, LEVEL_DUK, MIN, H,
     xpAt, levelOf, cropMs, wiltMs, readyAt, plotState, treeReady, penReady, plotsMax, treesMax, pensMax, plotCost, treeSlotCost, penCost, capCost,
     invCount, has, fmtNeed, producible, newFarm, tick, act, bldJobs, helpLeft, waterable, water, gift, publicView, addXp,
   };

@@ -1424,6 +1424,34 @@ body.kz-on .sf-tab, body.kz-on #sideF { display: none; }
 .nz-log span { display: inline-flex; align-items: center; gap: 3px; }
 .nz-board.mini { --bs: min(70vw, 260px); width: var(--bs); margin: 10px auto 0; padding: 5px; }
 
+/* ---------- Križić-kružić ---------- */
+.xo { --bs: min(96vw, calc(100vh - 300px), 460px); }
+@supports (height: 100dvh) { .xo { --bs: min(96vw, calc(100dvh - 300px), 460px); } }
+.xo-bw { width: var(--bs); display: flex; justify-content: center; }
+.xo-board { --xs: min(var(--bs), 420px); width: var(--xs); height: var(--xs); display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 1fr); gap: 7px; padding: 9px; border-radius: 16px; user-select: none; -webkit-user-select: none; touch-action: manipulation;
+  background: linear-gradient(160deg, #c08a48, #8a5a28 70%, #6e4519); box-shadow: inset 0 2px 0 rgba(255,255,255,.25), inset 0 -3px 0 rgba(0,0,0,.25), 0 6px 16px rgba(0,0,0,.5); }
+.xo-cell { position: relative; display: flex; align-items: center; justify-content: center; padding: 0; margin: 0; border: 0; border-radius: 10px; min-width: 0; min-height: 0; cursor: default;
+  background: linear-gradient(160deg, #fbf5e6, #efe2c4); box-shadow: inset 0 -2px 0 rgba(0,0,0,.12), 0 1px 0 rgba(255,255,255,.3); }
+.xo-cell:hover, .xo-cell:focus, .xo-cell:active { background: linear-gradient(160deg, #fbf5e6, #efe2c4); transform: none; }
+.xo-cell.can { cursor: pointer; }
+.xo-board.my .xo-cell.can:hover, .xo-board.my .xo-cell.can:focus-visible { background: #fff8e2; outline: none; }
+.xo-m { width: 78%; height: 78%; fill: none; stroke-linecap: round; display: block; }
+.xo-m.x { stroke: #d8443c; stroke-width: 13; }
+.xo-m.o { stroke: #2f78d0; stroke-width: 12; }
+.xo-m.draw path, .xo-m.draw circle { stroke-dasharray: 1; animation: xo-draw .28s ease-out both; }
+.xo-m.draw path:nth-child(2) { animation-delay: .16s; }
+@keyframes xo-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+.xo-ghost { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; opacity: .28; pointer-events: none; }
+@media (hover: hover) { .xo-board.my .xo-cell.can:hover .xo-ghost { display: flex; } }
+.xo-cell.win { background: #fff1b8; box-shadow: 0 0 0 3px #fff6c8, 0 0 16px 4px rgba(255,230,120,.75); }
+.xo-cell.win .xo-m { animation: nz-win 1s ease-in-out infinite alternate; }
+.xo-dot { display: inline-flex; width: 16px; height: 16px; flex: none; vertical-align: -3px; }
+.xo-dot .xo-m { width: 100%; height: 100%; }
+.xo-dot .xo-m.x { stroke-width: 16; } .xo-dot .xo-m.o { stroke-width: 14; }
+.nameplate .xo-dot { background: #fbf5e6; border-radius: 4px; padding: 1px; width: 18px; height: 18px; }
+.xo-board.mini { --xs: min(60vw, 200px); margin: 10px auto 0; gap: 4px; padding: 5px; }
+@media (min-width: 900px) and (min-height: 520px) { .xo { --bs: min(calc(100vh - 190px), calc(100vw - 440px), 520px); } }
+
 /* ---------- mobitel: veće karte (čitljivije, v2.11.1) ----------
    ruka i karte na stolu veće; stol ima dosta praznog prostora po visini */
 @media (max-width: 899px) {

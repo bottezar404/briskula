@@ -169,7 +169,7 @@
       const sd = seedOf();
       const wt = F.weatherAt(nowS()), WT = F.WEATHER[wt.k];
       tb.innerHTML = `<div class="fm-wl">
-          <span class="fm-wth" title="${WT.n}: ${WT.d}">${WT.e} <small>${WT.n} · ${WT.d}</small></span>
+          <span class="fm-wth" title="${WT.n}: ${WT.d} (do ${new Date(wt.end - off).toLocaleTimeString('hr-HR', { hour: '2-digit', minute: '2-digit' })})">${WT.e} <small>${WT.n} · ${WT.d}</small></span>
           <button class="fm-seed" data-a="seeds" title="Sjeme za prazna polja">${I[sd].e} <span>${I[sd].n}</span> <small>${F.CROPS[sd].c} 🪙</small> ▾</button>
           ${c.empty ? `<button class="small ghost fm-wb" data-a="plantAll">🌱 Posadi (${c.empty})</button>` : ''}
           ${all ? `<button class="small fm-wb fm-pulse" data-a="takeAll">✨ Skupi sve (${all})</button>` : ''}
@@ -586,7 +586,7 @@
       // narudžbe (i sve ostalo što ovisi o vremenu) zna samo server: kad nova narudžba treba stići, pitaj ga
       const wildDue = f.lv >= F.HUNT.lv && (f.wild ? t >= f.wild.u : !f.wn || t >= f.wn);
       if ((wildDue || f.ord.some(o => !o.need && o.wait <= t)) && Date.now() - syncAt > 4000) { syncAt = Date.now(); opts.send({ type: 'farmaOpen' }); }
-      if (tab === 'imanje' && !visit && f && !place) { const k = JSON.stringify(counts(t)) + (f.lv >= F.FISHING.lv ? F.baitOf(f, t).n : ''); if (k !== lastCnt) { lastCnt = k; renderWorldBar(); renderTabs(); } }
+      if (tab === 'imanje' && !visit && f && !place) { const k = JSON.stringify(counts(t)) + F.weatherAt(t).k + (f.lv >= F.FISHING.lv ? F.baitOf(f, t).n : ''); if (k !== lastCnt) { lastCnt = k; renderWorldBar(); renderTabs(); } }
     }, 1000);
 
     function msg(m) {

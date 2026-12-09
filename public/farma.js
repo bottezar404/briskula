@@ -235,10 +235,10 @@
   const cropMs = k => CROPS[k].m * MIN;
   // propadanje: zreli usjev čeka barem 12 sati (ili 3 × vrijeme rasta), pa uvene
   const wiltMs = k => Math.max(12 * H, 3 * cropMs(k));
-  // ---------- vrijeme (prijedlog #40): mijenja se svaka 3 sata, isto za sve ----------
+  // ---------- vrijeme (prijedlog #40): mijenja se svaki sat, isto za sve ----------
   // kiša: usjevi posađeni po kiši rastu RAIN brže; sunce: stabla daju +1 plod; oblačno: ništa posebno
   const WEATHER = { sunce: { n: 'Sunčano', e: '☀️', d: 'stabla daju plod više' }, kisa: { n: 'Kiša', e: '🌧️', d: 'posađeno sad raste brže' }, oblak: { n: 'Oblačno', e: '⛅', d: 'mirno vrijeme' } };
-  const RAIN = 0.2, W_SLOT = 3 * H;
+  const RAIN = 0.2, W_SLOT = H; // v2.25.1: mijenja se svaki sat (prije 3 h)
   let fixedW = null; // samo za testove: stalno isto vrijeme
   function weatherAt(now) {
     if (fixedW) return { k: fixedW, end: now + W_SLOT };

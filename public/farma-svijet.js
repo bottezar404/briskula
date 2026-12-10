@@ -160,7 +160,7 @@
       if (st === 'ruin') { // uništeno: rupe i perje (vrane) ili tragovi (vepar)
         ctx.fillStyle = 'rgba(40,22,8,.55)';
         for (const [ox, oy, r] of [[-10, -1, 5], [8, -3, 4], [1, 5, 6]]) { ctx.beginPath(); ctx.ellipse(cx + ox, cy + oy, r, r / 2, 0, 0, Math.PI * 2); ctx.fill(); }
-        ctx.drawImage(emo(p.r === 'v' ? '🐾' : '🪶'), cx - 8, cy - 14, 16, 16);
+        ctx.drawImage(emo(p.r === 'v' ? '🐾' : p.r === 't' ? '🧊' : '🪶'), cx - 8, cy - 14, 16, 16);
         return;
       }
       if (st === 'empty') {
@@ -550,6 +550,28 @@
           ctx.moveTo(x0, y0); ctx.lineTo(x0 - 3 * dpr, y0 + 12 * dpr);
         }
         ctx.stroke();
+      } else if (wk === 'bura') {
+        // vjetar: brze vodoravne pruge
+        ctx.strokeStyle = 'rgba(255,255,255,.45)'; ctx.lineWidth = 1.5 * dpr; ctx.beginPath();
+        for (let i = 0; i < 26; i++) {
+          const x0 = Wd - ((hash(i, 5) * Wd + t * 0.9 * dpr) % (Wd + 120 * dpr)), y0 = hash(i, 9) * Hd, l = (30 + hash(i, 11) * 50) * dpr;
+          ctx.moveTo(x0, y0); ctx.quadraticCurveTo(x0 + l / 2, y0 - 4 * dpr, x0 + l, y0);
+        }
+        ctx.stroke();
+      } else if (wk === 'magla') {
+        ctx.fillStyle = 'rgba(225,230,235,.32)'; ctx.fillRect(0, 0, Wd, Hd);
+        for (let i = 0; i < 7; i++) {
+          const x0 = ((hash(i, 4) * Wd + t * 0.012 * dpr) % (Wd + 400 * dpr)) - 200 * dpr, y0 = hash(i, 8) * Hd, r = (160 + hash(i, 2) * 140) * dpr;
+          const g = ctx.createRadialGradient(x0, y0, 0, x0, y0, r); g.addColorStop(0, 'rgba(240,243,246,.35)'); g.addColorStop(1, 'rgba(240,243,246,0)');
+          ctx.fillStyle = g; ctx.fillRect(x0 - r, y0 - r, 2 * r, 2 * r);
+        }
+      } else if (wk === 'tuca') {
+        ctx.fillStyle = 'rgba(40,50,70,.22)'; ctx.fillRect(0, 0, Wd, Hd);
+        ctx.fillStyle = 'rgba(235,245,255,.9)';
+        for (let i = 0; i < 80; i++) {
+          const x0 = (hash(i, 3) * Wd + t * 0.08 * dpr) % Wd, y0 = (hash(i, 7) * Hd + t * 0.9 * dpr) % Hd;
+          ctx.beginPath(); ctx.arc(x0, y0, (1.6 + hash(i, 13) * 1.6) * dpr, 0, Math.PI * 2); ctx.fill();
+        }
       } else {
         const g = ctx.createRadialGradient(Wd * 0.85, 0, 10, Wd * 0.85, 0, Math.max(Wd, Hd) * 0.8);
         g.addColorStop(0, 'rgba(255,230,150,.28)'); g.addColorStop(1, 'rgba(255,230,150,0)');

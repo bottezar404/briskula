@@ -187,6 +187,7 @@
     strasilo: { n: 'Strašilo', e: '🎩', lv: 5, c: 120, g: 'vrane' },
     pas: { n: 'Pas čuvar', e: '🐕', lv: 6, c: 300, g: 'vepar' },
     gromobran: { n: 'Gromobran', e: '⚡', lv: 8, c: 400, g: 'oluja' },
+    mreza: { n: 'Mreža protiv tuče', e: '🥅', lv: 4, c: 200, g: 'tuca' }, // v2.30: tuča (vrijeme, ne susjed)
   };
   // ---------- nepodopštine: napad na susjedovo imanje za novčiće ----------
   // kill = koliko usjeva uništi; bld = pokvari radionicu (treba je popraviti); zaštita (ukras g) ih otjera s GUARD šansom
@@ -326,11 +327,18 @@
   const wiltMs = k => Math.max(12 * H, 3 * cropMs(k));
   // ---------- vrijeme (prijedlog #40): nasumično, isto za sve ----------
   // kiša: dok pada, usjevi rastu RAIN puta brže (v2.29; prije samo ono posađeno po kiši); sunce: stabla daju +1 plod; oblačno: ništa posebno
-  const WEATHER = { sunce: { n: 'Sunčano', e: '☀️', d: 'stabla daju plod više' }, kisa: { n: 'Kiša', e: '🌧️', d: 'usjevi rastu brže' }, oblak: { n: 'Oblačno', e: '⛅', d: 'mirno vrijeme' } };
+  const WEATHER = { sunce: { n: 'Sunčano', e: '☀️', d: 'stabla daju plod više' }, kisa: { n: 'Kiša', e: '🌧️', d: 'usjevi rastu brže' }, oblak: { n: 'Oblačno', e: '⛅', d: 'mirno vrijeme' },
+    // v2.30 (Ivan): bura, magla i rijetka tuča
+    bura: { n: 'Bura', e: '💨', d: 'mlin melje više, usjevi rastu sporije' },
+    magla: { n: 'Magla', e: '🌫️', d: 'divljač se lakše hvata' },
+    tuca: { n: 'Tuča', e: '🧊', d: 'može uništiti usjeve (mreža štiti)' } };
   // 🧪 gnojivo (v2.29, Ivan): usjev koji raste treba FERT manje vremena; cijena ovisi o sjemenu
   const FERT = 0.4, fertCost = k => Math.max(5, Math.round(CROPS[k].c * 0.6));
   const RAIN = 1.5, W_BLOCK = 12 * H, W_MIN = 30 * MIN, W_MAX = 4 * H;
-  const W_KINDS = [['kisa', 0.2], ['sunce', 0.5], ['oblak', 0.3]], W_RAIN_MAX = 2 * H;
+  const W_KINDS = [['kisa', 0.2], ['sunce', 0.42], ['oblak', 0.22], ['bura', 0.08], ['magla', 0.06], ['tuca', 0.015]], W_RAIN_MAX = 2 * H;
+  const W_LEN_MAX = { kisa: W_RAIN_MAX, magla: 2 * H, bura: 3 * H, tuca: 45 * MIN }; // najdulje trajanje
+  const GROW_RATE = { kisa: 1.5, bura: 0.85 }; // brzina rasta usjeva po vremenu (ostalo 1)
+  const HAIL = { part: 0.25, max: 4, guard: 0.75 }; // tuča uništi četvrtinu usjeva (najviše 4); mreža je otjera u 3 od 4 slučaja
   let fixedW = null; // samo za testove: stalno isto vrijeme
   const hash = n => { let x = (n * 2654435761) >>> 0; x ^= x >>> 15; x = Math.imul(x, 2246822519) >>> 0; x = (x ^ (x >>> 13)) >>> 0; return (x % 100000) / 100000; };
   // v2.25.2: vrijeme traje nasumično (30 min – 4 h) i ne zna se unaprijed kad će se promijeniti; isto za sve igrače.
@@ -346,8 +354,8 @@
       const ks = W_KINDS.filter(x => x[0] !== prev), tot = ks.reduce((a, x) => a + x[1], 0);
       let x2 = h2 * tot, k = ks[ks.length - 1][0];
       for (const [kk, w] of ks) { x2 -= w; if (x2 < 0) { k = kk; break; } }
-      if (k === 'kisa') len = Math.min(len, W_RAIN_MAX);
-      const be = (b + 1) * W_BLOCK, e = Math.min(be, be - (t + len) < W_MIN && (k !== 'kisa' || be - t <= W_RAIN_MAX) ? be : t + len); // bez kratkih ostataka na kraju bloka
+      if (W_LEN_MAX[k]) len = Math.min(len, W_LEN_MAX[k]);
+      const be = (b + 1) * W_BLOCK, e = Math.min(be, be - (t + len) < W_MIN && (!W_LEN_MAX[k] || be - t <= W_LEN_MAX[k]) ? be : t + len); // bez kratkih ostataka na kraju bloka
       if (now < e) return { k, end: e };
       t = e; prev = k; i++;
     }
@@ -356,7 +364,7 @@
   function readyAt(p) {
     let need = cropMs(p.c) * (1 - (p.w ? WATER : 0) - (p.g ? FERT : 0)), t = p.t;
     for (let i = 0; i < 60; i++) {
-      const w = weatherAt(t), r = w.k === 'kisa' ? RAIN : 1, span = Math.max(1, w.end - t);
+      const w = weatherAt(t), r = GROW_RATE[w.k] || 1, span = Math.max(1, w.end - t);
       if (span * r >= need) return Math.round(t + need / r);
       need -= span * r; t = w.end;
     }
@@ -478,6 +486,29 @@
     for (let i = 0; i < f.ord.length; i++) { const o = f.ord[i]; if (o.wait != null && now >= o.wait) f.ord[i] = makeOrder(f, rnd); }
     wildTick(f, now, rnd);
     specialTick(f, now, rnd);
+    hailTick(f, now, rnd);
+  }
+  // 🧊 tuča: svaka tuča koja je počela nakon zadnje provjere (f.hz) jednom pogodi imanje
+  function hailTick(f, now, rnd) {
+    if (fixedW && fixedW !== 'tuca') { f.hz = now; return; }
+    if (!f.hz || now - f.hz > 2 * 24 * H) { f.hz = now; return; } // bez tuče unatrag za stara imanja
+    let t = f.hz;
+    for (let i = 0; i < 200 && t < now; i++) {
+      const w = weatherAt(t), start = t;
+      if (w.k === 'tuca' && start > f.hz) hailHit(f, start, rnd);
+      t = fixedW ? now : w.end;
+    }
+    f.hz = now;
+  }
+  function hailHit(f, at, rnd) {
+    const guard = f.pos && f.pos.d.some(d => DECOS[d[0]] && DECOS[d[0]].g === 'tuca');
+    if (guard && rnd() < HAIL.guard) { f.hx = { t: at, n: 0, g: 1 }; f.log.push({ t: at, n: '', a: 'h', k: 0 }); if (f.log.length > LOG_MAX) f.log.splice(0, f.log.length - LOG_MAX); return; }
+    const idx = f.plots.map((p, i) => i).filter(i => { const s = plotState(f.plots[i], at); return s === 'grow' || s === 'ready'; });
+    for (let i = idx.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [idx[i], idx[j]] = [idx[j], idx[i]]; }
+    const hit = idx.slice(0, Math.min(HAIL.max, Math.ceil(idx.length * HAIL.part)));
+    for (const i of hit) f.plots[i] = { r: 't' };
+    f.hx = { t: at, n: hit.length };
+    if (hit.length) { f.log.push({ t: at, n: '', a: 'h', k: hit.length }); if (f.log.length > LOG_MAX) f.log.splice(0, f.log.length - LOG_MAX); }
   }
 
   // ---------- radionice ----------
@@ -696,7 +727,8 @@
           while (b.q.length && now >= b.q[0].e) {
             const r = RECIPES[b.q[0].r];
             if (invCount(f) + r.y > f.cap) { full = true; break; }
-            put(f, b.q[0].r, r.y); got[b.q[0].r] = (got[b.q[0].r] || 0) + r.y; xp += r.xp; b.q.shift();
+            const by = r.y + (k === 'mlin' && weatherAt(now).k === 'bura' ? 1 : 0); // 💨 bura okreće mlin
+            put(f, b.q[0].r, by); got[b.q[0].r] = (got[b.q[0].r] || 0) + by; xp += r.xp; b.q.shift();
           }
         }
         if (!Object.keys(got).length) return { err: full ? 'Spremište je puno!' : 'Još ništa nije gotovo.' };
@@ -708,7 +740,7 @@
         if (!w || now >= w.u) return { err: 'Pobjegla je…' };
         const W = WILD[w.k], l = wildTier(w), R = RARITY[l], q = Math.max(0, Math.min(2, Math.floor(+a.q) || 0));
         w.n++;
-        if (rnd() < (q ? R.p + HUNT.q[q] : R.p * 0.5)) {
+        if (rnd() < (q ? R.p + HUNT.q[q] : R.p * 0.5) + (weatherAt(now).k === 'magla' ? 0.1 : 0)) {
           const alb = f.alb || (f.alb = {}), first = !alb[w.k], best = f.alt || (f.alt = {});
           alb[w.k] = (alb[w.k] || 0) + 1;
           const top = !first && l > (best[w.k] || 0);
@@ -1015,7 +1047,7 @@
   }
 
   const api = {
-    NAME, feedFor, WEATHER, weatherAt, setWeather: k => { fixedW = k || null; }, RAIN, FERT, fertCost, lvCoins, LEVEL_DUK_OLD, DAILY, WILD, RARITY, HUNT, wildTick, wildTier, wildCoins, FISH, FISHING, baitOf, TRADE, tradeOffer, tradeAnswer, tradeCancel, tradeClean, tradeTxt, tradeWhy, RAIDS, RAID, raid, ORDER_SLOTS, ordersOf, SPECIAL, makeSpecial, raidCheck, repairCost, HOUSE, houseOf, houseUp, capOf, ITEMS, CROPS, TREES, ANIMALS, BUILDINGS, RECIPES, DECOS, DECO_MAX, LAND, SIZE, landCost, landLv, objects, fits, freeSpot, migrate, QMAX, LV_MAX, START, MAX, CAP_STEP, WATER, HELP_DAY, HELP_PAY, GIFT_RCV, BOX_MAX, ORDERS, LEVEL_DUK, MIN, H,
+    NAME, feedFor, WEATHER, weatherAt, setWeather: k => { fixedW = k || null; }, RAIN, HAIL, hailTick, GROW_RATE, FERT, fertCost, lvCoins, LEVEL_DUK_OLD, DAILY, WILD, RARITY, HUNT, wildTick, wildTier, wildCoins, FISH, FISHING, baitOf, TRADE, tradeOffer, tradeAnswer, tradeCancel, tradeClean, tradeTxt, tradeWhy, RAIDS, RAID, raid, ORDER_SLOTS, ordersOf, SPECIAL, makeSpecial, raidCheck, repairCost, HOUSE, houseOf, houseUp, capOf, ITEMS, CROPS, TREES, ANIMALS, BUILDINGS, RECIPES, DECOS, DECO_MAX, LAND, SIZE, landCost, landLv, objects, fits, freeSpot, migrate, QMAX, LV_MAX, START, MAX, CAP_STEP, WATER, HELP_DAY, HELP_PAY, GIFT_RCV, BOX_MAX, ORDERS, LEVEL_DUK, MIN, H,
     xpAt, levelOf, cropMs, wiltMs, readyAt, plotState, treeReady, penReady, plotsMax, treesMax, pensMax, plotCost, treeSlotCost, penCost, capCost,
     invCount, has, fmtNeed, producible, newFarm, tick, act, bldJobs, helpLeft, waterable, water, gift, publicView, addXp,
   };

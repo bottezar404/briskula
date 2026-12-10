@@ -333,6 +333,23 @@ F.setWeather('oblak'); // vrijeme (kiša, sunce) se posebno provjerava
   const g = F.newFarm(t); g.plots[2] = {}; F.act(g, { type: 'plant', i: [2], c: 'mrkva' }, t);
   assert.strictEqual(F.readyAt(g.plots[2]), Math.round(t + F.cropMs('mrkva') / F.RAIN), 'po kiši raste brže');
   F.setWeather('oblak'); assert.strictEqual(F.readyAt(g.plots[2]), t + F.cropMs('mrkva'), 'bez kiše normalno');
+  { // v2.30: bura, magla, tuča
+    F.setWeather('bura'); const pb = { c: 'mrkva', t }; assert(F.readyAt(pb) > t + F.cropMs('mrkva'), 'bura usporava');
+    F.setWeather(null);
+    let T = 1e12; while (F.weatherAt(T).k !== 'tuca' || F.weatherAt(T - MIN).k === 'tuca') T += MIN;
+    const mk = () => { const h = F.newFarm(T - 60 * MIN); h.plots = Array.from({ length: 8 }, () => ({ c: 'lubenica', t: T - 10 * MIN })); h.pos.p = h.plots.map((_, i) => [4 + i, 1]); h.hz = T - 5 * MIN; return h; };
+    const h = mk(); F.tick(h, T + MIN, () => 0.5);
+    assert.strictEqual(h.plots.filter(p => p.r === 't').length, 2, 'tuča uništi četvrtinu');
+    assert(h.hx && h.hx.n === 2 && h.log.some(e => e.a === 'h'));
+    F.tick(h, T + 2 * MIN, () => 0.5); assert.strictEqual(h.plots.filter(p => p.r === 't').length, 2, 'ista tuča samo jednom');
+    assert(F.act(h, { type: 'clear', i: h.plots.findIndex(p => p.r) }, T + 3 * MIN).ok, 'uništeno se čisti');
+    const h2 = mk(); h2.pos.d.push(['mreza', 0, 0]); F.tick(h2, T + MIN, () => 0.1);
+    assert(!h2.plots.some(p => p.r) && h2.hx.g, 'mreža obrani');
+    const h3 = F.newFarm(T); F.tick(h3, T + 10 * F.H); assert(!h3.plots.some(p => p.r), 'novo imanje bez tuče unatrag');
+    let n = 0, pv = null; for (let x = 1e12; x < 1e12 + 30 * 24 * F.H; x += MIN) { const k = F.weatherAt(x).k; if (k === 'tuca' && pv !== 'tuca') n++; pv = k; }
+    assert(n >= 2 && n <= 20, 'tuča je rijetka: ' + n);
+    F.setWeather('oblak');
+  }
   { // 🧪 gnojivo
     const c0 = g.c;
     assert(F.act(g, { type: 'fert', i: [2] }, t + MIN).ok); assert.strictEqual(g.c, c0 - F.fertCost('mrkva')); assert(g.plots[2].g);

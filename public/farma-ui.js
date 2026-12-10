@@ -106,7 +106,7 @@
 
     // ---------- 👷 majstor i nadogradnje (prijedlog #41) ----------
     const durTxt = m => m < 60 ? m + ' min' : (m % 60 ? Math.floor(m / 60) + ' h ' + (m % 60) + ' min' : m / 60 + ' h');
-    const upEffect = (k, l) => k === 's' ? `📦 +${F.SKL[l].cap} mjesta u spremištu` : k === 'z' ? `🛡 otjera ${Math.round(F.ZID[l].b * 100)} % nepodopština` : `⚡ ${Math.round((1 - F.B_SPEED[l]) * 100)} % brže · red ${F.QMAX + (l >= 3) + (l >= 5)}`;
+    const upEffect = (k, l) => k === 's' ? `📦 +${F.SKL[l].cap} mjesta u spremištu` : k === 'z' ? `🛡 otjera ${Math.round(F.ZID[l].b * 100)} % nepodopština` : k === 'n' ? `💧 usjevi rastu ${Math.round(F.BUNAR[l].g * 100)} % brže` : k === 'l' ? `⚓ +${F.LUKA[l].b} mamaca, obnova ${Math.round((1 - F.LUKA[l].r) * 100)} % brža` : `⚡ ${Math.round((1 - F.B_SPEED[l]) * 100)} % brže · red ${F.QMAX + (l >= 3) + (l >= 5)}`;
     function upRow(k) {
       const t = nowS(), run = F.upsOf(f).find(u => u.k === k), U = F.upInfo(f, k);
       if (!U) return '';
@@ -114,7 +114,7 @@
       if (U.max) return `<p class="muted fm-note">⭐ Najviša razina (${U.l}).</p>`;
       const busyAll = F.upsOf(f).length >= F.builders(f), poor = f.c < U.c;
       const sub = U.lock ? `🔒 treba ${U.lock}${U.lock === 'veća kuća' ? ` (kuća dopušta do razine ${F.upMax(f)})` : ''}` : `${upEffect(k, U.l)} · 👷 ${durTxt(U.m)}`;
-      return `<button class="fm-opt fm-upb" data-up="${k}" ${U.lock || busyAll || poor ? 'disabled' : ''}><span class="fm-oe">⬆️</span><span class="fm-ot"><b>${k === 's' && !f.skl ? 'Izgradi' : 'Nadogradi na razinu ' + U.l}</b><small>${sub}${!U.lock && busyAll ? ' · majstor je zauzet' : ''}</small></span><span class="fm-oc">${num(U.c)} 🪙</span></button>`;
+      return `<button class="fm-opt fm-upb" data-up="${k}" ${U.lock || busyAll || poor ? 'disabled' : ''}><span class="fm-oe">⬆️</span><span class="fm-ot"><b>${U.l === 1 && !k.startsWith('b:') ? 'Izgradi' : 'Nadogradi na razinu ' + U.l}</b><small>${sub}${!U.lock && busyAll ? ' · majstor je zauzet' : ''}</small></span><span class="fm-oc">${num(U.c)} 🪙</span></button>`;
     }
     function majstorHtml() {
       const ups = F.upsOf(f), n = F.builders(f);
@@ -122,6 +122,8 @@
       if (!f.mj) h += `<button class="fm-opt" data-a="hire" ${f.lv < F.UP.mj.lv || f.c < F.UP.mj.c ? 'disabled' : ''}><span class="fm-oe">👷</span><span class="fm-ot"><b>Zaposli drugog majstora</b><small>${f.lv < F.UP.mj.lv ? '🔒 razina ' + F.UP.mj.lv : 'dvije nadogradnje odjednom'}</small></span><span class="fm-oc">${num(F.UP.mj.c)} 🪙</span></button>`;
       h += `<h4 class="fm-th">📦 Skladište ${f.skl ? '· razina ' + f.skl : ''}</h4>` + (f.skl || f.pos.s ? upRow('s') : `<button class="fm-opt" data-shop="s:skladiste" ${f.lv < F.UP.skl || F.upsOf(f).length >= n || f.c < F.SKL[1].c ? 'disabled' : ''}><span class="fm-oe">📦</span><span class="fm-ot"><b>Izgradi skladište (2 × 2)</b><small>${f.lv < F.UP.skl ? '🔒 razina ' + F.UP.skl : `📦 +${F.SKL[1].cap} mjesta, nadograđuje se do +${F.SKL[5].cap}`}</small></span><span class="fm-oc">${num(F.SKL[1].c)} 🪙</span></button>`);
       h += `<h4 class="fm-th">🧱 Obrambeni zid ${f.zid ? '· razina ' + f.zid : ''}</h4>` + upRow('z');
+      h += `<h4 class="fm-th">💧 Cisterna ${f.bun ? '· razina ' + f.bun : ''}</h4><p class="muted fm-note">Kamena cisterna za kišnicu: usjevi posađeni nakon nadogradnje rastu brže.</p>` + upRow('n');
+      h += `<h4 class="fm-th">⚓ Lučica ${f.luk ? '· razina ' + f.luk : ''}</h4><p class="muted fm-note">Mul i kućica za alat: više mamaca za pecanje i brže se obnavljaju.</p>` + upRow('l');
       const bks = Object.keys(f.bld);
       if (bks.length) h += `<h4 class="fm-th">🏭 Radionice</h4>` + bks.map(k => { const B = F.BUILDINGS[k]; return `<div class="fm-upn"><b>${B.e} ${esc(B.n)} <small>★ ${F.bLv(f.bld[k])}</small></b>${upRow('b:' + k)}</div>`; }).join('');
       h += `<p class="muted fm-note">Svaki majstor gradi jednu stvar odjednom. Najviša razina ovisi o kući: ${F.HOUSE.map((H0, i) => `${H0.e} ${Math.min(F.UP.max, 2 + i)}`).join(' · ')}. Nadogradnja radionice skraćuje preradu i produljuje red, a radionica radi i dok se nadograđuje.</p>`;
@@ -283,7 +285,7 @@
         </div>
         <div class="fm-wr">${f.lv >= 3 || Object.keys(f.bld).length ? `<button class="small ghost fm-wb fm-mj" data-a="majstor" title="Majstor i nadogradnje">👷 ${F.upsOf(f).length ? fmtLeft(Math.min(...F.upsOf(f).map(u => u.e)) - nowS()) : F.builders(f) > 1 ? '2' : ''}</button>` : ''}<button class="small fm-wb" data-a="shop">🛒 Gradi</button><button class="small ${edit ? '' : 'ghost '}fm-wb" data-a="edit">✋ ${edit ? 'Gotovo' : 'Uredi'}</button>${zoom}</div>`;
       if (place) {
-        const cost = place.move ? '' : place.w === 'p' ? ` · ${num(F.plotCost(f.plots.length))} 🪙` : place.cost != null ? ` · ${num(place.cost)} 🪙` : '';
+        const cost = place.move ? '' : place.w === 'p' ? ((f.fp || 0) > 0 ? ' · 🎁 besplatno' : ` · ${num(F.plotCost(f.plots.length))} 🪙`) : place.cost != null ? ` · ${num(place.cost)} 🪙` : '';
         pb.innerHTML = `<span><b>${place.emoji} ${esc(place.label)}${cost}</b><small>${place.move ? 'Dodirni novo mjesto' : 'Dodirni slobodno mjesto na zemlji'}</small></span><button class="small" data-a="placeEnd">${place.keep ? 'Gotovo' : 'Odustani'}</button>`;
         pb.classList.remove('hid');
       } else if (edit) {
@@ -342,7 +344,7 @@
       const t = nowS();
       if (place) {
         const [x, y] = [tile.x, tile.y];
-        if (!F.fits(f, x, y, place.sw, place.sh, place.move ? { w: place.move.w, i: place.move.i } : null)) return opts.toast(x >= 0 && y >= 0 && x < f.land && y < f.land ? 'Tu je već nešto.' : 'To nije tvoja zemlja.');
+        if (!F.fits(f, x, y, place.sw, place.sh, place.move ? { w: place.move.w, i: place.move.i } : null)) return opts.toast(F.inLand(f, x, y) ? 'Tu je već nešto.' : 'To nije tvoja zemlja.');
         if (place.move) { send({ type: 'move', what: place.move.w, i: place.move.i, x, y }); return endPlace(); }
         const a = place.w === 's' ? { type: 'up', k: 's' } : place.w === 'p' ? { type: 'buyPlot' } : place.w === 't' ? { type: 'tree', k: place.k } : place.w === 'a' ? { type: 'animal', k: place.k } : place.w === 'b' ? { type: 'build', b: place.k } : { type: 'deco', k: place.k };
         send(Object.assign(a, { x, y }));
@@ -351,7 +353,7 @@
       }
       const o = h.o;
       if (!o) {
-        if (!h.land && h.map) { sheet = { k: 'land' }; return render(true); }
+        if (!h.land && h.map) { sheet = { k: 'land', isle: !!h.isle }; return render(true); }
         if (h.land && edit) return;
         return;
       }
@@ -401,7 +403,9 @@
         list = `<div class="fm-cats">${cats.map(([k, n]) => `<button class="small ${cat === k ? '' : 'ghost'}" data-cat="${k}">${n}</button>`).join('')}</div>`;
         if (cat === 'polja') {
           const n = f.plots.length, mx = F.plotsMax(L);
-          list += row('data-shop="p:polje"', '🟫', 'Novo polje', 1, n < mx ? `imaš ${n} od ${mx} (više na višim razinama)` : n >= F.MAX.plots ? 'imaš najviše polja' : `imaš ${n}, novo na razini ${L + 1}`, F.plotCost(n), false, n >= mx);
+          const fp = f.fp || 0;
+          list += `<p class="muted fm-note">🎁 Svakih ${F.PLOT5} razina dobiješ ${F.PLOT5} besplatnih polja.${fp ? ` Sad imaš <b>${fp}</b> besplatnih.` : ''}</p>`;
+          list += row('data-shop="p:polje"', '🟫', fp ? `Novo polje (🎁 besplatno, još ${fp})` : 'Novo polje', 1, n < mx ? `imaš ${n} od ${mx} (više na višim razinama)` : n >= F.MAX.plots ? 'imaš najviše polja' : `imaš ${n}, novo na razini ${L + 1}`, fp ? 0 : F.plotCost(n), false, n >= mx);
         } else if (cat === 'stabla') {
           const n = f.trees.length, mx = F.treesMax(L);
           list += `<p class="muted fm-note">${L < 4 ? 'Voćnjak se otvara na razini 4.' : `Stabala: ${n} od ${mx}.`} Stabla daju plod iznova i ne propadaju.</p>`;
@@ -422,7 +426,7 @@
           list += landRow();
         }
       } else if (sheet.k === 'land') {
-        title = '🗺️ Proširi zemlju'; list = landRow();
+        title = sheet.isle ? '🏝️ Otok Školjić' : '🗺️ Proširi zemlju'; list = landRow(sheet.isle);
       } else if (sheet.k === 'bld') {
         const B = F.BUILDINGS[sheet.b];
         title = B.e + ' ' + B.n;
@@ -526,7 +530,7 @@
       const head = `<div class="fm-sbg" data-a="closeSheet"></div><div class="fm-sp fm-fish"><div class="fm-sph"><b>🎣 Pecanje${h && fg.st === 'reel' ? ` <small class="fm-rar r${h.l}">${F.RARITY[h.l].n}</small>` : ''}</b><button class="fm-ib" data-a="closeSheet" aria-label="Zatvori">✕</button></div>`;
       setTimeout(startFish, 0);
       if (!h) return head + `<div class="fm-fsea"><span class="fm-fboat">🛶</span></div>
-        <p class="fm-left">🪱 Mamci: <b>${b.n} / ${F.FISHING.max}</b>${b.next ? ` · novi za <b class="fm-cd" data-e="${b.next}">${fmtLeft(b.next - t)}</b>` : ''}</p>
+        <p class="fm-left">🪱 Mamci: <b>${b.n} / ${b.max}</b>${b.next ? ` · novi za <b class="fm-cd" data-e="${b.next}">${fmtLeft(b.next - t)}</b>` : ''}</p>
         <p class="muted fm-note" style="text-align:center">Baci udicu i pričekaj da zagrize. Onda drži gumb (ili prst na traci) da zelena zona prati ribu. Rjeđe ribe brže bježe, ali više vrijede. Ulov ide u Spremište.</p>
         <button class="fm-ctb" data-a="cast" ${b.n < 1 ? 'disabled' : ''}>🎣 Baci udicu</button></div>`;
       if (fg.st === 'wait') return head + `<div class="fm-fsea"><span class="fm-ffloat">🎈</span></div><p class="fm-left" style="text-align:center">Čekaj da zagrize…</p></div>`;
@@ -607,12 +611,24 @@
       const until = (f.gcd || {})[k], t = nowS();
       return `<p class="fm-left">${until > t ? `😴 Nakon obrane se odmara još <b class="fm-cd" data-e="${until}">${fmtLeft(until - t)}</b>` : '🛡 Spreman/na za obranu'}</p><p class="muted fm-note">Tjera ${what} u ${Math.round(F.RAID.guard * 100)} % slučajeva. Kad nešto otjera, odmara se ${Math.round((F.GUARD_REST[k] || 0) / F.H)} h i tada ne štiti.</p>`;
     }
-    function landRow() {
+    function landRow(isle) {
       const L = f.lv;
-      if (f.land >= F.LAND.max) return '<p class="muted">Zemlja je najveća moguća.</p>';
-      const need = F.landLv(f.land), cost = F.landCost(f.land);
-      return `<p class="muted fm-note">Sad imaš ${f.land} × ${f.land} pločica. Proširenje dodaje ${F.LAND.step} reda sa svake strane, do ${F.LAND.max} × ${F.LAND.max}.</p>` +
-        `<button class="fm-opt" data-a="expand" ${L < need || f.c < cost ? 'disabled' : ''}><span class="fm-oe">🗺️</span><span class="fm-ot"><b>Proširi na ${f.land + F.LAND.step} × ${f.land + F.LAND.step}</b><small>${L < need ? '🔒 razina ' + need : 'više mjesta za polja i zgrade'}</small></span><span class="fm-oc">${num(cost)} 🪙</span></button>`;
+      let h = '';
+      if (!isle) {
+        if (f.land >= F.LAND.max) h += '<p class="muted">Glavni otok je sav tvoj.</p>';
+        else {
+          const need = F.landLv(f.land), cost = F.landCost(f.land);
+          h += `<p class="muted fm-note">Sad imaš ${f.land} × ${f.land} pločica. Proširenje dodaje ${F.LAND.step} reda sa svake strane, do ${F.LAND.max} × ${F.LAND.max}.</p>` +
+            `<button class="fm-opt" data-a="expand" ${L < need || f.c < cost ? 'disabled' : ''}><span class="fm-oe">🗺️</span><span class="fm-ot"><b>Proširi na ${f.land + F.LAND.step} × ${f.land + F.LAND.step}</b><small>${L < need ? '🔒 razina ' + need : 'više mjesta za polja i zgrade'}</small></span><span class="fm-oc">${num(cost)} 🪙</span></button>`;
+        }
+      }
+      // 🏝️ v2.33 (prijedlog #43): Školjić, drugi otok preko mosta
+      const I = F.ISLE, n = f.i2 || 0;
+      h += `<h4 class="fm-th">🏝️ Otok Školjić${n ? ` · ${n} × ${n}` : ''}</h4>`;
+      if (n >= I.max) return h + '<p class="muted">Školjić je sav tvoj.</p>';
+      const need = F.isleLv(n), cost = F.isleCost(n);
+      return h + `<p class="muted fm-note">${n ? `Školjić raste za ${I.step} reda, do ${I.max} × ${I.max}.` : 'Mali otok istočno od imanja. Kad ga kupiš, do njega vodi drveni most, a na njega možeš stavljati sve: polja, stabla, životinje, zgrade i ukrase.'}</p>` +
+        `<button class="fm-opt" data-a="isle" ${L < need || f.c < cost ? 'disabled' : ''}><span class="fm-oe">🏝️</span><span class="fm-ot"><b>${n ? `Proširi Školjić na ${n + I.step} × ${n + I.step}` : `Kupi Školjić (${I.start} × ${I.start})`}</b><small>${L < need ? '🔒 razina ' + need : n ? 'više mjesta na otoku' : 'nova zemlja + most'}</small></span><span class="fm-oc">${num(cost)} 🪙</span></button>`;
     }
 
     function render(keepScroll) {
@@ -662,7 +678,7 @@
       if (d.cat) { sheet.cat = d.cat; return render(true); }
       if (d.shop) {
         const [w, k] = d.shop.split(':');
-        const meta = w === 's' ? ['📦', 'Skladište', F.SKL[1].c] : w === 'p' ? ['🟫', 'Novo polje', F.plotCost(f.plots.length)] : w === 't' ? [F.TREES[k].e, F.TREES[k].n, F.TREES[k].c] : w === 'a' ? [F.ANIMALS[k].e, F.ANIMALS[k].n, F.ANIMALS[k].c] : w === 'b' ? [F.BUILDINGS[k].e, F.BUILDINGS[k].n, F.BUILDINGS[k].c] : [F.DECOS[k].e, F.DECOS[k].n, F.DECOS[k].c];
+        const meta = w === 's' ? ['📦', 'Skladište', F.SKL[1].c] : w === 'p' ? ['🟫', 'Novo polje', (f.fp || 0) > 0 ? 0 : F.plotCost(f.plots.length)] : w === 't' ? [F.TREES[k].e, F.TREES[k].n, F.TREES[k].c] : w === 'a' ? [F.ANIMALS[k].e, F.ANIMALS[k].n, F.ANIMALS[k].c] : w === 'b' ? [F.BUILDINGS[k].e, F.BUILDINGS[k].n, F.BUILDINGS[k].c] : [F.DECOS[k].e, F.DECOS[k].n, F.DECOS[k].c];
         const sz = w === 'b' || w === 's' ? 2 : 1;
         return startPlace({ w, k, sw: sz, sh: sz, emoji: meta[0], label: meta[1], cost: meta[2], keep: w === 'p' || w === 'd' });
       }
@@ -682,6 +698,7 @@
       if (d.a === 'shop') { sheet = { k: 'shop', cat: sheet && sheet.cat }; if (place) endPlace(); return render(true); }
       if (d.a === 'edit') { edit = !edit; if (place) { place = null; world.setMode(null); } return render(true); }
       if (d.a === 'expand') { send({ type: 'expand' }); sheet = null; return render(true); }
+      if (d.a === 'isle') { send({ type: 'isle' }); sheet = null; return render(true); }
       if (d.pick) { seed = d.pick; try { localStorage.setItem(LS_SEED, seed); } catch { } sheet = null; return render(true); }
       if (d.a === 'remove' && sheet && sheet.o) { const o = sheet.o; send({ type: 'remove', what: o.w, i: o.i }); sheet = null; return; }
       if (d.a === 'clear') { send({ type: 'clear', i: sheet.i }); sheet = null; return; }

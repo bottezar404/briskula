@@ -235,7 +235,7 @@
     if (f.wild || (f.wn && now < f.wn)) return;
     const k = pickW(Object.keys(WILD), kk => RARITY[WILD[kk].r].sw, rnd), l = rollTier(WILD[k].r, rnd, weatherAt(now).k === 'kisa');
     for (let i = 0; i < 40; i++) {
-      const tx = Math.floor(rnd() * f.land), ty = Math.floor(rnd() * f.land);
+      const Ls = lands(f), [lx, ly, ln] = Ls[Math.floor(rnd() * Ls.length) % Ls.length], tx = lx + Math.floor(rnd() * ln), ty = ly + Math.floor(rnd() * ln);
       if (fits(f, tx, ty, 1, 1)) { f.wild = { k, l, x: tx, y: ty, t: now, u: now + HUNT.stay, n: 0 }; return; }
     }
     f.wn = now + HUNT.gapMin;
@@ -246,17 +246,19 @@
   const FISH = Object.keys(ITEMS).filter(k => k.startsWith('r_'));
   const FISHING = { lv: 3, max: 8, regen: 10 * MIN, stay: 2 * MIN };
   /** koliko mamaca ima sada (i kad stiže sljedeći) */
+  // v2.33: lučica daje više mamaca i brže ih obnavlja
+  const baitMax = f => FISHING.max + LUKA[f.luk || 0].b, baitRegen = f => Math.round(FISHING.regen * LUKA[f.luk || 0].r);
   function baitOf(f, now) {
-    const b = f.bait || { n: FISHING.max, t: now };
-    if (b.n >= FISHING.max) return { n: FISHING.max, next: 0 };
-    const add = Math.floor((now - b.t) / FISHING.regen), n = Math.min(FISHING.max, b.n + add);
-    return { n, next: n >= FISHING.max ? 0 : b.t + (add + 1) * FISHING.regen };
+    const M = baitMax(f), R = baitRegen(f), b = f.bait || { n: M, t: now };
+    if (b.n >= M) return { n: M, max: M, next: 0 };
+    const add = Math.floor((now - b.t) / R), n = Math.min(M, b.n + add);
+    return { n, max: M, next: n >= M ? 0 : b.t + (add + 1) * R };
   }
   function baitUse(f, now) {
-    const b = f.bait || { n: FISHING.max, t: now };
-    if (b.n >= FISHING.max) { f.bait = { n: FISHING.max - 1, t: now }; return; }
-    const add = Math.floor((now - b.t) / FISHING.regen), n = Math.min(FISHING.max, b.n + add);
-    f.bait = n >= FISHING.max ? { n: FISHING.max - 1, t: now } : { n: n - 1, t: b.t + add * FISHING.regen };
+    const M = baitMax(f), R = baitRegen(f), b = f.bait || { n: M, t: now };
+    if (b.n >= M) { f.bait = { n: M - 1, t: now }; return; }
+    const add = Math.floor((now - b.t) / R), n = Math.min(M, b.n + add);
+    f.bait = n >= M ? { n: M - 1, t: now } : { n: n - 1, t: b.t + add * R };
   }
   const RAID = { minLv: 5, perDay: 3, hitDay: 2, shield: 3 * 60 * 60 * 1000, guard: 0.6 };
   // v2.31 (Ivan): zaštita nije zauvijek: radi u GUARD dijelu slučajeva, a kad nešto otjera, odmara se (f.gcd = { ukras: do kad })
@@ -268,10 +270,26 @@
   const LAND = { start: 12, step: 2, max: 24 };
   const landCost = n => Math.round(250 * Math.pow(1.55, (n - LAND.start) / LAND.step)); // v2.24 jeftinije (prije 400 · 1.8^n)
   const landLv = n => 2 + 3 * ((n - LAND.start) / LAND.step); // za sljedeće proširenje treba razina
+  // v2.33 (prijedlog #43): drugi otok, Školjić, istočno od imanja (preko mosta). f.i2 = stranica kupljene zemlje na njemu (0 = nije kupljen)
+  const ISLE = { x: LAND.max + 4, y: 4, max: 16, start: 8, step: 2, lv: 14, c: 6000 };
+  const isleCost = n => !n ? ISLE.c : Math.round(1800 * Math.pow(1.5, (n - ISLE.start) / ISLE.step));
+  const isleLv = n => !n ? ISLE.lv : ISLE.lv + 2 * ((n - ISLE.start) / ISLE.step + 1); // 16, 18, 20, 22
+  /** kupljena zemlja: [[x, y, stranica]] (glavni otok pa Školjić) */
+  const lands = f => f.i2 ? [[0, 0, f.land], [ISLE.x, ISLE.y, f.i2]] : [[0, 0, f.land]];
+  const inLand = (f, x, y) => lands(f).some(([lx, ly, n]) => x >= lx && y >= ly && x < lx + n && y < ly + n);
+  const onIsle = (x, y) => x >= ISLE.x && y >= ISLE.y && x < ISLE.x + ISLE.max && y < ISLE.y + ISLE.max;
+  // v2.33 (prijedlog #43): svakih 5 razina 5 polja više, i ta su besplatna (i unatrag za već prijeđene razine)
+  const PLOT5 = 5;
+  function freePlots(f) {
+    const want = PLOT5 * Math.floor((f.lv || 1) / 5), got = f.fpg || 0;
+    if (want <= got) return 0;
+    f.fp = (f.fp || 0) + want - got; f.fpg = want;
+    return want - got;
+  }
   const QMAX = 3;
   const LV_MAX = 30;
   const START = { c: 150, plots: 6, trees: 2, pens: 2, cap: 160 }; // v2.25.6: početno spremište 160 (prije 100)
-  const MAX = { plots: 56, trees: 24, pens: 30, capLv: 20 }; // v2.26: više polja i stabala za visoke razine (prije 40 i 16)
+  const MAX = { plots: 86, trees: 24, pens: 30, capLv: 20 }; // v2.33: +5 polja svakih 5 razina (prije 56)
   const CAP_STEP = 40;
   // ---------- kuća: nadogradnja za novčiće Stancije (prijedlog #37; od v2.24 ne za dukate) ----------
   // luck = šansa za duplu berbu / plodove / proizvod; find = šansa za vrećicu novčića; cap = dodatna mjesta u spremištu
@@ -301,7 +319,12 @@
   const B_UPTIME = [0, 0, 5, 20, 60, 120];               // minute nadogradnje na tu razinu
   const SKL = [{ cap: 0 }, { cap: 80, c: 600, m: 2 }, { cap: 180, c: 1500, m: 10 }, { cap: 320, c: 3000, m: 30 }, { cap: 500, c: 5500, m: 60 }, { cap: 750, c: 9000, m: 120 }];
   const ZID = [{ b: 0 }, { b: 0.08, c: 300, m: 2 }, { b: 0.16, c: 900, m: 10 }, { b: 0.24, c: 2000, m: 30 }, { b: 0.32, c: 4000, m: 60 }, { b: 0.4, c: 7000, m: 120 }];
-  const UP = { max: 5, skl: 4, zid: 5, mj: { lv: 10, c: 3000 } }; // od koje razine igrača: skladište, zid, drugi majstor
+  const UP = { max: 5, skl: 4, zid: 5, bun: 6, luk: 7, mj: { lv: 10, c: 3000 } }; // od koje razine igrača: skladište, zid, bunar, lučica, drugi majstor
+  // v2.33 (prijedlog #43): 💧 cisterna (usjevi posađeni poslije rastu brže) i ⚓ lučica (više mamaca, brže se obnavljaju)
+  const BUNAR = [{ g: 0 }, { g: 0.05, c: 400, m: 2 }, { g: 0.1, c: 1200, m: 10 }, { g: 0.15, c: 2600, m: 30 }, { g: 0.2, c: 4800, m: 60 }, { g: 0.25, c: 8000, m: 120 }];
+  const LUKA = [{ b: 0, r: 1 }, { b: 2, r: 0.9, c: 500, m: 2 }, { b: 4, r: 0.8, c: 1400, m: 10 }, { b: 6, r: 0.7, c: 3000, m: 30 }, { b: 8, r: 0.6, c: 5500, m: 60 }, { b: 10, r: 0.5, c: 9000, m: 120 }];
+  // jednostavne nadogradnje bez zgrade na karti: ključ → [tablica, polje u imanju, od razine]
+  const UPS_PLAIN = { z: ['ZID', 'zid', 'zid'], n: ['BUNAR', 'bun', 'bun'], l: ['LUKA', 'luk', 'luk'] };
   const upMax = f => Math.min(UP.max, 2 + (f.hl || 0)); // kamena kuća 2, konoba 3, kat 4, kaštel 5
   const bLv = b => (b && b.l) || 1;
   const bSpeed = b => B_SPEED[bLv(b)];
@@ -311,8 +334,8 @@
   const upsOf = f => f.ups || [];
   /** što nadogradnja k ('b:<radionica>', 's' skladište, 'z' zid) traži za sljedeću razinu → { l, c, m (min), lock?, max? } */
   function upInfo(f, k) {
-    if (k === 's' || k === 'z') {
-      const T = k === 's' ? SKL : ZID, cur = k === 's' ? f.skl || 0 : f.zid || 0, l = cur + 1, need = k === 's' ? UP.skl : UP.zid;
+    if (k === 's' || UPS_PLAIN[k]) {
+      const T = { s: SKL, z: ZID, n: BUNAR, l: LUKA }[k], cur = f[k === 's' ? 'skl' : UPS_PLAIN[k][1]] || 0, l = cur + 1, need = k === 's' ? UP.skl : UP[UPS_PLAIN[k][2]];
       if (l > UP.max) return { l: cur, max: true };
       return { l, c: T[l].c, m: T[l].m, lock: f.lv < need ? `razina ${need}` : l > upMax(f) ? 'veća kuća' : null };
     }
@@ -328,13 +351,13 @@
     f.ups = f.ups.filter(u => {
       if (now < u.e) return true;
       if (u.k === 's') { f.cap += SKL[u.l].cap - SKL[u.l - 1].cap; f.skl = u.l; }
-      else if (u.k === 'z') f.zid = u.l;
+      else if (UPS_PLAIN[u.k]) f[UPS_PLAIN[u.k][1]] = u.l;
       else { const b = f.bld[u.k.slice(2)]; if (b) b.l = u.l; }
       (f.upd || (f.upd = [])).push({ k: u.k, l: u.l, t: u.e }); if (f.upd.length > 5) f.upd.shift();
       return false;
     });
   }
-  const upName = k => k === 's' ? 'Skladište' : k === 'z' ? 'Obrambeni zid' : (BUILDINGS[k.slice(2)] || { n: '' }).n;
+  const upName = k => k === 's' ? 'Skladište' : k === 'z' ? 'Obrambeni zid' : k === 'n' ? 'Cisterna' : k === 'l' ? 'Lučica' : (BUILDINGS[k.slice(2)] || { n: '' }).n;
   const WATER = 0.25;        // susjed zalije: usjev raste 25 % brže
   const HELP_DAY = 5;        // koliko polja jedan susjed smije zaliti jednom imanju na dan
   const HELP_PAY = { c: 3, xp: 1 }; // nagrada susjedu za svako zalijevanje
@@ -415,7 +438,7 @@
   }
   // kad je usjev zreo: rast se zbraja po odsječcima vremena, a dok pada kiša raste RAIN puta brže
   function readyAt(p) {
-    let need = cropMs(p.c) * (1 - (p.w ? WATER : 0) - (p.g ? FERT : 0)), t = p.t;
+    let need = cropMs(p.c) * (1 - (p.w ? WATER : 0) - (p.g ? FERT : 0) - (p.b ? BUNAR[p.b].g : 0)), t = p.t;
     for (let i = 0; i < 60; i++) {
       const w = weatherAt(t), r = GROW_RATE[w.k] || 1, span = Math.max(1, w.end - t);
       if (span * r >= need) return Math.round(t + need / r);
@@ -427,11 +450,11 @@
   const treeReady = tr => tr.t + TREES[tr.k].h * H;
   const penReady = pn => { const a = ANIMALS[pn.k]; return a.f && !pn.t ? 0 : pn.t + a.m * MIN; }; // 0 = gladna
   // koliko mjesta smiješ imati na razini L
-  const plotsMax = L => Math.min(MAX.plots, START.plots + 2 * (L - 1));
+  const plotsMax = L => Math.min(MAX.plots, START.plots + 2 * (L - 1) + PLOT5 * Math.floor(L / 5));
   const treesMax = L => L < 4 ? 0 : Math.min(MAX.trees, START.trees + (L - 4));
   const pensMax = L => L < 2 ? 0 : Math.min(MAX.pens, START.pens + 2 * (L - 2)); // v2.25.8: 2 nova mjesta po razini (prije 1)
   // cijena sljedećeg mjesta
-  const plotCost = n => 20 + 10 * Math.max(0, n - START.plots); // v2.27 (Ivan): puno jeftinije (prije 30 · 1,17ⁿ, kasnije i preko 10.000)
+  const plotCost = n => Math.min(600, 20 + 10 * Math.max(0, n - START.plots)); // v2.33: najviše 600 (polja ima više) // v2.27 (Ivan): puno jeftinije (prije 30 · 1,17ⁿ, kasnije i preko 10.000)
   const treeSlotCost = n => Math.round(200 * Math.pow(1.35, n - START.trees));
   const penCost = n => Math.round(150 * Math.pow(1.35, n - START.pens));
   const capCost = lv => Math.round(100 * Math.pow(lv + 1, 1.5));
@@ -467,7 +490,8 @@
   }
   // je li pravokutnik slobodan (ign = komad koji se premješta)
   function fits(f, x, y, sw, sh, ign) {
-    if (!(Number.isInteger(x) && Number.isInteger(y)) || x < 0 || y < 0 || x + sw > f.land || y + sh > f.land) return false;
+    if (!(Number.isInteger(x) && Number.isInteger(y))) return false;
+    if (!lands(f).some(([lx, ly, n]) => x >= lx && y >= ly && x + sw <= lx + n && y + sh <= ly + n)) return false; // cijelo na jednom otoku
     for (const o of objects(f)) {
       if (ign && o.w === ign.w && o.i === ign.i) continue;
       if (x < o.x + o.sw && o.x < x + sw && y < o.y + o.sh && o.y < y + sh) return false;
@@ -479,12 +503,14 @@
     const [fx, fy] = from || [0, 0];
     for (let y = fy; y < f.land; y++) for (let x = (y === fy ? fx : 0); x < f.land; x++) if (fits(f, x, y, sw, sh)) return [x, y];
     for (let y = 0; y < f.land; y++) for (let x = 0; x < f.land; x++) if (fits(f, x, y, sw, sh)) return [x, y];
+    if (f.i2) for (let y = ISLE.y; y < ISLE.y + f.i2; y++) for (let x = ISLE.x; x < ISLE.x + f.i2; x++) if (fits(f, x, y, sw, sh)) return [x, y];
     return null;
   }
   /** imanja iz prve verzije (bez karte) dobiju raspored; vraća true ako je nešto promijenjeno */
   function migrate(f) {
     let ch = false;
     if (f.cap < capOf(f.capLv || 0, f.hl, f.skl)) { f.cap = capOf(f.capLv || 0, f.hl, f.skl); ch = true; } // starija imanja dobiju veće spremište
+    if (f.lv && freePlots(f)) ch = true; // v2.33: besplatna polja i za već prijeđene razine
     if (f.pos && f.land) return ch;
     f.land = LAND.start;
     f.trees = (f.trees || []).filter(Boolean);
@@ -505,6 +531,7 @@
     const old = f.lv;
     f.xp += n;
     f.lv = levelOf(f.xp);
+    if (f.lv > old) freePlots(f);
     if (f.lv > old) { for (let L = old + 1; L <= f.lv; L++) { f.c += lvCoins(L); const top = Object.keys(CROPS).filter(k => CROPS[k].lv <= L).pop(); if (f.box.length < BOX_MAX) f.box.push({ it: top, n: 4 + Math.floor(L / 3) }); } }
     return f.lv - old;
   }
@@ -595,7 +622,7 @@
         const list = idxs(a.i).filter(i => f.plots[i] && !f.plots[i].c && !f.plots[i].r);
         if (!list.length) return { err: 'Nema praznog polja.' };
         let n = 0;
-        for (const i of list) { if (f.c < cr.c) break; f.c -= cr.c; f.plots[i] = { c: a.c, t: now }; n++; }
+        for (const i of list) { if (f.c < cr.c) break; f.c -= cr.c; f.plots[i] = f.bun ? { c: a.c, t: now, b: f.bun } : { c: a.c, t: now }; n++; }
         if (!n) return { err: 'Nemaš dovoljno novčića za sjeme.' };
         return done(n < list.length ? `Posađeno ${n} (nema više novčića).` : null);
       }
@@ -634,10 +661,11 @@
         const n = f.plots.length, x = a.x, y = a.y;
         if (n >= plotsMax(L)) return { err: n >= MAX.plots ? 'Imaš najviše polja.' : `Novo polje možeš kupiti na razini ${L + 1}.` };
         if (!fits(f, x, y, 1, 1)) return { err: 'Tu nema mjesta.' };
-        const cost = plotCost(n);
+        const free = (f.fp || 0) > 0, cost = free ? 0 : plotCost(n);
         if (f.c < cost) return { err: 'Nemaš dovoljno novčića.' };
         f.c -= cost; f.plots.push({}); f.pos.p.push([x, y]);
-        return done();
+        if (free) f.fp--;
+        return done(free ? `🎁 Besplatno polje!${f.fp ? ` Još ${f.fp} besplatnih.` : ''}` : null);
       }
       case 'deco': {
         const D = DECOS[a.k];
@@ -662,6 +690,16 @@
         else if (w === 'd') { cur[1] = a.x; cur[2] = a.y; }
         else f.pos[w][i] = [a.x, a.y];
         return done();
+      }
+      case 'isle': {
+        // 🏝️ Školjić: kupnja (f.i2 = 0 → ISLE.start) pa proširenja
+        const n = f.i2 || 0;
+        if (n >= ISLE.max) return { err: 'Školjić je već sav tvoj.' };
+        const need = isleLv(n), cost = isleCost(n);
+        if (L < need) return { err: n ? `Školjić možeš proširiti na razini ${need}.` : `Školjić se otvara na razini ${need}.` };
+        if (f.c < cost) return { err: 'Nemaš dovoljno novčića.' };
+        f.c -= cost; f.i2 = n ? n + ISLE.step : ISLE.start;
+        return done(n ? `🏝️ Školjić je proširen na ${f.i2} × ${f.i2}!` : '🏝️ Školjić je tvoj! Preko mosta imaš novu zemlju za polja, stabla i zgrade.');
       }
       case 'expand': {
         if (f.land >= LAND.max) return { err: 'Zemlja je najveća moguća.' };
@@ -859,7 +897,7 @@
       case 'up': {
         // 👷 nadogradnja (ili gradnja skladišta): k = 'b:<radionica>' | 's' | 'z'
         const k = String(a.k || '');
-        if (!(k === 's' || k === 'z' || (k.startsWith('b:') && BUILDINGS[k.slice(2)]))) return { err: 'Krivo.' };
+        if (!(k === 's' || UPS_PLAIN[k] || (k.startsWith('b:') && BUILDINGS[k.slice(2)]))) return { err: 'Krivo.' };
         const U = upInfo(f, k);
         if (!U) return { err: 'Prvo izgradi radionicu.' };
         if (U.max) return { err: `${upName(k)} je već na najvišoj razini.` };
@@ -1164,17 +1202,22 @@
     if (L === UP.skl) open.push({ e: '📦', n: 'Skladište', s: 'zgrada koja se nadograđuje: puno više mjesta' });
     if (L === UP.zid) open.push({ e: '🧱', n: 'Obrambeni zid', s: 'sam tjera nepodopštine susjeda' });
     if (L === UP.mj.lv) open.push({ e: '👷', n: 'Drugi majstor', s: 'dvije nadogradnje odjednom' });
+    if (L === UP.bun) open.push({ e: '💧', n: 'Cisterna', s: 'nadogradnja kod majstora: usjevi rastu brže' });
+    if (L === UP.luk) open.push({ e: '⚓', n: 'Lučica', s: 'nadogradnja kod majstora: više mamaca za pecanje' });
+    if (L === ISLE.lv) open.push({ e: '🏝️', n: 'Otok Školjić', s: 'nova zemlja preko mosta, u 🛒 Gradi → Zemlja' });
+    for (let n = ISLE.start; n < ISLE.max; n += ISLE.step) if (isleLv(n) === L) open.push({ e: '🏝️', n: `Školjić ${n + ISLE.step} × ${n + ISLE.step}`, s: 'u 🛒 Gradi → Zemlja' });
+    if (L % 5 === 0) reward.push({ e: '🟫', n: `${PLOT5} besplatnih polja`, s: 'postavi ih u 🛒 Gradi' });
     for (let n = LAND.start; n < LAND.max; n += LAND.step) if (landLv(n) === L) open.push({ e: '🗺️', n: `Proširenje zemlje na ${n + LAND.step} × ${n + LAND.step}`, s: 'u 🛒 Gradi → Zemlja' });
     return { reward, open };
   }
 
   /** dio imanja koji vidi susjed */
   function publicView(f) {
-    return { lv: f.lv, xp: f.xp, hl: f.hl || 0, gcd: f.gcd || {}, zid: f.zid || 0, skl: f.skl || 0, ups: f.ups || [], plots: f.plots, trees: f.trees, pens: f.pens, land: f.land, pos: f.pos, bld: Object.fromEntries(Object.keys(f.bld).map(k => [k, { l: f.bld[k].l, q: f.bld[k].q.map(j => ({ r: j.r, e: j.e })) }])) };
+    return { lv: f.lv, xp: f.xp, hl: f.hl || 0, gcd: f.gcd || {}, zid: f.zid || 0, skl: f.skl || 0, bun: f.bun || 0, luk: f.luk || 0, ups: f.ups || [], plots: f.plots, trees: f.trees, pens: f.pens, land: f.land, i2: f.i2 || 0, pos: f.pos, bld: Object.fromEntries(Object.keys(f.bld).map(k => [k, { l: f.bld[k].l, q: f.bld[k].q.map(j => ({ r: j.r, e: j.e })) }])) };
   }
 
   const api = {
-    NAME, feedFor, WEATHER, weatherAt, setWeather: k => { fixedW = k || null; }, GUARD_REST, guardReady, RAIN, HAIL, hailTick, GROW_RATE, FERT, fertCost, lvCoins, LEVEL_DUK_OLD, DAILY, WILD, RARITY, HUNT, wildTick, wildTier, wildCoins, FISH, FISHING, baitOf, TRADE, tradeOffer, tradeAnswer, tradeCancel, tradeClean, tradeTxt, tradeWhy, RAIDS, RAID, raid, ORDER_SLOTS, ordersOf, SPECIAL, makeSpecial, raidCheck, repairCost, HOUSE, houseOf, houseUp, capOf, ITEMS, CROPS, TREES, ANIMALS, BUILDINGS, RECIPES, DECOS, DECO_MAX, LAND, SIZE, landCost, landLv, objects, fits, freeSpot, migrate, QMAX, LV_MAX, START, MAX, CAP_STEP, WATER, HELP_DAY, HELP_PAY, GIFT_RCV, BOX_MAX, ORDERS, LEVEL_DUK, MIN, H,
+    NAME, feedFor, WEATHER, weatherAt, setWeather: k => { fixedW = k || null; }, GUARD_REST, guardReady, RAIN, HAIL, hailTick, GROW_RATE, FERT, fertCost, lvCoins, LEVEL_DUK_OLD, DAILY, WILD, RARITY, HUNT, wildTick, wildTier, wildCoins, FISH, FISHING, baitOf, TRADE, tradeOffer, tradeAnswer, tradeCancel, tradeClean, tradeTxt, tradeWhy, RAIDS, RAID, raid, ORDER_SLOTS, ordersOf, SPECIAL, makeSpecial, raidCheck, repairCost, HOUSE, houseOf, houseUp, capOf, ITEMS, CROPS, TREES, ANIMALS, BUILDINGS, RECIPES, DECOS, DECO_MAX, LAND, SIZE, landCost, landLv, ISLE, isleCost, isleLv, BUNAR, LUKA, baitMax, lands, inLand, onIsle, PLOT5, freePlots, objects, fits, freeSpot, migrate, QMAX, LV_MAX, START, MAX, CAP_STEP, WATER, HELP_DAY, HELP_PAY, GIFT_RCV, BOX_MAX, ORDERS, LEVEL_DUK, MIN, H,
     xpAt, levelOf, cropMs, wiltMs, readyAt, plotState, treeReady, penReady, plotsMax, treesMax, pensMax, plotCost, treeSlotCost, penCost, capCost,
     invCount, has, fmtNeed, producible, newFarm, tick, act, bldJobs, helpLeft, waterable, water, gift, publicView, addXp, unlocksAt,
     B_SPEED, B_UPTIME, SKL, ZID, UP, upMax, bLv, bSpeed, qMaxOf, bUpCost, builders, upsOf, upInfo, upTick, upName,

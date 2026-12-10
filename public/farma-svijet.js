@@ -52,14 +52,16 @@
 
     // ---------- tlo (otok, more, trava) – crta se jednom u pozadinski canvas ----------
     function buildGround() {
-      const land = farm.land, M = F.LAND.max;
-      const zl = farm.zid || 0, key = land + ':' + M + ':' + zl;
+      const land = farm.land, M = F.LAND.max, I = F.ISLE, i2 = farm.i2 || 0;
+      const zl = farm.zid || 0, lk = farm.luk || 0, key = land + ':' + M + ':' + zl + ':' + i2 + ':' + lk;
       if (key === groundKey && ground) return;
       groundKey = key;
-      const lo = -SEA, hi = M + SEA;
+      // v2.33: dva otoka – glavni (0, 0, M) i Školjić (I.x, I.y, I.max)
+      const isles = [[0, 0, M], [I.x, I.y, I.max]];
+      const lo = -SEA, hiU = I.x + I.max + SEA, hiV = Math.max(M, I.y + I.max) + SEA;
       // granice u svjetskim koordinatama
-      const minX = (lo - hi) * HW - HW, maxX = (hi - lo) * HW + HW, minY = (lo + lo) * HH - HH, maxY = (hi + hi) * HH + HH;
-      const S = 2; // oštrina
+      const minX = (lo - hiV) * HW - HW, maxX = (hiU - lo) * HW + HW, minY = (lo + lo) * HH - HH, maxY = (hiU + hiV) * HH + HH;
+      const S = Math.min(2, Math.sqrt(11e6 / ((maxX - minX) * (maxY - minY)))); // oštrina (mobiteli ne daju prevelik canvas)
       const g = document.createElement('canvas');
       g.width = Math.ceil((maxX - minX) * S); g.height = Math.ceil((maxY - minY) * S);
       const x = g.getContext('2d');
@@ -70,9 +72,10 @@
         x.fillStyle = fill; x.fill();
         if (stroke) { x.strokeStyle = stroke; x.lineWidth = 0.6; x.stroke(); }
       };
-      for (let v = lo; v < hi; v++) for (let u = lo; u < hi; u++) {
-        const inMap = u >= 0 && v >= 0 && u < M && v < M, inLand = u < land && v < land && u >= 0 && v >= 0;
-        const d = Math.max(-u, -v, u - M + 1, v - M + 1); // udaljenost od ruba otoka
+      for (let v = lo; v < hiV; v++) for (let u = lo; u < hiU; u++) {
+        const inLand = F.inLand(farm, u, v);
+        const d = Math.min(...isles.map(([x0, y0, n]) => Math.max(x0 - u, y0 - v, u - x0 - n + 1, v - y0 - n + 1))); // udaljenost od ruba najbližeg otoka
+        const inMap = d <= 0;
         const h = hash(u, v);
         if (inLand) dia(u, v, `hsl(${88 + h * 10}, ${36 + h * 8}%, ${44 + h * 5}%)`, 'rgba(0,0,0,.025)');
         else if (inMap) dia(u, v, `hsl(${80 + h * 8}, ${30 + h * 6}%, ${42 + h * 5}%)`, 'rgba(0,0,0,.06)');
@@ -81,8 +84,8 @@
         else dia(u, v, `hsl(204, ${58 + h * 6}%, ${38 + h * 4 - Math.min(8, d)}%)`);
       }
       // nekupljena zemlja: makija (grmlje) i kamenje
-      for (let v = 0; v < M; v++) for (let u = 0; u < M; u++) {
-        if (u < land && v < land) continue;
+      for (const [x0, y0, n] of isles) for (let v = y0; v < y0 + n; v++) for (let u = x0; u < x0 + n; u++) {
+        if (F.inLand(farm, u, v)) continue;
         const h = hash(u + 99, v + 7);
         if (h < 0.35) {
           const [cx, cy] = iso(u + 0.3 + h, v + 0.6 - h / 2);
@@ -112,9 +115,34 @@
           for (let i = 1; i < n; i += 2) { const t = i / n, px = a + (c - a) * t, py = b + (d - b) * t - zh - 3; x.fillRect(px - 2.5, py - 5, 5, 5); }
         }
       };
-      wall(0, 0, land, 0); wall(0, 0, 0, land); wall(land, 0, land, land); wall(0, land, land, land);
+      // 🌉 most do Školjića (kad je kupljen)
+      if (i2) {
+        const bv = I.y + Math.min(4, i2 / 2 - 1), u1 = M - 0.4, u2 = I.x + 0.4;
+        const [p1x, p1y] = iso(u1, bv + 0.2), [p2x, p2y] = iso(u2, bv + 0.2), [p3x, p3y] = iso(u2, bv + 0.8), [p4x, p4y] = iso(u1, bv + 0.8);
+        x.fillStyle = '#5b3d22'; x.beginPath(); x.moveTo(p1x, p1y + 4); x.lineTo(p2x, p2y + 4); x.lineTo(p3x, p3y + 4); x.lineTo(p4x, p4y + 4); x.closePath(); x.fill();
+        x.fillStyle = '#a77a4b'; x.beginPath(); x.moveTo(p1x, p1y); x.lineTo(p2x, p2y); x.lineTo(p3x, p3y); x.lineTo(p4x, p4y); x.closePath(); x.fill();
+        x.strokeStyle = 'rgba(70,45,20,.55)'; x.lineWidth = 0.8;
+        for (let u = Math.ceil(u1 * 3) / 3; u < u2; u += 1 / 3) { const [a1, b1] = iso(u, bv + 0.2), [a2, b2] = iso(u, bv + 0.8); x.beginPath(); x.moveTo(a1, b1); x.lineTo(a2, b2); x.stroke(); }
+        x.strokeStyle = '#6e4a28'; x.lineWidth = 1.6; // ograda
+        for (const vv of [bv + 0.2, bv + 0.8]) { const [a1, b1] = iso(u1, vv), [a2, b2] = iso(u2, vv); x.beginPath(); x.moveTo(a1, b1 - 7); x.lineTo(a2, b2 - 7); x.stroke(); for (let u = u1; u <= u2; u += 1) { const [a, b] = iso(u, vv); x.beginPath(); x.moveTo(a, b); x.lineTo(a, b - 7); x.stroke(); } }
+      }
+      // ⚓ lučica (v2.33): kameni mul na južnoj obali, s barkom; s višom razinom dulji
+      if (lk) {
+        const u0 = 3, len = 1.6 + lk * 0.35, v1 = M - 0.2, v2 = M + len;
+        const P = [[u0, v1], [u0 + 1, v1], [u0 + 1, v2], [u0, v2]].map(([u, v]) => iso(u, v));
+        x.fillStyle = '#7d7464'; x.beginPath(); P.forEach(([a, b], i) => i ? x.lineTo(a, b + 5) : x.moveTo(a, b + 5)); x.closePath(); x.fill();
+        x.fillStyle = '#cbc2ad'; x.beginPath(); P.forEach(([a, b], i) => i ? x.lineTo(a, b) : x.moveTo(a, b)); x.closePath(); x.fill();
+        x.strokeStyle = 'rgba(90,80,60,.4)'; x.lineWidth = 0.7;
+        for (let v = v1 + 0.5; v < v2; v += 0.5) { const [a1, b1] = iso(u0, v), [a2, b2] = iso(u0 + 1, v); x.beginPath(); x.moveTo(a1, b1); x.lineTo(a2, b2); x.stroke(); }
+        const [bx, by] = iso(u0 + 1.7, v2 - 0.6); // barka (pasara)
+        x.fillStyle = '#f4efe2'; x.beginPath(); x.ellipse(bx, by, 14, 6, -0.46, 0, Math.PI * 2); x.fill();
+        x.fillStyle = '#2f6fa0'; x.beginPath(); x.ellipse(bx, by + 1.5, 14, 4, -0.46, 0, Math.PI); x.fill();
+        if (lk >= 3) { const [kx, ky] = iso(u0 + 0.5, v1 + 0.2); x.fillStyle = '#e9e0c9'; x.fillRect(kx - 7, ky - 12, 14, 10); x.fillStyle = '#b5452f'; x.beginPath(); x.moveTo(kx - 9, ky - 12); x.lineTo(kx, ky - 19); x.lineTo(kx + 9, ky - 12); x.fill(); }
+      }
+      const owned = [[0, 0, land]].concat(i2 ? [[I.x, I.y, i2]] : []);
+      for (const [x0, y0, n] of owned) { wall(x0, y0, x0 + n, y0); wall(x0, y0, x0, y0 + n); wall(x0 + n, y0, x0 + n, y0 + n); wall(x0, y0 + n, x0 + n, y0 + n); }
       if (zl >= 3) { // kule na uglovima
-        for (const [u, v] of [[0, 0], [land, 0], [0, land], [land, land]]) {
+        for (const [u, v] of [].concat(...owned.map(([x0, y0, n]) => [[x0, y0], [x0 + n, y0], [x0, y0 + n], [x0 + n, y0 + n]]))) {
           const [cx, cy] = iso(u, v), th = zh + 10 + (zl - 3) * 5, r = 7 + zl;
           x.fillStyle = '#9a917d'; x.fillRect(cx - r, cy - th, r * 2, th);
           x.fillStyle = '#b9b09b'; x.fillRect(cx - r, cy - th, r, th);
@@ -149,7 +177,7 @@
     }
     function clampCam() {
       if (!farm) return;
-      const M = F.LAND.max, [ax] = iso(0, M), [bx] = iso(M, 0), [, by] = iso(M, M);
+      const M = F.LAND.max, I = F.ISLE, mu = I.x + I.max, mv = Math.max(M, I.y + I.max), [ax] = iso(0, mv), [bx] = iso(mu, 0), [, by] = iso(mu, mv);
       cam.x = Math.max(ax - HW * 2, Math.min(bx + HW * 2, cam.x));
       cam.y = Math.max(-HH * 4, Math.min(by + HH * 2, cam.y));
     }
@@ -571,15 +599,17 @@
       }
       ctx.globalAlpha = 1;
       // nekupljena zemlja: oznaka za prodaju
-      if (!ro && farm.land < M) {
-        const [sx, sy] = iso(farm.land + 1, farm.land / 2);
+      const sign = (u, v) => {
+        const [sx, sy] = iso(u, v);
         ctx.fillStyle = '#7a5532'; ctx.fillRect(sx - 1, sy - 22, 3, 22);
         ctx.fillStyle = '#fff3cf'; ctx.beginPath(); rrect(sx - 28, sy - 36, 58, 16, 4); ctx.fill();
         ctx.fillStyle = '#5a3d12'; ctx.font = 'bold 9px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.fillText('PRODAJE SE', sx + 1, sy - 25);
-      }
+      };
+      if (!ro && farm.land < M) sign(farm.land + 1, farm.land / 2);
+      { const I = F.ISLE, n = farm.i2 || 0; if (!ro && n < I.max) sign(I.x + n + 1, I.y + Math.max(n, I.max) / 2); } // 🏝️ Školjić
       const objs = F.objects(farm).sort((a, b) => (a.x + a.sw + a.y + a.sh) - (b.x + b.sw + b.y + b.sh) || a.x - b.x);
       // istaknuta pločica ispod miša
-      if (hover && !mode && hover.x >= 0 && hover.y >= 0 && hover.x < farm.land && hover.y < farm.land) { const [cx, cy] = iso(hover.x + 0.5, hover.y + 0.5); diamond(cx, cy, 1, 'rgba(255,255,255,.12)', 'rgba(255,255,255,.5)'); }
+      if (hover && !mode && F.inLand(farm, hover.x, hover.y)) { const [cx, cy] = iso(hover.x + 0.5, hover.y + 0.5); diamond(cx, cy, 1, 'rgba(255,255,255,.12)', 'rgba(255,255,255,.5)'); }
       // plosnato prvo (polja, staze), pa ono što strši
       const flat = o => o.w === 'p' || (o.w === 'd' && (o.k === 'staza' || o.k === 'cvijece'));
       for (const o of objs) if (flat(o)) drawObj(o, t, true);
@@ -688,7 +718,7 @@
       const [x, y] = toTile(wx, wy);
       const o = objs.find(q => x >= q.x && x < q.x + q.sw && y >= q.y && y < q.y + q.sh);
       if (o) return { o, x, y };
-      return { x, y, land: x >= 0 && y >= 0 && x < farm.land && y < farm.land, map: x >= 0 && y >= 0 && x < F.LAND.max && y < F.LAND.max };
+      return { x, y, land: F.inLand(farm, x, y), map: (x >= 0 && y >= 0 && x < F.LAND.max && y < F.LAND.max) || F.onIsle(x, y), isle: F.onIsle(x, y) };
     }
 
     // ---------- miš i prsti: povlačenje, zumiranje, dodir ----------

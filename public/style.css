@@ -1861,3 +1861,6 @@ button.fm-job { border: 0; padding: 0; cursor: pointer; font: inherit; font-size
 .fm-selh small { color: #6b5a3a; }
 .fm-self { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .fm-self .fm-opt { margin: 0; }
+/* v2.35.2 tržnica */
+.fm-mk { color: #a8621c; font-weight: 600; }
+.fm-mk.lo { color: #b5452f; }

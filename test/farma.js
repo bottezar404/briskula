@@ -32,7 +32,7 @@ F.setWeather('oblak'); // vrijeme (kiša, sunce) se posebno provjerava
   // prodaja
   const c0 = f.c;
   assert(F.act(f, { type: 'sell', it: 'mrkva', n: 6 }, t).ok);
-  assert.strictEqual(f.c, c0 + 6 * F.ITEMS.mrkva.p); assert(!f.inv.mrkva);
+  assert.strictEqual(f.c, c0 + F.sellValue({}, 'mrkva', 6, t)); assert(f.c - c0 > 5 * F.ITEMS.mrkva.p, 'malo prodaje skoro puna cijena'); assert(!f.inv.mrkva);
   assert(F.act(f, { type: 'sell', it: 'mrkva', n: 1 }, t).err);
   assert(F.act(f, { type: 'sell', it: 'psenica', n: -3 }, t).err, 'negativna prodaja');
   console.log('stancija: sadnja, berba, uvenuće, prodaja ok');
@@ -585,6 +585,17 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   f.sel.n = 45; assert.strictEqual(F.rankOf(f.sel.n), 2); assert(Math.abs(F.orderBonus(f) - 1.08) < 1e-9);
   assert(F.publicView(f).sel.n === 45);
   console.log('stancija: selo, porez, zalihe i vijeće ok');
+}
+{ // v2.35.2 (Ivan): tržnica se zasiti, pa se oporavi
+  const T = 1e12, f = F.newFarm(T); f.inv = { mrkva: 300, kukuruz: 10 }; const c0 = f.c;
+  assert(F.act(f, { type: 'sell', it: 'mrkva', n: 1 }, T).ok); assert.strictEqual(f.c, c0 + F.ITEMS.mrkva.p, 'prvi komad puna cijena');
+  F.act(f, { type: 'sell', it: 'mrkva', n: 200 }, T); assert(Math.abs(F.priceMul(f, 'mrkva', T) - F.MARKET.min) < 1e-9, 'zasićeno');
+  assert(f.c - c0 < 201 * F.ITEMS.mrkva.p * 0.5, 'mrkva se ne isplati u nedogled');
+  assert.strictEqual(F.priceMul(f, 'kukuruz', T), 1, 'druga namirnica puna cijena');
+  assert(F.priceMul(f, 'mrkva', T + 6 * F.H) > F.priceMul(f, 'mrkva', T + 4 * F.H), 'oporavlja se');
+  assert.strictEqual(F.priceMul(f, 'mrkva', T + 30 * F.H), 1, 'nakon dovoljno vremena opet puna');
+  const c1 = f.c; F.act(f, { type: 'sell', it: 'kukuruz', n: 2 }, T + 30 * F.H); assert.strictEqual(f.c, c1 + F.sellValue({ mk: {} }, 'kukuruz', 2, T)); assert(!f.mk.mrkva, 'staro se pobriše');
+  console.log('stancija: tržnica se zasiti i oporavi ok');
 }
 (async () => {
   await new Promise(r => server.listening ? r() : server.on('listening', r));

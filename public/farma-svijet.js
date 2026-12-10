@@ -500,6 +500,8 @@
       const w = farm.wild;
       if (w && !ro && nowFn() < w.u) { const [cx, cy] = iso(w.x + 0.5, w.y + 0.5); if (Math.abs(wx - cx) < 24 && wy > cy - 60 && wy < cy + 10) return { wild: w }; }
       const objs = F.objects(farm).sort((a, b) => (b.x + b.sw + b.y + b.sh) - (a.x + a.sw + a.y + a.sh) || b.x - a.x);
+      // v2.25.7: najprije ono što je točno na pločici pod prstom (inače obris prednje životinje prekrije onu iza nje)
+      { const [x, y] = toTile(wx, wy), o = objs.find(q => q.w !== 'p' && !(q.w === 'd' && q.k === 'staza') && x >= q.x && x < q.x + q.sw && y >= q.y && y < q.y + q.sh); if (o) return { o, x, y }; }
       // visoki komadi (stabla, zgrade, kuća, životinje) – i po svom obrisu, ne samo po pločici
       for (const o of objs) {
         if (o.w === 'p' || (o.w === 'd' && o.k === 'staza')) continue;
@@ -574,6 +576,7 @@
       center,
       /** sredina pločice na ekranu (za testove i oznake) */
       tileToScreen(x, y) { const [wx, wy] = iso(x + 0.5, y + 0.5); const r = cv.getBoundingClientRect(); return [r.left + W / 2 + (wx - cam.x) * cam.z, r.top + Hh / 2 + (wy - cam.y) * cam.z]; },
+      hitScreen(cx, cy) { const r = cv.getBoundingClientRect(), h = hitAt(cx - r.left, cy - r.top); return h.o ? h.o.w + h.o.i : h.wild ? 'wild' : null; },
       zoomBy(k) { zoomAt(k, W / 2, Hh / 2); },
       redraw() { dirty = true; },
       destroy() { dead = true; ro_.disconnect(); cv.remove(); },

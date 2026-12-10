@@ -927,13 +927,95 @@
     return { ok: true, lvUp };
   }
 
+  // ---------- 🔄 razmjena s prijateljima (v2.28, od razine 12) ----------
+  // Ponuda stoji kod primatelja (f.ti), a pošiljatelj ima kopiju (f.tout). Ništa se ne uzima unaprijed:
+  // kad primatelj prihvati, server provjeri da obojica još imaju ono što daju i mjesta u spremištu, pa zamijeni.
+  const TRADE = { lv: 12, perDay: 5, out: 3, inbox: 10, kinds: 4, n: 200, coins: 5000, ttl: 24 * H };
+  const tradeLive = (o, now) => now < o.t + TRADE.ttl;
+  function tradeClean(f, now) {
+    if (f.ti) f.ti = f.ti.filter(o => tradeLive(o, now));
+    if (f.tout) f.tout = f.tout.filter(o => tradeLive(o, now));
+  }
+  // očisti popis stvari iz preglednika: { stvar: broj } (samo stvari iz kataloga, cijeli brojevi)
+  function tradeItems(x) {
+    const out = {};
+    if (!x || typeof x !== 'object') return out;
+    for (const it of Object.keys(x).slice(0, 20)) { const n = Math.floor(+x[it]); if (ITEMS[it] && n > 0) out[it] = Math.min(TRADE.n, n); }
+    return out;
+  }
+  const tradeCoins = c => Math.max(0, Math.min(TRADE.coins, Math.floor(+c) || 0));
+  const tradeDone = (f, day) => f.trd && f.trd.d === day ? f.trd.n : 0;
+  const tradeTxt = (it, c) => [Object.keys(it).map(k => `${it[k]} ${ITEMS[k].e}`).join(' '), c ? c + ' 🪙' : ''].filter(Boolean).join(' + ') || 'ništa';
+  /** zašto ova dvojica (još) ne mogu mijenjati; null ako mogu */
+  function tradeWhy(a, b, day) {
+    if (a.lv < TRADE.lv) return `Razmjena se otključava na razini ${TRADE.lv}.`;
+    if (b.lv < TRADE.lv) return `Susjed još nije na razini ${TRADE.lv}, tek tada može mijenjati.`;
+    if (tradeDone(a, day) >= TRADE.perDay) return `Danas si već napravio/la ${TRADE.perDay} razmjena. Dođi sutra.`;
+    if (tradeDone(b, day) >= TRADE.perDay) return 'Susjed je danas već napravio dosta razmjena.';
+    return null;
+  }
+  /** nova ponuda: from (uid fid, ime fname) nudi to (uid tid) give + gc, a traži want + wc */
+  function tradeOffer(from, fid, fname, to, tid, tname, o, now, day) {
+    if (fid === tid) return { err: 'Sa sobom ne možeš mijenjati.' };
+    tradeClean(from, now); tradeClean(to, now);
+    const why = tradeWhy(from, to, day); if (why) return { err: why };
+    const give = tradeItems(o && o.give), want = tradeItems(o && o.want), gc = tradeCoins(o && o.gc), wc = tradeCoins(o && o.wc);
+    if (Object.keys(give).length > TRADE.kinds || Object.keys(want).length > TRADE.kinds) return { err: `Najviše ${TRADE.kinds} vrste stvari sa svake strane.` };
+    if (!Object.keys(give).length && !gc) return { err: 'Odaberi što daješ.' };
+    if (!Object.keys(want).length && !wc) return { err: 'Odaberi što tražiš zauzvrat.' };
+    if (gc && wc) return { err: 'Novčiće stavi samo na jednu stranu.' };
+    if (!Object.keys(give).length && !Object.keys(want).length) return { err: 'Razmjena mora imati barem jednu stvar.' };
+    // novčići ne smiju biti puno više od vrijednosti stvari s druge strane (da se novčići ne prelijevaju s računa na račun)
+    const val = x => Object.keys(x).reduce((v, it) => v + ITEMS[it].p * x[it], 0);
+    if (gc > Math.max(50, 3 * val(want)) || wc > Math.max(50, 3 * val(give))) return { err: 'Previše novčića za te stvari (najviše 3 × njihova cijena u spremištu).' };
+    if (!has(from, give) || from.c < gc) return { err: 'Nemaš to što nudiš.' };
+    const out = from.tout || (from.tout = []), inb = to.ti || (to.ti = []);
+    if (out.length >= TRADE.out) return { err: `Najviše ${TRADE.out} ponude mogu čekati odjednom. Povuci neku.` };
+    if (out.some(x => x.to === tid)) return { err: 'Ovom susjedu već čeka tvoja ponuda.' };
+    if (inb.length >= TRADE.inbox) return { err: 'Susjed ima previše ponuda na čekanju.' };
+    const id = fid + '.' + now;
+    const T = { id, from: fid, fn: String(fname).slice(0, 40), to: tid, tn: String(tname).slice(0, 40), give, gc, want, wc, t: now };
+    inb.push(T); out.push(T);
+    return { ok: true, offer: T };
+  }
+  /** primatelj (to, tid) odgovori na ponudu id; yes = prihvati. from je pošiljateljevo imanje (uid fid) */
+  function tradeAnswer(to, tid, from, fid, id, yes, now, day) {
+    tradeClean(to, now); if (from) tradeClean(from, now);
+    const T = (to.ti || []).find(x => x.id === id && x.from === fid);
+    if (!T) return { err: 'Te ponude više nema.' };
+    const drop = () => { to.ti = to.ti.filter(x => x !== T); if (from && from.tout) from.tout = from.tout.filter(x => x.id !== id); };
+    if (!yes) { drop(); return { ok: true, no: true, T }; }
+    if (!from) { drop(); return { err: 'Susjed više nema Stanciju.' }; }
+    const why = tradeWhy(to, from, day); if (why) return { err: why };
+    if (!has(to, T.want) || to.c < T.wc) return { err: 'Nemaš sve što susjed traži.' };
+    if (!has(from, T.give) || from.c < T.gc) { drop(); return { err: 'Susjed više nema ono što je nudio, ponuda je povučena.', gone: true, T }; }
+    const sum = x => Object.values(x).reduce((a, b) => a + b, 0);
+    if (invCount(to) - sum(T.want) + sum(T.give) > to.cap) return { err: 'Nemaš mjesta u spremištu za to.' };
+    if (invCount(from) - sum(T.give) + sum(T.want) > from.cap) return { err: 'Susjed nema mjesta u spremištu.' };
+    take(to, T.want); take(from, T.give);
+    for (const it in T.give) put(to, it, T.give[it]);
+    for (const it in T.want) put(from, it, T.want[it]);
+    to.c += T.gc - T.wc; from.c += T.wc - T.gc;
+    for (const f of [to, from]) f.trd = { d: day, n: tradeDone(f, day) + 1 };
+    drop();
+    return { ok: true, T };
+  }
+  /** pošiljatelj povuče svoju ponudu */
+  function tradeCancel(from, fid, to, id) {
+    const T = (from.tout || []).find(x => x.id === id);
+    if (!T) return { err: 'Te ponude više nema.' };
+    from.tout = from.tout.filter(x => x !== T);
+    if (to && to.ti) to.ti = to.ti.filter(x => x.id !== id);
+    return { ok: true, T };
+  }
+
   /** dio imanja koji vidi susjed */
   function publicView(f) {
     return { lv: f.lv, xp: f.xp, hl: f.hl || 0, plots: f.plots, trees: f.trees, pens: f.pens, land: f.land, pos: f.pos, bld: Object.fromEntries(Object.keys(f.bld).map(k => [k, { q: f.bld[k].q.map(j => ({ r: j.r, e: j.e })) }])) };
   }
 
   const api = {
-    NAME, feedFor, WEATHER, weatherAt, setWeather: k => { fixedW = k || null; }, RAIN, FERT, fertCost, lvCoins, LEVEL_DUK_OLD, DAILY, WILD, RARITY, HUNT, wildTick, wildTier, wildCoins, FISH, FISHING, baitOf, RAIDS, RAID, raid, ORDER_SLOTS, ordersOf, SPECIAL, makeSpecial, raidCheck, repairCost, HOUSE, houseOf, houseUp, capOf, ITEMS, CROPS, TREES, ANIMALS, BUILDINGS, RECIPES, DECOS, DECO_MAX, LAND, SIZE, landCost, landLv, objects, fits, freeSpot, migrate, QMAX, LV_MAX, START, MAX, CAP_STEP, WATER, HELP_DAY, HELP_PAY, GIFT_RCV, BOX_MAX, ORDERS, LEVEL_DUK, MIN, H,
+    NAME, feedFor, WEATHER, weatherAt, setWeather: k => { fixedW = k || null; }, RAIN, FERT, fertCost, lvCoins, LEVEL_DUK_OLD, DAILY, WILD, RARITY, HUNT, wildTick, wildTier, wildCoins, FISH, FISHING, baitOf, TRADE, tradeOffer, tradeAnswer, tradeCancel, tradeClean, tradeTxt, tradeWhy, RAIDS, RAID, raid, ORDER_SLOTS, ordersOf, SPECIAL, makeSpecial, raidCheck, repairCost, HOUSE, houseOf, houseUp, capOf, ITEMS, CROPS, TREES, ANIMALS, BUILDINGS, RECIPES, DECOS, DECO_MAX, LAND, SIZE, landCost, landLv, objects, fits, freeSpot, migrate, QMAX, LV_MAX, START, MAX, CAP_STEP, WATER, HELP_DAY, HELP_PAY, GIFT_RCV, BOX_MAX, ORDERS, LEVEL_DUK, MIN, H,
     xpAt, levelOf, cropMs, wiltMs, readyAt, plotState, treeReady, penReady, plotsMax, treesMax, pensMax, plotCost, treeSlotCost, penCost, capCost,
     invCount, has, fmtNeed, producible, newFarm, tick, act, bldJobs, helpLeft, waterable, water, gift, publicView, addXp,
   };

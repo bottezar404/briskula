@@ -13,6 +13,9 @@
  *   farmaTop                   → farmaTop { top, me, players }
  *   farmaFeed { id, i: [] }    → kao farmaWater, ali hraniš gladne životinje svojom hranom
  *   farmaRaid { id, k }        → farmaVisit (+ msg/err) + farma; vlasniku farma + farmaNote (i Telegram)
+ *   farmaTrade { id, give, gc, want, wc } → farma (ponuda u f.tout); primatelju farma + note (i Telegram)
+ *   farmaTradeAns { from, tid, yes }     → farma obojici (razmjena ili odbijeno)
+ *   farmaTradeCancel { tid }             → farma (ponuda povučena)
  */
 'use strict';
 const F = require('../public/farma.js');
@@ -21,7 +24,7 @@ const F = require('../public/farma.js');
 const SCALE = +process.env.BRK_FARMA_SCALE || 1;
 const T0 = Date.now();
 const now = () => SCALE === 1 ? Date.now() : Math.round(T0 + (Date.now() - T0) * SCALE);
-const MSGS = new Set(['farmaOpen', 'farmaAct', 'farmaFriends', 'farmaVisit', 'farmaWater', 'farmaGift', 'farmaTop', 'farmaRaid', 'farmaFeed']);
+const MSGS = new Set(['farmaOpen', 'farmaAct', 'farmaFriends', 'farmaVisit', 'farmaWater', 'farmaGift', 'farmaTop', 'farmaRaid', 'farmaFeed', 'farmaTrade', 'farmaTradeAns', 'farmaTradeCancel']);
 
 function create({ store, ACC, send, toUser, userRow, newImgs, day, tg, pushAccount, isAdmin }) {
   const key = uid => 'farma:' + uid;
@@ -103,7 +106,7 @@ function create({ store, ACC, send, toUser, userRow, newImgs, day, tg, pushAccou
     const err = msg => send(ws, { type: 'farmaErr', msg });
     switch (m.type) {
       case 'farmaOpen': {
-        const f = mine(u.id); F.tick(f, now()); seen(f);
+        const f = mine(u.id); F.tick(f, now()); F.tradeClean(f, now()); seen(f);
         const notes = [];
         // nagrada za razine unatrag (prijedlog #39): razlika novih i starih nagrada za već prijeđene razine
         if (!f.lvr) {
@@ -189,6 +192,40 @@ function create({ store, ACC, send, toUser, userRow, newImgs, day, tg, pushAccou
         const note = res.blocked ? `🛡 ${nameOf(u)} ti je poslao/la nepodopštinu, ali ${G.n.toLowerCase()} ju je otjerao/la!` : `😈 ${nameOf(u)}: ${what}` + (R.bld ? ' Popravi je u radionici.' : ' Očisti polja i posadi ponovno.');
         push(fid, { note });
         if (tg && tg.can && tg.can(fu) && !tg.active(fid)) tg.send(fu, '🌾 <b>Stancija</b>: ' + note.replace(/[<>&]/g, ''));
+        return true;
+      }
+      case 'farmaTrade': {
+        const fid = Math.floor(+m.id), fu = ACC.user(fid);
+        if (!friendsOk(u, fid) || !fu) { err('Mijenjati možeš samo s prijateljima.'); return true; }
+        const to = theirs(fid), me = mine(u.id);
+        if (!to) { err('Ovaj prijatelj još nema Stanciju.'); return true; }
+        const res = F.tradeOffer(me, u.id, nameOf(u), to, fid, nameOf(fu), m, now(), day());
+        if (res.err) { send(ws, view(u.id, me, { err: res.err })); return true; }
+        save(fid, to); save(u.id, me);
+        toUser(u.id, view(u.id, me, { msg: `🔄 Ponuda je poslana susjedu ${nameOf(fu)}.` }));
+        const T = res.offer, note = `🔄 ${nameOf(u)} ti nudi razmjenu na Stanciji: ${F.tradeTxt(T.give, T.gc)} za ${F.tradeTxt(T.want, T.wc)}. Pogledaj u Susjedima.`;
+        push(fid, { note });
+        if (tg && tg.can && tg.can(fu) && !tg.active(fid)) tg.send(fu, '🌾 <b>Stancija</b>: ' + note.replace(/[<>&]/g, ''));
+        return true;
+      }
+      case 'farmaTradeAns': {
+        const fid = Math.floor(+m.from), fu = ACC.user(fid), me = mine(u.id), from = fu ? theirs(fid) : null;
+        const res = F.tradeAnswer(me, u.id, from, fid, String(m.tid), !!m.yes, now(), day());
+        if (res.err && !res.gone) { send(ws, view(u.id, me, { err: res.err })); return true; }
+        save(u.id, me); if (from) save(fid, from);
+        if (res.gone) { send(ws, view(u.id, me, { err: res.err })); if (from) push(fid); return true; }
+        const T = res.T;
+        toUser(u.id, view(u.id, me, { msg: res.no ? '🔄 Ponuda je odbijena.' : `🔄 Razmjena gotova: dobio/la si ${F.tradeTxt(T.give, T.gc)}.`, got: res.no ? null : T.give }));
+        if (from) push(fid, { note: res.no ? `🔄 ${nameOf(u)} je odbio/la tvoju ponudu za razmjenu.` : `🔄 ${nameOf(u)} je prihvatio/la razmjenu: dobio/la si ${F.tradeTxt(T.want, T.wc)}.` });
+        return true;
+      }
+      case 'farmaTradeCancel': {
+        const me = mine(u.id), T0 = (me.tout || []).find(x => x.id === String(m.tid));
+        const to = T0 ? theirs(T0.to) : null;
+        const res = F.tradeCancel(me, u.id, to, String(m.tid));
+        if (res.err) { send(ws, view(u.id, me, { err: res.err })); return true; }
+        save(u.id, me); if (to) { save(T0.to, to); push(T0.to); }
+        toUser(u.id, view(u.id, me, { msg: '🔄 Ponuda je povučena.' }));
         return true;
       }
       case 'farmaGift': {

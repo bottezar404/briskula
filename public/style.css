@@ -1727,6 +1727,16 @@ body.fm-on .chat { z-index: 60; } /* chat i poruke iznad Stancije */
 .fm-oneed span.have { background: #dcefc4; }
 .fm-oneed i { font-style: normal; font-size: 24px; }
 .fm-oneed small { font-size: 12px; font-weight: 700; }
+.fm-th { margin: 12px 0 6px; font-size: 15px; }
+.fm-trades { display: flex; flex-direction: column; gap: 6px; }
+.fm-trade { background: #fffaf0; border-radius: 12px; padding: 8px 10px; box-shadow: 0 1px 3px rgba(60,40,10,.15); display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; font-size: 14px; }
+.fm-trade.in { border: 2px solid #7fb04a; }
+.fm-tst { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; }
+.fm-tst b { min-width: 22px; text-align: center; }
+.fm-tfoot { position: sticky; bottom: -1px; background: #f7ecd0; padding: 6px 0 8px; box-shadow: 0 -6px 10px -6px rgba(60,40,10,.25); }
+.fm-tfoot .fm-left { margin: 0 0 6px; }
+.fm-tco { display: flex; align-items: center; gap: 8px; margin: 8px 0; font-weight: 600; }
+.fm-tco input { width: 110px; padding: 6px 8px; border-radius: 8px; border: 1px solid #c9b27a; font: inherit; }
 .fm-oneed em { font-style: normal; font-size: 10px; line-height: 1.1; max-width: 68px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; opacity: .75; }
 .fm-ord.fm-oslot { display: flex; align-items: center; gap: 10px; border: 2px dashed #c9b27a; background: #fbf3df; }
 .fm-oslot div { display: flex; flex-direction: column; flex: 1; min-width: 0; }

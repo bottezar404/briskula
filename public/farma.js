@@ -398,7 +398,8 @@
   const UPS_PLAIN = { z: ['ZID', 'zid', 'zid'], n: ['BUNAR', 'bun', 'bun'], l: ['LUKA', 'luk', 'luk'] };
   // v2.35 (Ivan): sve je postalo prebrzo → sva vremena ~35 % dulja (usjevi, stabla, životinje, radionice, gradnja)
   const SLOW = 1.35;
-  for (const k in CROPS) CROPS[k].m = Math.max(1, Math.round(CROPS[k].m * SLOW));
+  // brzi usjevi (ispod 10 min) na 5 sekundi točno, da i mrkva i pšenica stvarno budu sporije (1 min → 1 min 20 s)
+  for (const k in CROPS) CROPS[k].m = CROPS[k].m < 10 ? Math.round(CROPS[k].m * SLOW * 12) / 12 : Math.round(CROPS[k].m * SLOW);
   for (const k in ANIMALS) ANIMALS[k].m = Math.max(5, Math.round(ANIMALS[k].m * SLOW));
   for (const k in TREES) TREES[k].h = Math.max(0.25, Math.round(TREES[k].h * SLOW * 4) / 4);
   for (const k in RECIPES) RECIPES[k].m = Math.max(2, Math.round(RECIPES[k].m * SLOW));

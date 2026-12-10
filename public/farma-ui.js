@@ -19,7 +19,7 @@
     const h = Math.floor(m / 60);
     return h + ' h ' + String(m % 60).padStart(2, '0') + ' min';
   };
-  const fmtDur = min => min < 60 ? min + ' min' : (min % 60 ? Math.floor(min / 60) + ' h ' + (min % 60) + ' min' : min / 60 + ' h');
+  const fmtDur = min => min % 1 && min < 60 ? (Math.floor(min) ? Math.floor(min) + ' min ' : '') + Math.round((min % 1) * 60) + ' s' : min < 60 ? min + ' min' : (min % 60 ? Math.floor(min / 60) + ' h ' + (min % 60) + ' min' : min / 60 + ' h');
   const num = n => Math.round(+n || 0).toLocaleString('hr-HR');
   const gotTxt = got => Object.keys(got || {}).map(it => `+${got[it]} ${I[it] ? I[it].e : ''}`).join('  ');
 

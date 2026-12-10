@@ -80,7 +80,7 @@
       const t = nowS();
       const ready = f ? f.plots.filter(p => F.plotState(p, t) === 'ready').length + f.trees.filter(x => x && t >= F.treeReady(x)).length + f.pens.filter(x => x && F.penReady(x) && t >= F.penReady(x)).length + Object.values(f.bld).reduce((a, b) => a + (b.br ? 0 : b.q.filter(j => t >= j.e).length), 0) : 0;
       const ordOk = f ? f.ord.filter(o => o.need && F.has(f, o.need)).length + (f.sp || []).filter(o => o.wait == null && (o.k === 'r' ? F.has(f, o.need) : o.ok)).length : 0;
-      const tabs = [['imanje', '🌱', 'Imanje', ready], ['spremiste', '📦', 'Spremište', f && f.box.length ? '🎁' : 0], ['narudzbe', '📋', 'Narudžbe', ordOk], ['susjedi', '👥', 'Susjedi', fr ? fr.list.filter(x => x.w > 0 || x.gift).length : 0]];
+      const tabs = [['imanje', '🌱', 'Imanje', ready], ['spremiste', '📦', 'Spremište', f && f.box.length ? '🎁' : 0], ['narudzbe', '📋', 'Narudžbe', ordOk], ['susjedi', '👥', 'Susjedi', (f && f.ti && f.ti.length) || (fr ? fr.list.filter(x => x.w > 0 || x.gift).length : 0)]];
       $('.fm-tabs').innerHTML = tabs.map(([k, ic, n, badge]) => `<button data-tab="${k}" class="${tab === k && !visit ? 'on' : ''}"><span class="fm-tic">${ic}</span><span>${n}</span>${badge ? `<i class="fm-badge">${badge}</i>` : ''}</button>`).join('');
     }
 
@@ -153,6 +153,31 @@
       return `<div class="fm-ord fm-oslot"><span class="fm-oi">➕</span><div><b>Novo mjesto za narudžbu</b><small>${lock ? `🔒 otključava se na razini ${S.lv}` : `imat ćeš ${F.ordersOf(f) + 1} narudžbi odjednom`}</small></div><button class="small" data-a="orderSlot" ${lock || poor ? 'disabled' : ''}>${lock ? '🔒' : 'Kupi'} · ${num(S.c)} 🪙</button></div>`;
     }
 
+    // 🔄 ponude za razmjenu: dolazne (prihvati / odbij) i moje (povuci)
+    function tradesHtml() {
+      const ti = f.ti || [], to = f.tout || [];
+      if (!ti.length && !to.length) return '';
+      const side = (it, c) => esc(F.tradeTxt(it || {}, c || 0));
+      let h = `<div class="fm-trades">`;
+      for (const T of ti) h += `<div class="fm-trade in"><div><b>${esc(T.fn)}</b> ti nudi <b>${side(T.give, T.gc)}</b><br>za tvoje <b>${side(T.want, T.wc)}</b></div><div class="fm-row"><button class="small ghost" data-tno="${esc(T.id)}" data-from="${T.from}">Odbij</button><button class="small" data-tyes="${esc(T.id)}" data-from="${T.from}" ${F.has(f, T.want) && f.c >= (T.wc || 0) ? '' : 'disabled title="Nemaš sve što traži"'}>Prihvati</button></div></div>`;
+      for (const T of to) h += `<div class="fm-trade"><div>Tvoja ponuda za <b>${esc(T.tn)}</b>: <b>${side(T.give, T.gc)}</b> za <b>${side(T.want, T.wc)}</b><br><small class="muted">čeka odgovor</small></div><div class="fm-row"><button class="small ghost" data-tcancel="${esc(T.id)}">Povuci</button></div></div>`;
+      return `<h4 class="fm-th">🔄 Razmjene</h4>` + h + '</div>';
+    }
+    // list za slaganje ponude
+    function tradeSheet() {
+      const T = sheet, tab = T.tab || 'give', bag = tab === 'give' ? T.give : T.want;
+      const its = tab === 'give' ? Object.keys(I).filter(it => f.inv[it]) : Object.keys(I);
+      const step = it => `<span class="fm-tst"><button class="small ghost" data-tadd="${it}" data-d="-1" ${bag[it] ? '' : 'disabled'}>−</button><b>${bag[it] || 0}</b><button class="small ghost" data-tadd="${it}" data-d="1" ${tab === 'give' && (bag[it] || 0) >= f.inv[it] ? 'disabled' : ''}>+</button></span>`;
+      const rows = its.length ? its.map(it => `<div class="fm-it"><span class="fm-ie">${I[it].e}</span><span class="fm-in"><b>${I[it].n}</b><small>${tab === 'give' ? `imaš ${f.inv[it]} · ` : ''}${I[it].p} 🪙 / kom</small></span>${step(it)}</div>`).join('') : '<p class="muted">Spremište je prazno.</p>';
+      const cc = tab === 'give' ? T.gc : T.wc;
+      const list = `<div class="fm-cats"><button class="small ${tab === 'give' ? '' : 'ghost'}" data-ttab="give">📤 Daješ</button><button class="small ${tab === 'want' ? '' : 'ghost'}" data-ttab="want">📥 Tražiš</button></div>
+        <label class="fm-tco">🪙 Novčići (${tab === 'give' ? 'daješ' : 'tražiš'}) <input type="number" min="0" max="${F.TRADE.coins}" step="10" inputmode="numeric" data-tcoin="${tab}" value="${cc || ''}" placeholder="0"></label>
+        <div class="fm-inv">${rows}</div>
+        <p class="muted fm-note">Najviše ${F.TRADE.kinds} vrste stvari sa svake strane, a novčići samo na jednoj strani (najviše 3 × cijena stvari s druge strane). Ništa se ne uzima dok susjed ne prihvati.</p>
+        <div class="fm-tfoot"><p class="fm-left">Daješ: <b>${esc(F.tradeTxt(T.give, T.gc))}</b><br>Tražiš: <b>${esc(F.tradeTxt(T.want, T.wc))}</b></p><button class="fm-ctb" data-a="tradeSend">🔄 Pošalji ponudu</button></div>`;
+      return `<div class="fm-sbg" data-a="closeSheet"></div><div class="fm-sp"><div class="fm-sph"><b>🔄 Razmjena · ${esc(T.name)}</b><button class="fm-ib" data-a="closeSheet" aria-label="Zatvori">✕</button></div><div class="fm-spl">${list}</div></div>`;
+    }
+
     function susjediHtml() {
       const friends = opts.friends();
       const d = fr ? Object.fromEntries(fr.list.map(x => [x.id, x])) : {};
@@ -162,8 +187,10 @@
         return `<div class="fm-nbr">${opts.avatar(x, 'sm')}<span class="fm-nn"><b>${esc(x.name)}</b><small>${!k ? '…' : k.lv ? `Razina ${k.lv}${k.w ? ` · 💧 može ${k.w}` : k.left <= 0 ? ' · danas si pomogao/la' : ''}` : 'Još nema stanciju'}</small></span>
           ${opts.dm ? `<button class="small ghost" data-dm="${x.id}" title="Pošalji poruku" aria-label="Pošalji poruku">💬</button>` : ''}
           <button class="small ghost" data-gift="${x.id}" ${k && k.gift ? '' : 'disabled'} title="Pošalji dar (jednom na dan)">🎁</button>
+          ${f.lv >= F.TRADE.lv ? `<button class="small ghost" data-trade="${x.id}" ${k && k.lv >= F.TRADE.lv ? '' : `disabled title="Susjed mora biti na razini ${F.TRADE.lv}"`} title="Razmjena" aria-label="Razmjena">🔄</button>` : ''}
           <button class="small${k && k.w ? '' : ' ghost'}" data-visit="${x.id}" ${k && !k.lv ? 'disabled title="Još nema Stanciju"' : ''}>Posjeti</button></div>`; }).join('')}</div>`;
-      h += `<p class="muted fm-note">Kod susjeda zalij usjeve koji rastu (💧 rastu ${Math.round(F.WATER * 100)} % brže): za svako polje dobiješ ${F.HELP_PAY.c} 🪙 i ${F.HELP_PAY.xp} ⭐, najviše ${F.HELP_DAY} polja po susjedu na dan. Svakom susjedu možeš jednom na dan poslati dar.</p></section>`;
+      h += tradesHtml(d);
+      h += `<p class="muted fm-note">${f.lv >= F.TRADE.lv ? '🔄 Razmjena: daj svoje stvari za susjedove (ili za novčiće). Ponuda vrijedi 24 sata, a najviše ' + F.TRADE.perDay + ' razmjena na dan. ' : `🔄 Razmjena sa susjedima otključava se na razini ${F.TRADE.lv}. `}Kod susjeda zalij usjeve koji rastu (💧 rastu ${Math.round(F.WATER * 100)} % brže): za svako polje dobiješ ${F.HELP_PAY.c} 🪙 i ${F.HELP_PAY.xp} ⭐, najviše ${F.HELP_DAY} polja po susjedu na dan. Svakom susjedu možeš jednom na dan poslati dar.</p></section>`;
       if (f.log.length) h += `<section class="fm-sec">${secH('📜 Tko je bio na tvojoj stanciji')}<ul class="fm-log">${f.log.slice().reverse().map(e => `<li>${logLine(e)} <small class="muted">${new Date(e.t - off).toLocaleString('hr-HR', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' })}</small></li>`).join('')}</ul></section>`;
       h += `<section class="fm-sec">${secH('🏆 Najveće stancije')}${!top ? '<p class="muted">Učitavanje…</p>' : top.top.length ? `<ol class="kv-board">${top.top.concat(top.me ? [top.me] : []).map(x => `<li class="${x.me ? 'mine' : ''}"><span class="kv-tr">${['🥇', '🥈', '🥉'][x.rank - 1] || x.rank + '.'}</span>${opts.avatar({ av: x.av, name: x.name }, 'xs')}<span class="kv-tn">${esc(x.name)}</span><span class="muted sk-fl">${num(x.xp)} ⭐</span><b>Lv ${x.lv}</b></li>`).join('')}</ol>` : '<p class="muted">Još nitko.</p>'}</section>`;
       if (top && top.all) h += `<section class="fm-sec">${secH('🛠 Svi sa Stancijom (admin)', `<span class="muted">${top.all.length}</span>`)}<ul class="fm-log">${top.all.map(x => `<li><b>${esc(x.name)}</b> <small class="muted">@${esc(x.uname)}</small> · Lv ${x.lv} · ${num(x.xp)} ⭐ · ${x.h} berbi${x.xp ? '' : ' · <i>nikad nije igrao/la</i>'}</li>`).join('')}</ul></section>`;
@@ -305,6 +332,7 @@
       if (sheet.k === 'raid') return raidSheet();
       if (sheet.k === 'catch') return catchSheet();
       if (sheet.k === 'fish') return fishSheet();
+      if (sheet.k === 'trade') return tradeSheet();
       const L = f.lv;
       const row = (data, e, n, lv, sub, cost, on, off) => `<button class="fm-opt${on ? ' on' : ''}" ${data} ${lv > L || off ? 'disabled' : ''}><span class="fm-oe">${e}</span><span class="fm-ot"><b>${n}</b><small>${lv > L ? '🔒 razina ' + lv : sub}</small></span>${cost != null ? `<span class="fm-oc">${num(cost)} 🪙</span>` : ''}</button>`;
       const moveBtns = (o, rm) => `<div class="fm-row"><button class="ghost" data-a="move" style="flex:1">✋ Premjesti</button>${rm ? `<button class="ghost" data-a="remove" style="flex:1">🗑 ${rm}</button>` : ''}</div>`;
@@ -603,8 +631,20 @@
       if (d.spskip) return send({ type: 'spSkip', id: +d.spskip });
       if (d.visit) { opts.send({ type: 'farmaVisit', id: +d.visit }); return; }
       if (d.gift) { b.disabled = true; opts.send({ type: 'farmaGift', id: +d.gift }); return; }
+      if (d.trade) { const x = opts.friends().find(q => q.id === +d.trade); sheet = { k: 'trade', id: +d.trade, name: x ? x.name : '', tab: 'give', give: {}, want: {}, gc: 0, wc: 0 }; return render(true); }
+      if (d.ttab && sheet && sheet.k === 'trade') { sheet.tab = d.ttab; return render(true); }
+      if (d.tadd && sheet && sheet.k === 'trade') { const bag = sheet.tab === 'give' ? sheet.give : sheet.want, it = d.tadd; bag[it] = Math.max(0, (bag[it] || 0) + +d.d); if (!bag[it]) delete bag[it]; if (Object.keys(bag).length > F.TRADE.kinds) { delete bag[it]; opts.toast(`Najviše ${F.TRADE.kinds} vrste stvari.`); } const sp = wrap.querySelector('.fm-spl'), y = sp ? sp.scrollTop : 0; render(true); const s2 = wrap.querySelector('.fm-spl'); if (s2) s2.scrollTop = y; return; }
+      if (d.a === 'tradeSend' && sheet && sheet.k === 'trade') { const T = sheet; sheet = null; render(true); opts.send({ type: 'farmaTrade', id: T.id, give: T.give, gc: T.gc, want: T.want, wc: T.wc }); busy = Date.now(); return; }
+      if (d.tyes || d.tno) { busy = Date.now(); opts.send({ type: 'farmaTradeAns', tid: d.tyes || d.tno, from: +d.from, yes: !!d.tyes }); return; }
+      if (d.tcancel) { busy = Date.now(); opts.send({ type: 'farmaTradeCancel', tid: d.tcancel }); return; }
     });
 
+    wrap.addEventListener('input', e => {
+      const el = e.target; if (!el.dataset || !el.dataset.tcoin || !sheet || sheet.k !== 'trade') return;
+      const v = Math.max(0, Math.min(F.TRADE.coins, Math.floor(+el.value) || 0));
+      if (el.dataset.tcoin === 'give') sheet.gc = v; else sheet.wc = v;
+      const sm = wrap.querySelector('.fm-tfoot .fm-left'); if (sm) sm.innerHTML = `Daješ: <b>${esc(F.tradeTxt(sheet.give, sheet.gc))}</b><br>Tražiš: <b>${esc(F.tradeTxt(sheet.want, sheet.wc))}</b>`;
+    });
     // ---------- odbrojavanje: osvježi brojke, a kad nešto sazrije, nacrtaj ponovno ----------
     const timer = setInterval(() => {
       if (closed || !f || document.hidden) return;

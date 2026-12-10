@@ -171,6 +171,41 @@ F.setWeather('oblak'); // vrijeme (kiša, sunce) se posebno provjerava
   const w3 = f.sp.find(o => o.k === 'w'); assert(F.act(f, { type: 'spSkip', id: w3.id }, t + 4 * MIN).ok); assert(f.sp.find(o => o.k === 'w').wait);
   console.log('stancija: jeftinija polja i posebne narudžbe ok');
 }
+{ // v2.28: razmjena s prijateljima (od razine 12)
+  const t = 1e12, day = 'd1';
+  const a = F.newFarm(t), b = F.newFarm(t);
+  a.lv = 11; b.lv = 12;
+  assert(/razini 12/.test(F.tradeOffer(a, 1, 'Ana', b, 2, 'Bo', { give: { psenica: 1 }, want: { mrkva: 1 } }, t, day).err), 'zaključano');
+  a.lv = 12; a.inv = { psenica: 10, jaje: 4 }; b.inv = { mrkva: 6 }; a.c = 1000; b.c = 1000;
+  assert(F.tradeOffer(a, 1, 'Ana', b, 2, 'Bo', { give: { psenica: 20 }, want: { mrkva: 1 } }, t, day).err, 'nema toliko');
+  assert(F.tradeOffer(a, 1, 'Ana', b, 2, 'Bo', { give: { psenica: 1 }, want: {} }, t, day).err, 'mora nešto tražiti');
+  assert(/Previše/.test(F.tradeOffer(a, 1, 'Ana', b, 2, 'Bo', { gc: 900, want: { mrkva: 1 } }, t, day).err), 'novčići ograničeni vrijednošću');
+  assert(F.tradeOffer(a, 1, 'Ana', b, 2, 'Bo', { give: { zlato: 5 }, want: { mrkva: 1 } }, t, day).err, 'nepoznata stvar');
+  const o = F.tradeOffer(a, 1, 'Ana', b, 2, 'Bo', { give: { psenica: 5, jaje: 2 }, want: { mrkva: 4 }, gc: 10 }, t, day);
+  assert(o.ok && b.ti.length === 1 && a.tout.length === 1);
+  assert(F.tradeOffer(a, 1, 'Ana', b, 2, 'Bo', { give: { psenica: 1 }, want: { mrkva: 1 } }, t, day).err, 'jedna ponuda po susjedu');
+  assert(F.tradeAnswer(b, 2, a, 1, 'krivo', true, t, day).err);
+  const r = F.tradeAnswer(b, 2, a, 1, o.offer.id, true, t, day);
+  assert(r.ok, r.err);
+  assert.deepStrictEqual([a.inv.psenica, a.inv.jaje, a.inv.mrkva, a.c], [5, 2, 4, 990]);
+  assert.deepStrictEqual([b.inv.psenica, b.inv.jaje, b.inv.mrkva, b.c], [5, 2, 2, 1010]);
+  assert(!b.ti.length && !a.tout.length, 'ponuda je potrošena');
+  // pošiljatelj je u međuvremenu potrošio stvari: ponuda propada
+  const o2 = F.tradeOffer(a, 1, 'Ana', b, 2, 'Bo', { give: { psenica: 5 }, want: { mrkva: 1 } }, t, day);
+  a.inv.psenica = 1;
+  const r2 = F.tradeAnswer(b, 2, a, 1, o2.offer.id, true, t, day); assert(r2.gone && !b.ti.length && !a.tout.length);
+  // odbijanje, povlačenje, istek
+  a.inv.psenica = 10;
+  const o3 = F.tradeOffer(a, 1, 'Ana', b, 2, 'Bo', { give: { psenica: 1 }, want: { mrkva: 1 } }, t, day);
+  assert(F.tradeAnswer(b, 2, a, 1, o3.offer.id, false, t, day).no && !b.ti.length);
+  const o4 = F.tradeOffer(a, 1, 'Ana', b, 2, 'Bo', { give: { psenica: 1 }, want: { mrkva: 1 } }, t, day);
+  assert(F.tradeCancel(a, 1, b, o4.offer.id).ok && !b.ti.length && !a.tout.length);
+  F.tradeOffer(a, 1, 'Ana', b, 2, 'Bo', { give: { psenica: 1 }, want: { mrkva: 1 } }, t, day);
+  F.tradeClean(b, t + F.TRADE.ttl + 1); assert(!b.ti.length, 'ponuda istekne');
+  // najviše 5 razmjena na dan
+  a.trd = { d: day, n: F.TRADE.perDay }; assert(/Danas/.test(F.tradeOffer(a, 1, 'Ana', b, 2, 'Bo', { give: { psenica: 1 }, want: { mrkva: 1 } }, t + 2 * F.TRADE.ttl, day).err));
+  console.log('stancija: razmjena ok');
+}
 { // kiša pomaže rijetkoj divljači i ribama (prije se uspoređivalo krivo pa nije radilo)
   const t = 1e12, avg = k => { F.setWeather(k); let s = 0; for (let i = 0; i < 4000; i++) { const p = F.newFarm(t); p.lv = 3; F.act(p, { type: 'cast' }, t, Math.random); s += p.fh.l >= 2 ? 1 : 0; } return s / 4000; };
   const dry = avg('sunce'), wet = avg('kisa'); F.setWeather('oblak');
@@ -453,6 +488,11 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   const rd = await a.until(m => m.type === 'farmaVisit' && m.err);
   assert(/razini|početnik/.test(rd.err), rd.err);
   void accA;
+  // razmjena (v2.28): ispod razine 12 ne ide, a nije-prijatelju nikako
+  a.send({ type: 'farmaTrade', id: idB, give: { psenica: 1 }, want: { mrkva: 1 } });
+  assert(/razini 12/.test((await a.until(m => m.type === 'farma' && m.err)).err), 'razmjena od razine 12');
+  a.send({ type: 'farmaTrade', id: 999999, give: { psenica: 1 }, want: { mrkva: 1 } });
+  assert(/prijatelj/.test((await a.until(m => m.type === 'farmaErr')).msg));
   // vrijeme igranja u Stanciji (v2.25.3): broji se dok je imanje otvoreno, ide u ukupno "odigrano"
   a.send({ type: 'solo', k: 'farma' }); await new Promise(r => setTimeout(r, 1300)); a.send({ type: 'solo', k: null });
   await new Promise(r => setTimeout(r, 100));

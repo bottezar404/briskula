@@ -164,7 +164,8 @@
   for (const k in CROPS) CROPS[k].m = Math.max(1, Math.round(CROPS[k].m * 0.6));
   for (const k in RECIPES) RECIPES[k].m = Math.max(5, Math.round(RECIPES[k].m * 0.5));
   // v2.32 (prijedlog #41, Ivan): prerada je trajala predugo → sve radionice još dvostruko brže (sirovine ostaju iste)
-  for (const k in RECIPES) RECIPES[k].m = Math.max(3, Math.round(RECIPES[k].m * 0.5));
+  // Ivan: najduža prerada najviše 30 min (ostale razmjerno kraće, najmanje 2 min)
+  { const mx = Math.max(...Object.values(RECIPES).map(r => r.m)), RECIPE_MAX = 30; for (const k in RECIPES) RECIPES[k].m = Math.max(2, Math.round(RECIPES[k].m * RECIPE_MAX / mx)); }
   // v2.25.4: i životinje i stabla daju ~40 % brže
   for (const k in ANIMALS) ANIMALS[k].m = Math.max(5, Math.round(ANIMALS[k].m * 0.6));
   for (const k in TREES) TREES[k].h = Math.round(TREES[k].h * 0.6 * 4) / 4; // i stabla ~40 % brže (na četvrt sata)

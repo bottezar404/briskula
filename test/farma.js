@@ -276,7 +276,8 @@ F.setWeather('oblak'); // vrijeme (kiša, sunce) se posebno provjerava
 {
   const t = 1e12, d = '2026-12-10';
   const f = F.newFarm(t); f.lv = 10; f.xp = F.xpAt(10); f.c = 100000; F.tick(f, t);
-  assert(F.RECIPES.brasno.m <= 3 && F.RECIPES.vino.m <= 45, 'radionice su dvostruko brže: ' + F.RECIPES.brasno.m + '/' + F.RECIPES.vino.m);
+  assert.strictEqual(Math.max(...Object.values(F.RECIPES).map(r => r.m)), 30, 'najduža prerada 30 min');
+  assert(F.RECIPES.brasno.m <= 2 && F.RECIPES.vino.m <= 23, 'radionice su brže: ' + F.RECIPES.brasno.m + '/' + F.RECIPES.vino.m);
   const sp = F.freeSpot(f, 2, 2); assert(F.act(f, { type: 'build', b: 'mlin', x: sp[0], y: sp[1] }, t).ok);
   assert.strictEqual(F.bLv(f.bld.mlin), 1); assert.strictEqual(F.qMaxOf(f.bld.mlin), F.QMAX);
   // razina 2: majstor gradi 5 min, onda je mlin brži

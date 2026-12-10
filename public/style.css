@@ -1852,3 +1852,5 @@ body.fm-on .chat { z-index: 60; } /* chat i poruke iznad Stancije */
 .fm-upn { margin: 8px 0 2px; }
 .fm-upn > b small { color: #8a6a1c; font-size: 13px; }
 .fm-blv { font-size: 12px; font-weight: 700; color: #8a6a1c; background: #fff3c4; border-radius: 8px; padding: 1px 6px; }
+button.fm-job { border: 0; padding: 0; cursor: pointer; font: inherit; font-size: 22px; color: inherit; }
+.fm-job .fm-jx { position: absolute; top: -5px; right: -5px; width: 16px; height: 16px; border-radius: 50%; background: #b5452f; color: #fff; font-size: 9px; font-style: normal; line-height: 16px; text-align: center; }

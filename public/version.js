@@ -7,6 +7,7 @@
 // test/version.js provjerava da se broj slaže s package.json.
 (function () {
   const NOTES = [
+    { v: '2.32.0', d: '2026-12-10', t: 'Stancija: radionice rade puno brže (najduža prerada 30 min), a 👷 majstor nadograđuje radionice, gradi skladište i obrambeni zid protiv nepodopština.' },
     { v: '2.31.2', d: '2026-12-10', t: 'Stancija: kad dođeš na novu razinu, iskoči prozor s nagradom i popisom svega što si otključao/la.' },
     { v: '2.31.1', d: '2026-12-10', t: 'Stancija: glazba je sporija, mekša i tiša, s mirnim dijelovima i kratkim stankama.' },
     { v: '2.31.0', d: '2026-12-10', t: 'Stancija: strašilo, pas, gromobran i mreža štite u 60 % slučajeva, a nakon obrane se odmaraju nekoliko sati.' },

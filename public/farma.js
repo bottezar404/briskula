@@ -202,7 +202,7 @@
   const QMAX = 3;
   const LV_MAX = 30;
   const START = { c: 150, plots: 6, trees: 2, pens: 2, cap: 160 }; // v2.25.6: početno spremište 160 (prije 100)
-  const MAX = { plots: 40, trees: 16, pens: 16, capLv: 20 };
+  const MAX = { plots: 40, trees: 16, pens: 30, capLv: 20 };
   const CAP_STEP = 40;
   // ---------- kuća: nadogradnja za novčiće Stancije (prijedlog #37; od v2.24 ne za dukate) ----------
   // luck = šansa za duplu berbu / plodove / proizvod; find = šansa za vrećicu novčića; cap = dodatna mjesta u spremištu
@@ -270,7 +270,7 @@
   // koliko mjesta smiješ imati na razini L
   const plotsMax = L => Math.min(MAX.plots, START.plots + 2 * (L - 1));
   const treesMax = L => L < 4 ? 0 : Math.min(MAX.trees, START.trees + (L - 4));
-  const pensMax = L => L < 2 ? 0 : Math.min(MAX.pens, START.pens + (L - 2));
+  const pensMax = L => L < 2 ? 0 : Math.min(MAX.pens, START.pens + 2 * (L - 2)); // v2.25.8: 2 nova mjesta po razini (prije 1)
   // cijena sljedećeg mjesta
   const plotCost = n => Math.round(30 * Math.pow(1.17, n - START.plots));
   const treeSlotCost = n => Math.round(200 * Math.pow(1.35, n - START.trees));

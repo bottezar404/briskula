@@ -265,26 +265,101 @@
       for (let i = 1; i < 4; i++) { ctx.beginPath(); ctx.moveTo(L2[0] + (apex[0] - L2[0]) * i / 4, L2[1] + (apex[1] - L2[1]) * i / 4); ctx.lineTo(B2[0] + (apex[0] - B2[0]) * i / 4, B2[1] + (apex[1] - B2[1]) * i / 4); ctx.stroke(); }
       return { cx, cy, Lp, Rp, Bp, apex, hgt };
     }
+    // v2.25.9 (Ivan): svaka radionica ima svoj oblik, boje, krov i znak da se lako raspoznaju
+    const BLD_LOOK = {
+      mlin:   { f: [0.45, 0.45, 1.1, 1.1], wall: ['#f6f1e6', '#dcd4c2'], roof: ['#5d5047', '#463b33'], h: 52, rh: 20 },  // visoka bijela kula, tamni šiljasti krov
+      pekara: { f: [0, 0.1, 2, 1.8], wall: ['#f2c98a', '#d8a862'], roof: ['#e3793a', '#bd5b22'], h: 22, rh: 12 },        // niska oker kuća s krušnom peći i dimnjakom
+      sirana: { f: [0.15, 0.15, 1.7, 1.7], wall: ['#ffffff', '#e1e7ee'], roof: ['#4b80b8', '#36649a'], h: 30, rh: 20 },   // bijela s plavim krovom, kante mlijeka
+      konoba: { f: [0, 0, 2, 2], wall: ['#a8977a', '#8c7b60'], roof: ['#6e4229', '#55311d'], h: 20, rh: 8 },              // niska tamna kamena, plosnat krov, bačve
+      uljara:  { f: [0.25, 0, 1.75, 2], wall: ['#e6dec8', '#cbc1a7'], roof: ['#7f8c48', '#636e35'], h: 28, rh: 15 },      // maslinasto zeleni krov, kameni žrvanj
+      tkalja: { f: [0.1, 0.1, 1.8, 1.8], wall: ['#f4d4da', '#dbb3bb'], roof: ['#8e5cad', '#704392'], h: 32, rh: 22 },     // ružičasta s ljubičastim krovom, tkanine na konopu
+    };
+    function barrel(x, y, s) {
+      ctx.fillStyle = '#8a5530'; ctx.beginPath(); ctx.ellipse(x, y, 6 * s, 8 * s, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#a86a3d'; ctx.beginPath(); ctx.ellipse(x - 1.5 * s, y - 1 * s, 3 * s, 6 * s, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#3e2a18'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(x - 6 * s, y - 3.5 * s); ctx.lineTo(x + 6 * s, y - 3.5 * s); ctx.moveTo(x - 6 * s, y + 3.5 * s); ctx.lineTo(x + 6 * s, y + 3.5 * s); ctx.stroke();
+    }
     function drawBld(o, t) {
       const k = o.i, B = F.BUILDINGS[k], b = farm.bld[k], now = nowFn();
-      const walls = k === 'konoba' ? ['#d8c7a2', '#bfae88'] : k === 'mlin' ? ['#efe6d2', '#d6cab0'] : ['#eadfc6', '#cfc2a3'];
-      const g = box(o.x, o.y, 2, 2, walls, k === 'uljara' ? ['#8b6a4a', '#6f533a'] : ['#c8553b', '#a3402b'], k === 'mlin' ? 40 : 30, 22);
-      // vrata i prozor
-      ctx.fillStyle = '#6b4a2c';
+      const L = BLD_LOOK[k] || { f: [0, 0, 2, 2], wall: ['#eadfc6', '#cfc2a3'], roof: ['#c8553b', '#a3402b'], h: 30, rh: 22 };
+      const busy = b && !b.br && b.q.length && now < b.q[b.q.length - 1].e;
+      const [bcx, bcy] = iso(o.x + 1, o.y + 1);
+      // stvari iza zgrade (crtaju se prije)
+      const g = box(o.x + L.f[0], o.y + L.f[1], L.f[2], L.f[3], L.wall, L.roof, L.h, L.rh);
+      // vrata (na desnom zidu); konoba ima velika lučna vrata
       const dx = (g.Bp[0] + g.Rp[0]) / 2, dy = (g.Bp[1] + g.Rp[1]) / 2;
-      ctx.beginPath(); ctx.moveTo(dx - 5, dy + 2.5); ctx.lineTo(dx + 5, dy - 2.5); ctx.lineTo(dx + 5, dy - 18); ctx.lineTo(dx - 5, dy - 13); ctx.fill();
-      // ikona na lijevom zidu
-      const ix = (g.Lp[0] + g.Bp[0]) / 2, iy = (g.Lp[1] + g.Bp[1]) / 2 - g.hgt / 2;
-      ctx.fillStyle = 'rgba(255,250,235,.85)'; ctx.beginPath(); ctx.arc(ix, iy, 10, 0, Math.PI * 2); ctx.fill();
-      ctx.drawImage(emo(B.e), ix - 8, iy - 8, 16, 16);
+      const doorCol = k === 'sirana' ? '#36649a' : k === 'tkalja' ? '#704392' : k === 'uljara' ? '#55602c' : '#6b4a2c';
+      ctx.fillStyle = doorCol;
+      if (k === 'konoba') { ctx.beginPath(); ctx.moveTo(dx - 9, dy + 4.5); ctx.lineTo(dx + 9, dy - 4.5); ctx.lineTo(dx + 9, dy - 14); ctx.quadraticCurveTo(dx, dy - 24, dx - 9, dy - 5); ctx.closePath(); ctx.fill(); ctx.fillStyle = '#2a1a0e'; ctx.fillRect(dx - 0.6, dy - 18, 1.2, 18); }
+      else { ctx.beginPath(); ctx.moveTo(dx - 5, dy + 2.5); ctx.lineTo(dx + 5, dy - 2.5); ctx.lineTo(dx + 5, dy - 18); ctx.lineTo(dx - 5, dy - 13); ctx.fill(); }
+      // prozor sa škurama na lijevom zidu (osim konobe – ona je ukopana)
+      const lx = (g.Lp[0] + g.Bp[0]) / 2, ly = (g.Lp[1] + g.Bp[1]) / 2;
+      if (k !== 'konoba' && k !== 'pekara') {
+        const wy = ly - g.hgt * 0.45;
+        ctx.fillStyle = '#3d6f97'; ctx.beginPath(); ctx.moveTo(lx - 4, wy - 2); ctx.lineTo(lx + 4, wy + 2); ctx.lineTo(lx + 4, wy - 7); ctx.lineTo(lx - 4, wy - 11); ctx.fill();
+        if (k !== 'mlin') { ctx.fillStyle = doorCol; ctx.fillRect(lx - 8, wy - 12, 3.5, 11); ctx.fillRect(lx + 4.5, wy - 8, 3.5, 11); }
+      }
+      // znak: obojena ploča s ikonom koja visi s nosača iznad vrata
+      const sx = dx + 15, sy = dy - 22 - (k === 'mlin' ? 16 : 0);
+      ctx.strokeStyle = '#4a3220'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(sx - 8, sy - 10); ctx.lineTo(sx + 6, sy - 17); ctx.moveTo(sx - 1, sy - 13.5); ctx.lineTo(sx - 1, sy - 9); ctx.stroke();
+      ctx.fillStyle = L.roof[0]; ctx.beginPath(); rrect(sx - 12, sy - 9, 22, 20, 5); ctx.fill();
+      ctx.fillStyle = 'rgba(255,250,235,.95)'; ctx.beginPath(); rrect(sx - 10, sy - 7, 18, 16, 4); ctx.fill();
+      ctx.drawImage(emo(B.e), sx - 9, sy - 7, 16, 16);
+      const ix = lx, iy = ly - g.hgt / 2;
+      // posebni dijelovi
       if (k === 'mlin') {
-        // krila mlina se vrte kad nešto melje
-        const spin = b && b.q.length && now < b.q[b.q.length - 1].e ? t / 600 : 0.3;
-        ctx.save(); ctx.translate(g.apex[0] + 6, g.apex[1] + 14); ctx.rotate(spin);
-        for (let i = 0; i < 4; i++) { ctx.rotate(Math.PI / 2); ctx.fillStyle = '#7a5532'; ctx.fillRect(0, -1.5, 28, 3); ctx.fillStyle = 'rgba(250,245,230,.95)'; ctx.fillRect(9, 1.5, 19, 7); }
+        const spin = busy ? t / 600 : 0.3;
+        ctx.save(); ctx.translate(g.apex[0] - 2, g.apex[1] + 22); ctx.rotate(spin);
+        for (let i = 0; i < 4; i++) { ctx.rotate(Math.PI / 2); ctx.fillStyle = '#7a5532'; ctx.fillRect(0, -1.5, 32, 3); ctx.fillStyle = 'rgba(250,245,230,.95)'; ctx.fillRect(10, 1.5, 22, 8); ctx.strokeStyle = 'rgba(120,90,60,.5)'; ctx.lineWidth = 0.8; ctx.strokeRect(10, 1.5, 22, 8); }
         ctx.restore();
-        ctx.fillStyle = '#5a3f22'; ctx.beginPath(); ctx.arc(g.apex[0] + 6, g.apex[1] + 14, 3, 0, Math.PI * 2); ctx.fill();
-      } else if (b && b.q.length && now < b.q[b.q.length - 1].e) {
+        ctx.fillStyle = '#5a3f22'; ctx.beginPath(); ctx.arc(g.apex[0] - 2, g.apex[1] + 22, 3.5, 0, Math.PI * 2); ctx.fill();
+        // vreće brašna
+        for (const [ox, oy] of [[-34, 6], [-26, 10]]) { ctx.fillStyle = '#efe4c8'; ctx.beginPath(); ctx.ellipse(bcx + ox, bcy + oy - 5, 6, 7, 0, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#c9b88f'; ctx.fillRect(bcx + ox - 3, bcy + oy - 13, 6, 2); }
+      } else if (k === 'pekara') {
+        // dimnjak od cigle
+        const cx0 = g.apex[0] + 12, cy0 = g.apex[1] + 6;
+        ctx.fillStyle = '#9c4a2e'; ctx.fillRect(cx0, cy0 - 14, 9, 22); ctx.fillStyle = '#7a3620'; ctx.fillRect(cx0 - 1.5, cy0 - 16, 12, 4);
+        // krušna peć (kupola) ispred lijevo
+        const px = bcx - 30, py = bcy + 6;
+        ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.beginPath(); ctx.ellipse(px, py + 2, 16, 7, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#c47a4e'; ctx.beginPath(); ctx.ellipse(px, py, 15, 6, 0, 0, Math.PI); ctx.ellipse(px, py, 15, 17, 0, Math.PI, 0); ctx.fill();
+        ctx.fillStyle = 'rgba(255,255,255,.15)'; ctx.beginPath(); ctx.ellipse(px - 5, py - 9, 5, 6, -0.4, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = busy ? `rgba(255,${140 + Math.round(Math.sin(t / 150) * 30)},40,1)` : '#3a2214';
+        ctx.beginPath(); ctx.ellipse(px + 3, py - 2, 6, 3, 0, Math.PI, 0); ctx.lineTo(px + 9, py + 1); ctx.lineTo(px - 3, py + 1); ctx.fill();
+        if (busy) for (let i = 0; i < 3; i++) { const p = ((t / 1600) + i / 3) % 1; ctx.fillStyle = `rgba(235,235,235,${0.55 * (1 - p)})`; ctx.beginPath(); ctx.arc(cx0 + 4 + p * 6, cy0 - 18 - p * 22, 4 + p * 5, 0, Math.PI * 2); ctx.fill(); }
+      } else if (k === 'sirana') {
+        // kante za mlijeko lijevo
+        for (const [ox, oy] of [[-36, 6], [-28, 11]]) { const x = bcx + ox, y = bcy + oy; ctx.fillStyle = '#b9c2cc'; ctx.fillRect(x - 5, y - 14, 10, 14); ctx.beginPath(); ctx.ellipse(x, y, 5, 2, 0, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#d9e0e7'; ctx.fillRect(x - 3, y - 18, 6, 5); ctx.fillStyle = '#8e99a5'; ctx.beginPath(); ctx.ellipse(x, y - 18, 3.5, 1.4, 0, 0, Math.PI * 2); ctx.fill(); }
+        // kolut sira na stolčiću
+        ctx.fillStyle = '#e8b92f'; ctx.beginPath(); ctx.ellipse(bcx + 30, bcy + 8, 7, 3, 0, 0, Math.PI * 2); ctx.fill(); ctx.fillRect(bcx + 23, bcy + 3, 14, 5); ctx.fillStyle = '#f7d75a'; ctx.beginPath(); ctx.ellipse(bcx + 30, bcy + 3, 7, 3, 0, 0, Math.PI * 2); ctx.fill();
+      } else if (k === 'konoba') {
+        // bačve ispred lijevo i fenjer
+        barrel(bcx - 32, bcy + 4, 1); barrel(bcx - 20, bcy + 10, 1); barrel(bcx - 26, bcy - 6, 0.9);
+        ctx.fillStyle = '#2b2b2b'; ctx.fillRect(dx - 15, dy - 17, 4, 6);
+        ctx.fillStyle = 'rgba(255,200,90,.9)'; ctx.fillRect(dx - 14, dy - 16, 2, 4);
+      } else if (k === 'uljara') {
+        // kameni žrvanj (mlinski kamen) lijevo, okreće se dok radi
+        const mx = bcx - 36, my = bcy + 4;
+        ctx.fillStyle = '#8f8a80'; ctx.beginPath(); ctx.ellipse(mx, my + 2, 15, 6, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#a7a297'; ctx.beginPath(); ctx.ellipse(mx, my - 1, 15, 6, 0, 0, Math.PI * 2); ctx.fill();
+        const a = busy ? t / 900 : 0.6;
+        ctx.save(); ctx.translate(mx, my - 2); ctx.fillStyle = '#c8c3b8'; ctx.strokeStyle = '#6f6a60'; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.ellipse(Math.cos(a) * 6, -8 + Math.sin(a) * 1.5, 5, 9, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.strokeStyle = '#6b4a2c'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-Math.cos(a) * 12, -6 - Math.sin(a) * 3); ctx.lineTo(Math.cos(a) * 12, -10 + Math.sin(a) * 3); ctx.stroke(); ctx.restore();
+        // amfora
+        ctx.fillStyle = '#b5683e'; ctx.beginPath(); ctx.ellipse(bcx + 30, bcy + 4, 5, 8, 0, 0, Math.PI * 2); ctx.fill(); ctx.fillRect(bcx + 28, bcy - 8, 4, 6);
+      } else if (k === 'tkalja') {
+        // klupka vune ispred
+        for (const [ox, oy, c] of [[24, 24, '#e64b6b'], [32, 20, '#3fa7d6'], [27, 17, '#f5c542']]) { ctx.fillStyle = c; ctx.beginPath(); ctx.arc(bcx + ox, bcy + oy - 4, 5, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = 'rgba(255,255,255,.45)'; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.arc(bcx + ox, bcy + oy - 4, 3, 0.3, 2.6); ctx.stroke(); }
+        { // konop s tkaninama ispred lijevo
+          const x0 = bcx - 56, y0 = bcy - 18, x1 = bcx - 22, y1 = bcy + 2;
+          ctx.fillStyle = '#7a5532'; ctx.fillRect(x0 - 1, y0, 2.5, 30); ctx.fillRect(x1 - 1, y1, 2.5, 26);
+          ctx.strokeStyle = '#eee'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x0, y0 + 2); ctx.quadraticCurveTo((x0 + x1) / 2, (y0 + y1) / 2 + 8, x1, y1 + 2); ctx.stroke();
+          const cols = ['#e64b6b', '#3fa7d6', '#f5c542', '#62b357'];
+          for (let i = 0; i < 4; i++) { const u = (i + 0.7) / 4.6, px = x0 + (x1 - x0) * u, py = y0 + 2 + (y1 - y0) * u + Math.sin(u * Math.PI) * 6, fl = Math.sin(t / 500 + i) * 1.5; ctx.fillStyle = cols[i]; ctx.beginPath(); ctx.moveTo(px - 4, py); ctx.lineTo(px + 4, py); ctx.lineTo(px + 4 + fl, py + 12); ctx.lineTo(px - 4 + fl, py + 12); ctx.fill(); }
+        }
+      }
+      if (busy && k !== 'mlin' && k !== 'pekara') {
         // dim iz dimnjaka dok radi
         for (let i = 0; i < 3; i++) { const p = ((t / 1600) + i / 3) % 1; ctx.fillStyle = `rgba(240,240,240,${0.55 * (1 - p)})`; ctx.beginPath(); ctx.arc(g.apex[0] + 8 + p * 6, g.apex[1] - 4 - p * 22, 4 + p * 5, 0, Math.PI * 2); ctx.fill(); }
       }

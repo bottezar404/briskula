@@ -289,8 +289,8 @@ F.setWeather('oblak'); // vrijeme (kiša, sunce) se posebno provjerava
 {
   const t = 1e12, d = '2026-12-10';
   const f = F.newFarm(t); f.lv = 10; f.xp = F.xpAt(10); f.c = 100000; F.tick(f, t);
-  assert.strictEqual(Math.max(...Object.values(F.RECIPES).map(r => r.m)), 30, 'najduža prerada 30 min');
-  assert(F.RECIPES.brasno.m <= 2 && F.RECIPES.vino.m <= 23, 'radionice su brže: ' + F.RECIPES.brasno.m + '/' + F.RECIPES.vino.m);
+  assert.strictEqual(Math.max(...Object.values(F.RECIPES).map(r => r.m)), Math.round(30 * F.SLOW), 'najduža prerada 30 min × 1,35 (v2.35)');
+  assert(F.RECIPES.brasno.m <= 3 && F.RECIPES.vino.m <= 31, 'radionice: ' + F.RECIPES.brasno.m + '/' + F.RECIPES.vino.m);
   const sp = F.freeSpot(f, 2, 2); assert(F.act(f, { type: 'build', b: 'mlin', x: sp[0], y: sp[1] }, t).ok);
   assert.strictEqual(F.bLv(f.bld.mlin), 1); assert.strictEqual(F.qMaxOf(f.bld.mlin), F.QMAX);
   // razina 2: majstor gradi 5 min, onda je mlin brži
@@ -298,10 +298,10 @@ F.setWeather('oblak'); // vrijeme (kiša, sunce) se posebno provjerava
   assert(r.ok, r.err); assert.strictEqual(f.c, c0 - F.bUpCost('mlin', 2));
   assert(/zauzet/.test(F.act(f, { type: 'up', k: 'z' }, t).err), 'jedan majstor, jedna gradnja');
   assert(/već gradi/.test(F.act(f, { type: 'up', k: 'b:mlin' }, t).err));
-  F.tick(f, t + 4 * MIN); assert.strictEqual(F.bLv(f.bld.mlin), 1, 'još se gradi');
-  F.tick(f, t + 5 * MIN); assert.strictEqual(F.bLv(f.bld.mlin), 2); assert(!F.upsOf(f).length); assert.strictEqual(f.upd[0].k, 'b:mlin');
+  F.tick(f, t + (F.B_UPTIME[2] - 1) * MIN); assert.strictEqual(F.bLv(f.bld.mlin), 1, 'još se gradi');
+  F.tick(f, t + F.B_UPTIME[2] * MIN); assert.strictEqual(F.bLv(f.bld.mlin), 2); assert(!F.upsOf(f).length); assert.strictEqual(f.upd[0].k, 'b:mlin');
   f.inv = { psenica: 30 };
-  const t2 = t + 10 * MIN; assert(F.act(f, { type: 'make', r: 'brasno' }, t2).ok);
+  const t2 = t + 12 * MIN; assert(F.act(f, { type: 'make', r: 'brasno' }, t2).ok);
   assert.strictEqual(f.bld.mlin.q[0].e, t2 + Math.round(F.RECIPES.brasno.m * MIN * 0.85));
   // kamena kuća dopušta samo razinu 2
   assert(/veća kuća/.test(F.act(f, { type: 'up', k: 'b:mlin' }, t2).err));
@@ -315,7 +315,7 @@ F.setWeather('oblak'); // vrijeme (kiša, sunce) se posebno provjerava
   assert.deepStrictEqual(f.pos.s, ss); assert(!F.fits(f, ss[0], ss[1], 1, 1), 'skladište zauzima mjesto');
   assert(F.act(f, { type: 'majstor' }, T).ok); assert.strictEqual(F.builders(f), 2);
   assert(F.act(f, { type: 'up', k: 'z' }, T).ok, 'drugi majstor gradi zid');
-  F.tick(f, T + 2 * MIN); assert.strictEqual(f.skl, 1); assert.strictEqual(f.cap, cap0 + F.SKL[1].cap); assert.strictEqual(f.zid, 1);
+  F.tick(f, T + Math.max(F.SKL[1].m, F.ZID[1].m) * MIN); assert.strictEqual(f.skl, 1); assert.strictEqual(f.cap, cap0 + F.SKL[1].cap); assert.strictEqual(f.zid, 1);
   assert(F.act(f, { type: 'move', what: 's', i: 0, x: ss[0], y: ss[1] }, T).ok);
   F.migrate(f); assert.strictEqual(f.cap, cap0 + F.SKL[1].cap, 'migrate ne mijenja');
   // zid: zaustavi nepodopštinu bez odmora
@@ -339,8 +339,9 @@ F.setWeather('oblak'); // vrijeme (kiša, sunce) se posebno provjerava
   assert(/početnik/.test(F.raid(nov, 3, a, 1, 'Ana', 'vrane', t, d).err), 'početnici su zaštićeni');
   assert(/razini/.test(F.raid(a, 1, mk(4), 2, 'B', 'vrane', t, d).err), 'napadač treba razinu 5');
   const c0 = a.c, r = F.raid(v, 2, a, 1, 'Ana', 'vrane', t, d, () => 0.5);
-  assert(r.ok && !r.blocked && r.n === 2, 'vrane unište 2 polja'); assert.strictEqual(a.c, c0 - F.RAIDS.vrane.c);
-  assert.strictEqual(v.plots.filter(p => F.plotState(p, t) === 'ruin').length, 2);
+  assert(r.ok && !r.blocked && r.n === F.RAIDS.vrane.kill, 'vrane unište 5 polja'); assert.strictEqual(a.c, c0 - F.RAIDS.vrane.c);
+  assert.strictEqual(v.plots.filter(p => F.plotState(p, t) === 'ruin').length, F.RAIDS.vrane.kill);
+  assert(a.box.some(b => b.it === 'psenica' && b.n >= 1), 'plijen u darovima napadača'); assert(r.txt && r.lootTxt);
   assert(/već/.test(F.raid(v, 2, a, 1, 'Ana', 'vepar', t, d).err), 'jednom po susjedu na dan');
   assert(/oporavlja/.test(F.raid(v, 2, mk(10), 5, 'C', 'vrane', t + 1000, d).err), 'zaštita nakon napada');
   // uređivanje uništenog polja i sadnja
@@ -367,6 +368,18 @@ F.setWeather('oblak'); // vrijeme (kiša, sunce) se posebno provjerava
   const z = mk(10); let ok = 0;
   for (let i = 0; i < 5; i++) if (F.raid(mk(6), 100 + i, z, 99, 'Z', 'vrane', t, d, () => 0.5).ok) ok++;
   assert.strictEqual(ok, F.RAID.perDay);
+  // v2.35: nove i jače nepodopštine
+  { const at = mk(14), vv = mk(9); vv.inv = { jaje: 10, mlijeko: 6, psenica: 30 }; vv.pens = [{ k: 'kokos', t: t - 1000 }, { k: 'koza', t: t - 1000 }];
+    const rl = F.raid(vv, 20, at, 21, 'L', 'lisica', t, d, () => 0.5); assert(rl.ok && !rl.blocked);
+    const stolen = Object.values(rl.lost).reduce((x, y) => x + y, 0); assert(stolen >= 1 && stolen <= F.RAIDS.lisica.steal, 'lisica krade');
+    assert(at.box.some(b => b.f.includes('Lisica')), 'ukradeno ide napadaču');
+    vv.hit = null; const rv = F.raid(vv, 20, mk(14), 22, 'V', 'vepar', t + 3 * F.H, d, () => 0.5); assert(rv.ok && rv.run >= 1 && vv.pens.some(pn => pn.t === 0), 'vepar rastjera životinje');
+    const vs = mk(12); const rs = F.raid(vs, 23, mk(14), 24, 'S', 'skakavci', t, d, () => 0.5); assert.strictEqual(rs.n, vs.plots.length, 'skakavci pojedu sve');
+    assert(/razini 11/.test(F.raid(mk(12), 25, mk(9), 26, 'X', 'skakavci', t, d).err));
+    const vt = mk(9); vt.inv = { psenica: 40, mrkva: 20 }; const n0 = F.invCount(vt); const rt = F.raid(vt, 27, mk(14), 28, 'T', 'stakori', t, d, () => 0.5);
+    assert(rt.ok && F.invCount(vt) < n0 && n0 - F.invCount(vt) <= F.RAIDS.stakori.max, 'štakori pojedu dio');
+    const vg = mk(9); vg.inv = { jaje: 5 }; vg.pos.d.push(['guska', 0, 0]); assert(F.raid(vg, 29, mk(14), 30, 'G', 'lisica', t, d, () => 0.1).blocked, 'guska otjera lisicu');
+  }
   console.log('stancija: nepodopštine, zaštita i popravci ok');
 }
 

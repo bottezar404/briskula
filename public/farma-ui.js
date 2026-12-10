@@ -339,7 +339,7 @@
       if (o.w === 'p') {
         const p = F0.plots[o.i], st = F.plotState(p, t);
         if (st === 'empty') return '🟫 Prazno polje';
-        if (st === 'ruin') return `${p.r === 'v' ? '🐗' : p.r === 't' ? '🧊' : '🐦'} <b>Uništeno polje</b> · dodirni da ga urediš`;
+        if (st === 'ruin') return `${p.r === 'v' ? '🐗' : p.r === 't' ? '🧊' : p.r === 's' ? '🦗' : p.r === 'o' ? '⛈️' : '🐦'} <b>Uništeno polje</b> · dodirni da ga urediš`;
         const I0 = I[p.c] || { e: '🌱', n: p.c };
         return `${I0.e} <b>${esc(I0.n)}</b> · ` + (st === 'grow' ? `⏱ još ${left(F.readyAt(p))}${p.w ? ' 💧' : ''}${p.g ? ' 🧪' : ''}` : st === 'ready' ? '✨ zrelo' : '🥀 uvenulo');
       }
@@ -502,6 +502,7 @@
     function logLine(e) {
       const R = F.RAIDS[e.x];
       if (e.a === 'h') return e.k ? `🧊 Tuča je uništila ${e.k} ${e.k === 1 ? 'polje' : e.k < 5 ? 'polja' : 'polja'}` : '🥅 Mreža je obranila usjeve od tuče';
+      if (e.a === 'x' && R && e.d) return `${R.e} <b>${esc(e.n)}</b> ti je poslao/la: ${R.n.toLowerCase()} (${esc(e.d)})`;
       if (e.a === 'x' && R) return `${R.e} <b>${esc(e.n)}</b> ti je poslao/la: ${R.n.toLowerCase()} (${e.b ? 'pokvarena ' + esc(F.BUILDINGS[e.b] ? F.BUILDINGS[e.b].n : '') : `uništeno ${e.k} ${e.k === 1 ? 'polje' : 'polja'}`})`;
       if (e.a === 's' && R) return `🛡️ <b>${esc(e.n)}</b> je poslao/la ${R.n.toLowerCase()}, ali seoska straža je to otjerala`;
       if (e.a === 'z' && R) return `🧱 <b>${esc(e.n)}</b> je poslao/la ${R.n.toLowerCase()}, ali obrambeni zid je to zaustavio`;
@@ -612,9 +613,9 @@
       const rows = Object.keys(F.RAIDS).map(k => {
         const R = F.RAIDS[k], gk = Object.keys(F.DECOS).find(g => F.DECOS[g].g === k), G = F.DECOS[gk], has = deco.some(d => d[0] === gk) && F.guardReady(V, gk, nowS());
         const lock = f.lv < R.lv, poor = f.c < R.c;
-        return `<button class="fm-opt" data-raid="${k}" ${why || lock || poor ? 'disabled' : ''}><span class="fm-oe">${R.e}</span><span class="fm-ot"><b>${R.n}</b><small>${lock ? '🔒 razina ' + R.lv : `${R.txt}${R.kill ? ` (do ${R.kill} polja)` : ''}${has ? ` · ${G.e} susjed ima ${G.n.toLowerCase()}!` : ''}`}</small></span><span class="fm-oc">${R.c} 🪙</span></button>`;
+        return `<button class="fm-opt" data-raid="${k}" ${why || lock || poor ? 'disabled' : ''}><span class="fm-oe">${R.e}</span><span class="fm-ot"><b>${R.n}</b><small>${lock ? '🔒 razina ' + R.lv : `${R.txt}${R.kill ? ` (do ${R.kill} polja)` : R.all ? ` (do ${R.all} polja)` : R.steal ? ` (do ${R.steal} komada)` : ''}${has ? ` · ${G.e} susjed ima ${G.n.toLowerCase()}!` : ''}`}</small></span><span class="fm-oc">${R.c} 🪙</span></button>`;
       }).join('');
-      const list = (why ? `<p class="fm-left">🙅 ${esc(why)}</p>` : '<p class="muted fm-note">Malo zezancije za novčiće. Susjed dobije obavijest tko je to bio. Zaštita (strašilo, pas, gromobran) otjera nepodopštinu u 60 % slučajeva, a novčići su onda bačeni. Nakon obrane se zaštita odmara nekoliko sati.</p>') + (V.zid ? `<p class="fm-left">🧱 Susjed ima obrambeni zid (razina ${V.zid}): sam zaustavi ${Math.round(F.ZID[V.zid].b * 100)} % nepodopština.</p>` : '') + rows
+      const list = (why ? `<p class="fm-left">🙅 ${esc(why)}</p>` : '<p class="muted fm-note">Malo zezancije za novčiće. Susjed dobije obavijest tko je to bio. Zaštita (strašilo, pas, gromobran, guska, kućica za ptice, mačka) otjera nepodopštinu u 60 % slučajeva, a novčići su onda bačeni. Nakon obrane se zaštita odmara nekoliko sati.</p>') + (V.zid ? `<p class="fm-left">🧱 Susjed ima obrambeni zid (razina ${V.zid}): sam zaustavi ${Math.round(F.ZID[V.zid].b * 100)} % nepodopština.</p>` : '') + rows
         + `<p class="muted fm-note">Najviše ${F.RAID.perDay} na dan, jednom po susjedu. Početnici (ispod razine ${F.RAID.minLv}) su zaštićeni.</p>`;
       return `<div class="fm-sbg" data-a="closeSheet"></div><div class="fm-sp"><div class="fm-sph"><b>😈 Nepodopština · ${esc(visit.name)}</b><button class="fm-ib" data-a="closeSheet" aria-label="Zatvori">✕</button></div><div class="fm-spl">${list}</div></div>`;
     }

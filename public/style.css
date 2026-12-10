@@ -1779,6 +1779,7 @@ body.fm-on .chat { z-index: 60; } /* chat i poruke iznad Stancije */
 @keyframes fmTw { 0%, 100% { opacity: .4; transform: scale(.8); } 50% { opacity: 1; transform: scale(1.1); } }
 @keyframes fmShake { 0%, 80%, 100% { transform: rotate(0); } 85% { transform: rotate(-8deg); } 90% { transform: rotate(8deg); } 95% { transform: rotate(-4deg); } }
 @keyframes fmPulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.06); } }
+.fm-sp.fm-keep { animation: none; }
 @keyframes fmUp { from { transform: translate(-50%, 40px); opacity: 0; } to { transform: translate(-50%, 0); opacity: 1; } }
 @keyframes fmFly { 0% { opacity: 0; transform: translate(-50%, -30%) scale(.8); } 15% { opacity: 1; transform: translate(-50%, -60%) scale(1.1); } 100% { opacity: 0; transform: translate(-50%, -260%) scale(1); } }
 @media (min-width: 900px) {
@@ -1869,6 +1870,7 @@ button.fm-job { border: 0; padding: 0; cursor: pointer; font: inherit; font-size
 .fm-seedr .fm-opt { margin-bottom: 0; width: 100%; }
 .fm-qty { display: flex; align-items: center; gap: 6px; justify-content: flex-end; padding: 3px 4px 0; }
 .fm-qty button { min-width: 44px; padding: 4px 10px; }
+.fm-qty .fm-sl { flex: 1; min-width: 0; height: 28px; accent-color: #3f7a1e; cursor: pointer; touch-action: pan-x; }
 .fm-qty b { min-width: 28px; text-align: center; font-size: 17px; }
 .fm-qty.on b { color: #3f7a1e; }
 .fm-plsel { position: sticky; bottom: 0; width: 100%; margin-top: 8px; box-shadow: 0 -6px 14px rgba(246,236,212,.9); }

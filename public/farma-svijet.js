@@ -198,7 +198,7 @@
       } else {
         ctx.fillStyle = tr.k === 'maslina' ? '#6e5a44' : '#6b4a2c';
         ctx.beginPath(); ctx.moveTo(cx - 3, cy + 2); ctx.quadraticCurveTo(cx - 5, cy - 14, cx - 1, cy - 24); ctx.lineTo(cx + 3, cy - 24); ctx.quadraticCurveTo(cx + 1, cy - 12, cx + 4, cy + 2); ctx.fill();
-        const col = tr.k === 'maslina' ? ['#8b9b62', '#a4b27c'] : tr.k === 'limun' ? ['#3f7a35', '#5b9a46'] : ['#356f31', '#4f8c3e'];
+        const col = { maslina: ['#8b9b62', '#a4b27c'], limun: ['#3f7a35', '#5b9a46'], breskva: ['#4c7f36', '#6f9f4b'], tresnja: ['#2f6a35', '#4f8f47'], jabuka: ['#3a7a2e', '#5ba347'], kruska: ['#56802e', '#78a24a'] }[tr.k] || ['#356f31', '#4f8c3e'];
         const blobs = tr.k === 'maslina' ? [[-10, -30, 11], [8, -32, 12], [0, -40, 11], [-3, -27, 10]] : [[-9, -32, 12], [9, -32, 12], [0, -42, 13], [0, -28, 11]];
         for (const [ox, oy, r] of blobs) { ctx.fillStyle = col[0]; ctx.beginPath(); ctx.arc(cx + ox + sway, cy + oy, r, 0, Math.PI * 2); ctx.fill(); }
         for (const [ox, oy, r] of blobs) { ctx.fillStyle = col[1]; ctx.beginPath(); ctx.arc(cx + ox - 3 + sway, cy + oy - 3, r * 0.5, 0, Math.PI * 2); ctx.fill(); }
@@ -273,6 +273,11 @@
       konoba: { f: [0, 0, 2, 2], wall: ['#a8977a', '#8c7b60'], roof: ['#6e4229', '#55311d'], h: 20, rh: 8 },              // niska tamna kamena, plosnat krov, bačve
       uljara:  { f: [0.25, 0, 1.75, 2], wall: ['#e6dec8', '#cbc1a7'], roof: ['#7f8c48', '#636e35'], h: 28, rh: 15 },      // maslinasto zeleni krov, kameni žrvanj
       tkalja: { f: [0.1, 0.1, 1.8, 1.8], wall: ['#f4d4da', '#dbb3bb'], roof: ['#8e5cad', '#704392'], h: 32, rh: 22 },     // ružičasta s ljubičastim krovom, tkanine na konopu
+      // v2.26: nove radionice za više razine
+      slasticarna: { f: [0.15, 0.15, 1.7, 1.7], wall: ['#d9f2e6', '#b5dcc8'], roof: ['#f08aa8', '#d0678a'], h: 26, rh: 16 }, // metvica i ružičasti krov
+      kuzina: { f: [0, 0, 2, 2], wall: ['#f5e2b0', '#dcc48c'], roof: ['#b0402c', '#8e2f1f'], h: 24, rh: 18 },             // žuta s tamnocrvenim krovom
+      pecara: { f: [0.2, 0.2, 1.6, 1.6], wall: ['#bdb6a8', '#9f9789'], roof: ['#b87333', '#955a24'], h: 34, rh: 10 },      // kamena s bakrenim krovom
+      sapunara: { f: [0.1, 0.1, 1.8, 1.8], wall: ['#e7e3f7', '#c9c2e6'], roof: ['#4aa3a0', '#357f7d'], h: 28, rh: 18 },    // lavanda zidovi, tirkizni krov
     };
     function barrel(x, y, s) {
       ctx.fillStyle = '#8a5530'; ctx.beginPath(); ctx.ellipse(x, y, 6 * s, 8 * s, 0, 0, Math.PI * 2); ctx.fill();
@@ -358,6 +363,26 @@
           const cols = ['#e64b6b', '#3fa7d6', '#f5c542', '#62b357'];
           for (let i = 0; i < 4; i++) { const u = (i + 0.7) / 4.6, px = x0 + (x1 - x0) * u, py = y0 + 2 + (y1 - y0) * u + Math.sin(u * Math.PI) * 6, fl = Math.sin(t / 500 + i) * 1.5; ctx.fillStyle = cols[i]; ctx.beginPath(); ctx.moveTo(px - 4, py); ctx.lineTo(px + 4, py); ctx.lineTo(px + 4 + fl, py + 12); ctx.lineTo(px - 4 + fl, py + 12); ctx.fill(); }
         }
+      }
+      if (k === 'pecara') {
+        // bakreni kotao za pečenje rakije, lijevo
+        const px = bcx - 34, py = bcy + 6;
+        ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.beginPath(); ctx.ellipse(px, py + 2, 12, 5, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#c47a3a'; ctx.beginPath(); ctx.ellipse(px, py - 8, 10, 10, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#e09a55'; ctx.beginPath(); ctx.ellipse(px - 3, py - 11, 3.5, 4, -0.4, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#a5612b'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(px, py - 18); ctx.quadraticCurveTo(px + 4, py - 28, px + 16, py - 20); ctx.stroke();
+        if (busy) ctx.fillStyle = `rgba(255,${130 + Math.round(Math.sin(t / 150) * 30)},40,.9)`, ctx.fillRect(px - 6, py - 1, 12, 3);
+      } else if (k === 'sapunara') {
+        // složeni sapuni, desno naprijed
+        for (const [ox, oy, c] of [[24, 20, '#b9a6e3'], [32, 16, '#9fd6c8'], [28, 12, '#f2e3a0']]) { ctx.fillStyle = c; ctx.fillRect(bcx + ox - 5, bcy + oy - 4, 10, 5); ctx.fillStyle = 'rgba(255,255,255,.4)'; ctx.fillRect(bcx + ox - 5, bcy + oy - 4, 10, 1.5); }
+      } else if (k === 'slasticarna') {
+        // tenda na pruge iznad vrata
+        for (let i = 0; i < 4; i++) { ctx.fillStyle = i % 2 ? '#fff' : '#f08aa8'; ctx.beginPath(); ctx.moveTo(dx - 10 + i * 5, dy - 20 + i * -2.5 + 5); ctx.lineTo(dx - 5 + i * 5, dy - 22.5 + i * -2.5 + 5); ctx.lineTo(dx - 5 + i * 5, dy - 16.5 + i * -2.5 + 5); ctx.lineTo(dx - 10 + i * 5, dy - 14 + i * -2.5 + 5); ctx.fill(); }
+      } else if (k === 'kuzina') {
+        // stol s loncem ispred
+        ctx.fillStyle = '#7a5532'; ctx.fillRect(bcx - 38, bcy + 2, 18, 3); ctx.fillRect(bcx - 36, bcy + 5, 2, 7); ctx.fillRect(bcx - 24, bcy + 5, 2, 7);
+        ctx.fillStyle = '#3d3d3d'; ctx.beginPath(); ctx.ellipse(bcx - 29, bcy - 2, 6, 5, 0, 0, Math.PI * 2); ctx.fill();
+        if (busy) for (let i = 0; i < 2; i++) { const p = ((t / 1400) + i / 2) % 1; ctx.fillStyle = `rgba(245,245,245,${0.5 * (1 - p)})`; ctx.beginPath(); ctx.arc(bcx - 29 + p * 4, bcy - 8 - p * 14, 2.5 + p * 3, 0, Math.PI * 2); ctx.fill(); }
       }
       if (busy && k !== 'mlin' && k !== 'pekara') {
         // dim iz dimnjaka dok radi
@@ -457,7 +482,7 @@
         if (Math.sin(t / 500) > 0.6) ctx.drawImage(emo('⚡'), cx + 2, cy - 60, 12, 12);
       } else {
         const D = F.DECOS[k]; if (!D) return;
-        const s = k === 'palma' ? 52 : 30;
+        const s = k === 'palma' ? 52 : k === 'kapelica' || k === 'kazun' ? 46 : k === 'traktor' || k === 'suncobran' ? 38 : 30;
         shadow(cx, cy, s / 3);
         if (k === 'fenjer') { const gl = ctx.createRadialGradient(cx, cy - 14, 2, cx, cy - 14, 26); gl.addColorStop(0, 'rgba(255,210,120,.5)'); gl.addColorStop(1, 'rgba(255,210,120,0)'); ctx.fillStyle = gl; ctx.beginPath(); ctx.arc(cx, cy - 14, 26, 0, Math.PI * 2); ctx.fill(); }
         ctx.drawImage(emo(D.e), cx - s / 2, cy - s + 4, s, s);

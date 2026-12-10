@@ -1727,6 +1727,10 @@ body.fm-on .chat { z-index: 60; } /* chat i poruke iznad Stancije */
 .fm-oneed span.have { background: #dcefc4; }
 .fm-oneed i { font-style: normal; font-size: 24px; }
 .fm-oneed small { font-size: 12px; font-weight: 700; }
+.fm-oneed em { font-style: normal; font-size: 10px; line-height: 1.1; max-width: 68px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; opacity: .75; }
+.fm-ord.fm-oslot { display: flex; align-items: center; gap: 10px; border: 2px dashed #c9b27a; background: #fbf3df; }
+.fm-oslot div { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.fm-oslot small { font-size: 12px; opacity: .8; }
 .fm-or { font-size: 14px; }
 /* susjedi */
 .fm-nb { display: flex; flex-direction: column; gap: 6px; }

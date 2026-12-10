@@ -111,6 +111,48 @@ F.setWeather('oblak'); // vrijeme (kiša, sunce) se posebno provjerava
   const os = F.objects(old); for (const a of os) for (const b of os) if (a !== b) assert(!(a.x < b.x + b.sw && b.x < a.x + a.sw && a.y < b.y + b.sh && b.y < a.y + a.sh), 'bez preklapanja');
   console.log('stancija: spremište, razine, štala, voćnjak, radionice, narudžbe, karta ok');
 }
+{ // v2.26: sadržaj za više razine i dodatna mjesta za narudžbe
+  const t = 1e12;
+  // katalog je ispravan: svaki recept ima radionicu, sastojke iz spremišta i otključava se nakon radionice i sastojaka
+  const lvOf = it => F.CROPS[it] ? F.CROPS[it].lv : (Object.values(F.TREES).find(T => T.it === it) || Object.values(F.ANIMALS).find(A => A.it === it) || {}).lv || (F.RECIPES[it] && F.RECIPES[it].lv);
+  for (const k in F.RECIPES) {
+    const R = F.RECIPES[k]; assert(F.ITEMS[k] && F.BUILDINGS[R.b], k);
+    assert(R.lv >= F.BUILDINGS[R.b].lv, k + ' prije radionice');
+    for (const it in R.in) { assert(F.ITEMS[it], k + ': ' + it); assert(lvOf(it) <= R.lv, `${k}: ${it} se otključava kasnije`); }
+  }
+  for (const k in F.TREES) assert(F.ITEMS[F.TREES[k].it], k);
+  for (const k in F.ANIMALS) { assert(F.ITEMS[F.ANIMALS[k].it], k); for (const it in F.ANIMALS[k].f || {}) assert(F.CROPS[it] && F.CROPS[it].lv <= F.ANIMALS[k].lv, k + ' hrana'); }
+  for (const k in F.CROPS) assert(F.ITEMS[k], k);
+  // nešto novo se otključava i na višim razinama
+  const unl = L => [F.CROPS, F.TREES, F.ANIMALS, F.BUILDINGS, F.RECIPES, F.DECOS].reduce((a, o) => a + Object.values(o).filter(x => x.lv === L).length, 0);
+  for (let L = 13; L <= 27; L++) assert(unl(L) > 0 || unl(L - 1) > 0, 'razina ' + L + ' nešto donosi');
+  assert(F.producible(25).includes('ajvar') && !F.producible(21).includes('ajvar'), 'narudžbe traže nove stvari tek kad ih možeš napraviti');
+  // dodatna mjesta za narudžbe (za novčiće Stancije)
+  const f = F.newFarm(t); F.tick(f, t);
+  assert.strictEqual(f.ord.length, F.ORDERS);
+  assert(/razini 8/.test(F.act(f, { type: 'orderSlot' }, t).err), 'zaključano');
+  f.lv = 8; f.c = 1000;
+  assert(F.act(f, { type: 'orderSlot' }, t).err, 'premalo novčića');
+  f.c = 7000;
+  assert(F.act(f, { type: 'orderSlot' }, t).ok); assert.strictEqual(f.c, 5500); assert.strictEqual(f.os, 1);
+  F.tick(f, t); assert.strictEqual(f.ord.length, F.ORDERS + 1); assert(f.ord[F.ORDERS].need, 'nova narudžba odmah stiže');
+  assert(/razini 15/.test(F.act(f, { type: 'orderSlot' }, t).err));
+  f.lv = 15; assert(F.act(f, { type: 'orderSlot' }, t).ok); assert.strictEqual(f.c, 500);
+  F.tick(f, t); assert.strictEqual(f.ord.length, F.ORDERS + 2);
+  assert(F.act(f, { type: 'orderSlot' }, t).err, 'najviše 5');
+  // nove zgrade se grade i rade (kužina: maneštra)
+  const g = F.newFarm(t); g.lv = 16; g.c = 10000; g.inv = { krumpir: 3, kukuruz: 2, patlidzan: 2 };
+  const sp = F.freeSpot(g, 2, 2); assert(F.act(g, { type: 'build', b: 'kuzina', x: sp[0], y: sp[1] }, t).ok);
+  assert(F.act(g, { type: 'make', r: 'manestra' }, t).ok);
+  assert(F.act(g, { type: 'takeOut', b: 'kuzina' }, t + F.RECIPES.manestra.m * MIN).ok); assert.strictEqual(g.inv.manestra, 1);
+  console.log('stancija: sadržaj za više razine i dodatna mjesta za narudžbe ok');
+}
+{ // kiša pomaže rijetkoj divljači i ribama (prije se uspoređivalo krivo pa nije radilo)
+  const t = 1e12, avg = k => { F.setWeather(k); let s = 0; for (let i = 0; i < 4000; i++) { const p = F.newFarm(t); p.lv = 3; F.act(p, { type: 'cast' }, t, Math.random); s += p.fh.l >= 2 ? 1 : 0; } return s / 4000; };
+  const dry = avg('sunce'), wet = avg('kisa'); F.setWeather('oblak');
+  assert(wet > dry + 0.03, `kiša: ${wet} > ${dry}`);
+  console.log('stancija: kiša i rijetke ribe ok');
+}
 { // susjedi: zalijevanje i darovi
   const t = 1e12;
   const a = F.newFarm(t), b = F.newFarm(t);

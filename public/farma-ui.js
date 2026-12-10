@@ -177,6 +177,15 @@
       const rows = Object.keys(F.WEATHER).map(k => { const W = F.WEATHER[k]; return `<div class="fm-opt${k === now ? ' on' : ''}"><span class="fm-oe">${W.e}</span><span class="fm-ot"><b>${W.n}${k === now ? ' · sada' : ''}</b><small>${W_INFO[k] || W.d}</small></span></div>`; }).join('');
       return `<div class="fm-sbg" data-a="closeSheet"></div><div class="fm-sp"><div class="fm-sph"><b>${F.WEATHER[now].e} Vrijeme: ${F.WEATHER[now].n}</b><button class="fm-ib" data-a="closeSheet" aria-label="Zatvori">✕</button></div><div class="fm-spl">${rows}<p class="muted fm-note">Vrijeme je isto za sve igrače i mijenja se nasumično, svakih pola sata do nekoliko sati.</p></div></div>`;
     }
+    // ⭐ nova razina: nagrada i sve što se otključalo (prijedlog #42)
+    function lvUpSheet() {
+      const ls = []; for (let L = sheet.from + 1; L <= sheet.to; L++) ls.push(L);
+      const item = x => `<div class="fm-opt"><span class="fm-oe">${x.e}</span><span class="fm-ot"><b>${esc(x.n)}</b>${x.s ? `<small>${esc(x.s)}</small>` : ''}</span></div>`;
+      const body = ls.map(L => { const u = F.unlocksAt(L);
+        return `${ls.length > 1 ? `<h4 class="fm-th">⭐ Razina ${L}</h4>` : ''}<div class="fm-lvr">${u.reward.map(x => `<span>${x.e} <b>${esc(x.n)}</b></span>`).join('')}</div>`
+          + (u.open.length ? `<p class="muted fm-note">🔓 Otključano:</p><div class="fm-lvo">${u.open.map(item).join('')}</div>` : '<p class="muted fm-note">Na ovoj razini nema ništa novo za otključati, ali nagrada je tvoja!</p>'); }).join('');
+      return `<div class="fm-sbg" data-a="closeSheet"></div><div class="fm-sp fm-lvup"><div class="fm-sph"><b>🎉 Nova razina ${sheet.to}!</b><button class="fm-ib" data-a="closeSheet" aria-label="Zatvori">✕</button></div><div class="fm-spl">${body}<button class="fm-ctb" data-a="closeSheet">Super!</button></div></div>`;
+    }
     // list za slaganje ponude
     function tradeSheet() {
       const T = sheet, tab = T.tab || 'give', bag = tab === 'give' ? T.give : T.want;
@@ -348,6 +357,7 @@
       if (sheet.k === 'fish') return fishSheet();
       if (sheet.k === 'trade') return tradeSheet();
       if (sheet.k === 'weather') return weatherSheet();
+      if (sheet.k === 'lvup') return lvUpSheet();
       const L = f.lv;
       const row = (data, e, n, lv, sub, cost, on, off) => `<button class="fm-opt${on ? ' on' : ''}" ${data} ${lv > L || off ? 'disabled' : ''}><span class="fm-oe">${e}</span><span class="fm-ot"><b>${n}</b><small>${lv > L ? '🔒 razina ' + lv : sub}</small></span>${cost != null ? `<span class="fm-oc">${num(cost)} 🪙</span>` : ''}</button>`;
       const moveBtns = (o, rm) => `<div class="fm-row"><button class="ghost" data-a="move" style="flex:1">✋ Premjesti</button>${rm ? `<button class="ghost" data-a="remove" style="flex:1">🗑 ${rm}</button>` : ''}</div>`;
@@ -698,7 +708,7 @@
     function msg(m) {
       if (closed) return;
       if (m.type === 'farma') {
-        const first = !f, pw = f && f.wild, phx = f && f.hx;
+        const first = !f, pw = f && f.wild, phx = f && f.hx, plv = f && f.lv;
         f = m.f; off = m.now - Date.now();
         // nova divlja životinja na imanju
         if (!first && f.wild && (!pw || pw.t !== f.wild.t)) { const W = F.WILD[f.wild.k]; opts.toast(`${W.e} Na imanju se pojavio/la: ${W.n}! Brzo, dodirni je.`); if (opts.sound) { opts.beep(1200, 0.05); setTimeout(() => opts.beep(1500, 0.05), 90); } }
@@ -708,7 +718,11 @@
         if (m.err && Date.now() - busy < 5000) opts.toast(m.err);
         if (m.msg) opts.toast(m.msg);
         if (m.note) opts.toast(m.note);
-        if (m.lvUp) { fx('⭐ Razina ' + f.lv + '!'); if (opts.sound) { opts.beep(660, 0.1); setTimeout(() => opts.beep(990, 0.15), 120); } }
+        if (!first && plv && f.lv > plv) {
+          fx('⭐ Razina ' + f.lv + '!'); if (opts.sound) { opts.beep(660, 0.1); setTimeout(() => opts.beep(990, 0.15), 120); }
+          // prozor s nagradom i popisom otključanog; ne prekida hvatanje, pecanje ni razmjenu
+          if (!sheet || !['catch', 'fish', 'trade'].includes(sheet.k)) { sheet = { k: 'lvup', from: sheet && sheet.k === 'lvup' ? sheet.from : plv, to: f.lv }; if (place) { place = null; world.setMode(null); } }
+        }
         if (first) { opts.send({ type: 'farmaFriends' }); }
         busy = 0;
         render(!first);

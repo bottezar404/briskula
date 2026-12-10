@@ -7,6 +7,7 @@
 // test/version.js provjerava da se broj slaže s package.json.
 (function () {
   const NOTES = [
+  { v: '2.36.1', d: '2026-12-10', t: 'Stancija: u izborniku sjemena vidiš koliko je praznih polja i možeš posaditi više usjeva odjednom.' },
   { v: '2.36.0', d: '2026-12-10', t: 'Stancija: tržnica se zasiti! Što više prodaš iste stvari, to manje plaća, a cijena se s vremenom vrati.' },
   { v: '2.35.1', d: '2026-12-10', t: 'Stancija: i najbrži usjevi (pšenica, mrkva) sad rastu 1 min 20 s umjesto 1 min.' },
   { v: '2.35.0', d: '2026-12-10', t: 'Stancija: sve traje oko 35 % dulje, a nepodopštine su puno jače: lisica, skakavci, štakori i plijen za napadača.' },

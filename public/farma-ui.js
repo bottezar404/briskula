@@ -425,7 +425,12 @@
       let title = '', list = '';
       if (sheet.k === 'seed') {
         title = 'Odaberi sjeme';
-        list = Object.keys(F.CROPS).map(k => { const C = F.CROPS[k]; return row(`data-pick="${k}"`, I[k].e, I[k].n, C.lv, `${fmtDur(C.m)} · urod ${C.y} × ${I[k].p} 🪙 · ${C.xp} ⭐`, C.c, k === seed); }).join('');
+        // v2.36.1 (Ivan): koliko je praznih polja i koliko čega posaditi odjednom
+        const empty = f.plots.filter(p => !p.c && !p.r).length, q = sheet.q || (sheet.q = {}), tot = Object.values(q).reduce((a, b) => a + b, 0), cost = Object.keys(q).reduce((a, k) => a + q[k] * F.CROPS[k].c, 0);
+        list = `<p class="fm-left">🟫 Prazna polja: <b>${empty}</b>${empty ? ` · odabrano <b>${tot}</b>` : ''}</p><p class="muted fm-note">${empty ? 'Dodirni usjev da ga odabereš za sadnju jednim dodirom, ili s − / + složi koliko čega želiš posaditi odjednom.' : 'Nema praznih polja. Dodirni usjev da ga odabereš za sljedeću sadnju.'}</p>`;
+        list += Object.keys(F.CROPS).map(k => { const C = F.CROPS[k], n = q[k] || 0, lock = C.lv > L;
+          return `<div class="fm-seedr">${row(`data-pick="${k}"`, I[k].e, I[k].n, C.lv, `${fmtDur(C.m)} · urod ${C.y} × ${I[k].p} 🪙 · ${C.xp} ⭐`, C.c, k === seed)}${!lock && empty ? `<div class="fm-qty${n ? ' on' : ''}"><button class="small ghost" data-sq="${k}" data-d="-1" ${n ? '' : 'disabled'}>−</button><b>${n}</b><button class="small ghost" data-sq="${k}" data-d="1" ${tot >= empty ? 'disabled' : ''}>+</button><button class="small ghost" data-sq="${k}" data-d="${empty - tot}" ${tot >= empty ? 'disabled' : ''}>Sve</button></div>` : ''}</div>`; }).join('');
+        if (empty) list += `<button class="fm-plsel" data-a="plantSel" ${tot && f.c >= cost ? '' : 'disabled'}>🌱 Posadi odabrano (${tot}) · ${num(cost)} 🪙</button>`;
       } else if (sheet.k === 'shop') {
         title = '🛒 Gradi i sadi';
         const cat = sheet.cat || 'polja';
@@ -741,6 +746,16 @@
       if (d.a === 'expand') { send({ type: 'expand' }); sheet = null; return render(true); }
       if (d.a === 'isle') { send({ type: 'isle' }); sheet = null; return render(true); }
       if (d.a === 'goIsle') { const n = f.i2 || 0; world.lookAt(F.ISLE.x + n / 2, F.ISLE.y + n / 2); sheet = null; return render(true); }
+      if (d.sq && sheet && sheet.k === 'seed') {
+        const q = sheet.q || (sheet.q = {}), empty = f.plots.filter(p => !p.c && !p.r).length, other = Object.keys(q).reduce((a, k) => a + (k === d.sq ? 0 : q[k]), 0);
+        q[d.sq] = Math.max(0, Math.min(empty - other, (q[d.sq] || 0) + +d.d)); if (!q[d.sq]) delete q[d.sq];
+        const sp = wrap.querySelector('.fm-spl'), y = sp ? sp.scrollTop : 0; render(true); const s2 = wrap.querySelector('.fm-spl'); if (s2) s2.scrollTop = y; return;
+      }
+      if (d.a === 'plantSel' && sheet && sheet.k === 'seed') {
+        const q = sheet.q || {}, free = f.plots.map((p, i) => !p.c && !p.r ? i : -1).filter(i => i >= 0);
+        for (const k of Object.keys(q)) { const part = free.splice(0, q[k]); if (part.length) send({ type: 'plant', i: part, c: k }); }
+        sheet = null; return render(true);
+      }
       if (d.pick) { seed = d.pick; try { localStorage.setItem(LS_SEED, seed); } catch { } sheet = null; return render(true); }
       if (d.a === 'remove' && sheet && sheet.o) { const o = sheet.o; send({ type: 'remove', what: o.w, i: o.i }); sheet = null; return; }
       if (d.a === 'clear') { send({ type: 'clear', i: sheet.i }); sheet = null; return; }

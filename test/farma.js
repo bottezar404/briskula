@@ -279,6 +279,12 @@ F.setWeather('oblak'); // vrijeme (kiša, sunce) se posebno provjerava
   const v2 = mk(6); v2.pos.d.push(['strasilo', 0, 0]);
   const b = F.raid(v2, 6, mk(10), 7, 'D', 'vrane', t, d, () => 0.1);
   assert(b.ok && b.blocked && v2.plots.every(p => !p.r)); assert.strictEqual(v2.log[v2.log.length - 1].a, 'b');
+  // v2.31: strašilo se nakon obrane odmara i tada ne štiti; šansa je ispod 100 %
+  assert(v2.gcd.strasilo > t && F.RAID.guard < 1);
+  v2.hit = null; const b2 = F.raid(v2, 6, mk(10), 70, 'F', 'vrane', t + F.H, d, () => 0.1);
+  assert(b2.ok && !b2.blocked, 'odmara se, pa vrane prođu');
+  v2.hit = null; v2.plots.forEach((p, i) => { v2.plots[i] = { c: 'psenica', t: t + 9 * F.H }; });
+  assert(F.raid(v2, 6, mk(10), 71, 'G', 'vrane', t + 9 * F.H, 'd2', () => 0.1).blocked, 'nakon odmora opet štiti');
   // oluja pokvari radionicu: ne radi dok se ne popravi
   const v3 = mk(6); v3.bld.mlin = { q: [{ r: 'brasno', e: t - 1 }] }; v3.pos.b.mlin = [10, 10];
   assert(F.raid(v3, 8, mk(10), 9, 'E', 'oluja', t, d, () => 0.5).ok); assert(v3.bld.mlin.br);
@@ -345,6 +351,9 @@ F.setWeather('oblak'); // vrijeme (kiša, sunce) se posebno provjerava
     assert(F.act(h, { type: 'clear', i: h.plots.findIndex(p => p.r) }, T + 3 * MIN).ok, 'uništeno se čisti');
     const h2 = mk(); h2.pos.d.push(['mreza', 0, 0]); F.tick(h2, T + MIN, () => 0.1);
     assert(!h2.plots.some(p => p.r) && h2.hx.g, 'mreža obrani');
+    assert(h2.gcd.mreza > T, 'mreža se odmara nakon obrane'); assert(!F.guardReady(h2, 'mreza', T + F.H));
+    const h4 = mk(); h4.pos.d.push(['mreza', 0, 0]); h4.gcd = { mreza: T + F.H }; F.tick(h4, T + MIN, () => 0.1);
+    assert(h4.plots.some(p => p.r), 'mreža koja se odmara ne štiti');
     const h3 = F.newFarm(T); F.tick(h3, T + 10 * F.H); assert(!h3.plots.some(p => p.r), 'novo imanje bez tuče unatrag');
     let n = 0, pv = null; for (let x = 1e12; x < 1e12 + 30 * 24 * F.H; x += MIN) { const k = F.weatherAt(x).k; if (k === 'tuca' && pv !== 'tuca') n++; pv = k; }
     assert(n >= 2 && n <= 20, 'tuča je rijetka: ' + n);

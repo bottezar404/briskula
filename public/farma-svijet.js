@@ -602,7 +602,7 @@
       else if (o.w === 'a') drawPen(o, t);
       else if (o.w === 'b') drawBld(o, t);
       else if (o.w === 'h') drawHouse(o, t);
-      else if (o.w === 'd') drawDeco(o, t);
+      else if (o.w === 'd') { drawDeco(o, t); const D = F.DECOS[o.k]; if (D && D.g && farm.gcd && farm.gcd[o.k] > nowFn()) { const [cx, cy] = iso(o.x + 0.5, o.y + 0.5); ctx.globalAlpha = 0.6 + 0.4 * Math.sin(t / 500); ctx.drawImage(emo('💤'), cx + 6, cy - 44, 14, 14); ctx.globalAlpha = 1; } }
       ctx.globalAlpha = 1;
       void flatPass;
     }

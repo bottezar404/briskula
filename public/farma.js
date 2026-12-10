@@ -251,7 +251,11 @@
     const add = Math.floor((now - b.t) / FISHING.regen), n = Math.min(FISHING.max, b.n + add);
     f.bait = n >= FISHING.max ? { n: FISHING.max - 1, t: now } : { n: n - 1, t: b.t + add * FISHING.regen };
   }
-  const RAID = { minLv: 5, perDay: 3, hitDay: 2, shield: 3 * 60 * 60 * 1000, guard: 0.75 };
+  const RAID = { minLv: 5, perDay: 3, hitDay: 2, shield: 3 * 60 * 60 * 1000, guard: 0.6 };
+  // v2.31 (Ivan): zaštita nije zauvijek: radi u GUARD dijelu slučajeva, a kad nešto otjera, odmara se (f.gcd = { ukras: do kad })
+  const GUARD_REST = { strasilo: 8 * H, pas: 8 * H, gromobran: 12 * H, mreza: 24 * H };
+  const guardReady = (f, g, now) => !(f.gcd && f.gcd[g] > now);
+  const guardRest = (f, g, now) => { (f.gcd || (f.gcd = {}))[g] = now + (GUARD_REST[g] || 8 * H); };
   const repairCost = k => Math.round(BUILDINGS[k].c * 0.2);
   const DECO_MAX = 120;
   const LAND = { start: 12, step: 2, max: 24 };
@@ -338,7 +342,7 @@
   const W_KINDS = [['kisa', 0.2], ['sunce', 0.42], ['oblak', 0.22], ['bura', 0.08], ['magla', 0.06], ['tuca', 0.015]], W_RAIN_MAX = 2 * H;
   const W_LEN_MAX = { kisa: W_RAIN_MAX, magla: 2 * H, bura: 3 * H, tuca: 45 * MIN }; // najdulje trajanje
   const GROW_RATE = { kisa: 1.5, bura: 0.85 }; // brzina rasta usjeva po vremenu (ostalo 1)
-  const HAIL = { part: 0.25, max: 4, guard: 0.75 }; // tuča uništi četvrtinu usjeva (najviše 4); mreža je otjera u 3 od 4 slučaja
+  const HAIL = { part: 0.25, max: 4, guard: 0.6 }; // tuča uništi četvrtinu usjeva (najviše 4); mreža je otjera u 60 % slučajeva, pa se odmara
   let fixedW = null; // samo za testove: stalno isto vrijeme
   const hash = n => { let x = (n * 2654435761) >>> 0; x ^= x >>> 15; x = Math.imul(x, 2246822519) >>> 0; x = (x ^ (x >>> 13)) >>> 0; return (x % 100000) / 100000; };
   // v2.25.2: vrijeme traje nasumično (30 min – 4 h) i ne zna se unaprijed kad će se promijeniti; isto za sve igrače.
@@ -501,8 +505,8 @@
     f.hz = now;
   }
   function hailHit(f, at, rnd) {
-    const guard = f.pos && f.pos.d.some(d => DECOS[d[0]] && DECOS[d[0]].g === 'tuca');
-    if (guard && rnd() < HAIL.guard) { f.hx = { t: at, n: 0, g: 1 }; f.log.push({ t: at, n: '', a: 'h', k: 0 }); if (f.log.length > LOG_MAX) f.log.splice(0, f.log.length - LOG_MAX); return; }
+    const guard = f.pos && f.pos.d.some(d => d[0] === 'mreza') && guardReady(f, 'mreza', at);
+    if (guard && rnd() < HAIL.guard) { guardRest(f, 'mreza', at); f.hx = { t: at, n: 0, g: 1 }; f.log.push({ t: at, n: '', a: 'h', k: 0 }); if (f.log.length > LOG_MAX) f.log.splice(0, f.log.length - LOG_MAX); return; }
     const idx = f.plots.map((p, i) => i).filter(i => { const s = plotState(f.plots[i], at); return s === 'grow' || s === 'ready'; });
     for (let i = idx.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [idx[i], idx[j]] = [idx[j], idx[i]]; }
     const hit = idx.slice(0, Math.min(HAIL.max, Math.ceil(idx.length * HAIL.part)));
@@ -932,9 +936,9 @@
     if (!att.raid || att.raid.d !== day) att.raid = { d: day, to: [] };
     att.raid.to.push(vid);
     vic.hit = { d: day, n: (vic.hit && vic.hit.d === day ? vic.hit.n : 0) + 1, at: now };
-    const guard = Object.keys(DECOS).find(g => DECOS[g].g === k && vic.pos.d.some(d => d[0] === g));
+    const guard = Object.keys(DECOS).find(g => DECOS[g].g === k && vic.pos.d.some(d => d[0] === g) && guardReady(vic, g, now));
     const push = e => { vic.log.push(e); if (vic.log.length > LOG_MAX) vic.log.splice(0, vic.log.length - LOG_MAX); };
-    if (guard && rnd() < RAID.guard) { push({ t: now, n: aname, a: 'b', x: k, k: 0 }); return { ok: true, blocked: true, n: 0, guard }; }
+    if (guard && rnd() < RAID.guard) { guardRest(vic, guard, now); push({ t: now, n: aname, a: 'b', x: k, k: 0 }); return { ok: true, blocked: true, n: 0, guard }; }
     for (let i = targets.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [targets[i], targets[j]] = [targets[j], targets[i]]; }
     const hit = targets.slice(0, R.bld || R.kill);
     if (R.bld) for (const b of hit) vic.bld[b].br = 1;
@@ -1043,11 +1047,11 @@
 
   /** dio imanja koji vidi susjed */
   function publicView(f) {
-    return { lv: f.lv, xp: f.xp, hl: f.hl || 0, plots: f.plots, trees: f.trees, pens: f.pens, land: f.land, pos: f.pos, bld: Object.fromEntries(Object.keys(f.bld).map(k => [k, { q: f.bld[k].q.map(j => ({ r: j.r, e: j.e })) }])) };
+    return { lv: f.lv, xp: f.xp, hl: f.hl || 0, gcd: f.gcd || {}, plots: f.plots, trees: f.trees, pens: f.pens, land: f.land, pos: f.pos, bld: Object.fromEntries(Object.keys(f.bld).map(k => [k, { q: f.bld[k].q.map(j => ({ r: j.r, e: j.e })) }])) };
   }
 
   const api = {
-    NAME, feedFor, WEATHER, weatherAt, setWeather: k => { fixedW = k || null; }, RAIN, HAIL, hailTick, GROW_RATE, FERT, fertCost, lvCoins, LEVEL_DUK_OLD, DAILY, WILD, RARITY, HUNT, wildTick, wildTier, wildCoins, FISH, FISHING, baitOf, TRADE, tradeOffer, tradeAnswer, tradeCancel, tradeClean, tradeTxt, tradeWhy, RAIDS, RAID, raid, ORDER_SLOTS, ordersOf, SPECIAL, makeSpecial, raidCheck, repairCost, HOUSE, houseOf, houseUp, capOf, ITEMS, CROPS, TREES, ANIMALS, BUILDINGS, RECIPES, DECOS, DECO_MAX, LAND, SIZE, landCost, landLv, objects, fits, freeSpot, migrate, QMAX, LV_MAX, START, MAX, CAP_STEP, WATER, HELP_DAY, HELP_PAY, GIFT_RCV, BOX_MAX, ORDERS, LEVEL_DUK, MIN, H,
+    NAME, feedFor, WEATHER, weatherAt, setWeather: k => { fixedW = k || null; }, GUARD_REST, guardReady, RAIN, HAIL, hailTick, GROW_RATE, FERT, fertCost, lvCoins, LEVEL_DUK_OLD, DAILY, WILD, RARITY, HUNT, wildTick, wildTier, wildCoins, FISH, FISHING, baitOf, TRADE, tradeOffer, tradeAnswer, tradeCancel, tradeClean, tradeTxt, tradeWhy, RAIDS, RAID, raid, ORDER_SLOTS, ordersOf, SPECIAL, makeSpecial, raidCheck, repairCost, HOUSE, houseOf, houseUp, capOf, ITEMS, CROPS, TREES, ANIMALS, BUILDINGS, RECIPES, DECOS, DECO_MAX, LAND, SIZE, landCost, landLv, objects, fits, freeSpot, migrate, QMAX, LV_MAX, START, MAX, CAP_STEP, WATER, HELP_DAY, HELP_PAY, GIFT_RCV, BOX_MAX, ORDERS, LEVEL_DUK, MIN, H,
     xpAt, levelOf, cropMs, wiltMs, readyAt, plotState, treeReady, penReady, plotsMax, treesMax, pensMax, plotCost, treeSlotCost, penCost, capCost,
     invCount, has, fmtNeed, producible, newFarm, tick, act, bldJobs, helpLeft, waterable, water, gift, publicView, addXp,
   };

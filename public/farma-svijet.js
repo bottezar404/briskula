@@ -517,7 +517,7 @@
       if (u) { bar(g.cx, g.cy + 14, 1 - (u.e - now) / Math.max(1, u.e - (u.s || u.e - 60e3)), '#7fb04a'); if (!ro) bubble(g.cx, g.apex[1] + 4, '👷', t); }
     }
     function drawDeco(o, t) {
-      const [cx, cy] = iso(o.x + 0.5, o.y + 0.5), k = o.k;
+      const [cx, cy] = iso(o.x + 0.5, o.y + 0.5), k = o.k, D0 = F.DECOS[k];
       if (k === 'staza') {
         diamond(cx, cy, 0.95, '#cfc6b2');
         ctx.strokeStyle = 'rgba(120,110,90,.5)'; ctx.lineWidth = 1;
@@ -526,6 +526,13 @@
         diamond(cx, cy, 0.7, '#6d9a3b');
         const cols = ['#ff6b8a', '#ffd34e', '#ffffff', '#c77dff', '#ff8c42'];
         for (let i = 0; i < 9; i++) { const h = hash(o.x * 7 + i, o.y * 5 - i); ctx.fillStyle = cols[i % 5]; ctx.beginPath(); ctx.arc(cx + (h - 0.5) * 34, cy + (hash(i, o.x + o.y) - 0.5) * 14 - 2, 2.6, 0, Math.PI * 2); ctx.fill(); }
+      } else if (D0 && D0.st) { // v2.34: kuće u selu
+        const L0 = { kucica: [['#efe6d2', '#d9cdb2'], ['#c8553d', '#a8432f'], 16, 11], kucab: [['#f3ead8', '#ddd0b5'], ['#b8663a', '#97512c'], 24, 12], palaca: [['#f1ead9', '#dcd2bb'], ['#6f8f9e', '#587684'], 32, 9] }[k] || [['#eee', '#ddd'], ['#c55', '#a44'], 16, 10];
+        const g = box(o.x, o.y, 1, 1, L0[0], L0[1], L0[2], L0[3]);
+        ctx.fillStyle = '#5b3d22'; ctx.fillRect(g.Bp[0] - 13, g.Bp[1] - 15 + (k === 'kucica' ? 4 : 0), 5, 9); // vrata
+        ctx.fillStyle = '#3d6b8a'; for (let r = 0; r < (k === 'kucica' ? 1 : 2); r++) ctx.fillRect(g.Bp[0] + 6, g.Bp[1] - 14 - r * 10, 5, 5); // prozori
+        if (k === 'kucab') { ctx.fillStyle = '#7a5532'; ctx.fillRect(g.Bp[0] + 2, g.Bp[1] - 16, 13, 2); }
+        if (k === 'palaca') { ctx.fillStyle = '#e2d9c3'; for (let i = -1; i <= 1; i++) ctx.fillRect(g.Bp[0] - 4 + i * 8, g.Bp[1] - 30, 3, 26); }
       } else if (k === 'suhozid') {
         const g = box(o.x, o.y, 1, 1, ['#cfc6b2', '#b5ab95'], ['#d8cfba', '#c4baa3'], 9, 0);
         void g;
@@ -712,7 +719,7 @@
       for (const o of objs) {
         if (o.w === 'p' || (o.w === 'd' && o.k === 'staza')) continue;
         const [cx, cy] = iso(o.x + o.sw / 2, o.y + o.sh / 2);
-        const hw = HW * o.sw * 0.8, top = o.sw > 1 ? 80 : o.w === 'd' && o.k !== 'cempres' && o.k !== 'palma' && o.k !== 'bunar' ? 20 : 50;
+        const hw = HW * o.sw * 0.8, top = o.sw > 1 ? 80 : o.w === 'd' && o.k !== 'cempres' && o.k !== 'palma' && o.k !== 'bunar' && !(F.DECOS[o.k] || {}).st ? 20 : 50;
         if (wx > cx - hw && wx < cx + hw && wy > cy - top && wy < cy + HH * o.sh * 0.7) return { o };
       }
       const [x, y] = toTile(wx, wy);
@@ -784,6 +791,8 @@
       tileToScreen(x, y) { const [wx, wy] = iso(x + 0.5, y + 0.5); const r = cv.getBoundingClientRect(); return [r.left + W / 2 + (wx - cam.x) * cam.z, r.top + Hh / 2 + (wy - cam.y) * cam.z]; },
       hitScreen(cx, cy) { const r = cv.getBoundingClientRect(), h = hitAt(cx - r.left, cy - r.top); return h.o ? h.o.w + h.o.i : h.wild ? 'wild' : null; },
       zoomBy(k) { zoomAt(k, W / 2, Hh / 2); },
+      /** kamera na pločicu (za testove i skok na Školjić) */
+      lookAt(x, y) { const [wx, wy] = iso(x + 0.5, y + 0.5); cam.x = wx; cam.y = wy; clampCam(); dirty = true; },
       redraw() { dirty = true; },
       destroy() { dead = true; ro_.disconnect(); cv.remove(); },
     };

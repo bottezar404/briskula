@@ -543,6 +543,36 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   F.setWeather(null);
   console.log('stancija: Školjić, besplatna polja, cisterna i lučica ok');
 }
+{ // v2.34 (Ivan): selo – stanovnici, porez, zalihe, zakoni
+  const T = 1e12, H = F.H;
+  const f = F.newFarm(T); f.c = 1e5; f.xp = F.xpAt(8); f.lv = 8; F.tick(f, T);
+  assert(!f.sel, 'selo tek od razine 9'); assert(F.act(f, { type: 'porez' }, T).err);
+  f.xp = F.xpAt(12); f.lv = 12; F.tick(f, T);
+  assert(f.sel && f.sel.n === 0);
+  for (let i = 0; i < 4; i++) assert(F.act(f, { type: 'deco', k: 'kucica', x: 8 + i, y: 9 }, T).ok);
+  assert.strictEqual(F.housing(f), F.SELO.base + 16);
+  for (let i = 0; i < 6; i++) f.pos.d.push(['lavanda', 2 + i, 11]);
+  f.inv = { lubenica: 3 }; assert(F.act(f, { type: 'opskrba', it: 'lubenica', n: 3 }, T).ok); assert.strictEqual(f.sel.s, 200); assert.strictEqual(f.inv.lubenica, 1, 'samo koliko stane');
+  assert(F.act(f, { type: 'opskrba', it: 'mrkva', n: 1 }, T).err, 'nemaš');
+  F.tick(f, T + 12 * H);
+  assert(f.sel.n >= 3, 'stanovnici dolaze: ' + f.sel.n); assert(f.sel.n <= F.popWant(f));
+  assert(f.sel.b > 0 && f.sel.s < 200, 'plaćaju porez i jedu');
+  const c0 = f.c, b0 = Math.floor(f.sel.b); assert(F.act(f, { type: 'porez' }, T + 12 * H).ok); assert.strictEqual(f.c, c0 + b0);
+  // zakoni: stupanj i odmor vijeća
+  assert(/Mjesto|selo/i.test(F.act(f, { type: 'law', k: 'straza' }, T + 12 * H).err), 'straža treba veće selo');
+  assert(F.act(f, { type: 'law', k: 'rad' }, T + 12 * H).ok);
+  assert(/sastaje/.test(F.act(f, { type: 'law', k: 'festa' }, T + 13 * H).err));
+  f.bld.mlin = { q: [] }; f.inv.psenica = 3; F.act(f, { type: 'make', r: 'brasno' }, T + 13 * H);
+  assert.strictEqual(f.bld.mlin.q[0].e, T + 13 * H + Math.round(F.RECIPES.brasno.m * F.MIN * 0.85), 'radna akcija ubrzava radionice');
+  // bez hrane ljudi odlaze
+  f.sel.s = 0; f.sel.x = 'visok'; const n1 = f.sel.n; F.tick(f, T + 40 * H);
+  assert(F.happy(f).v < 35 && f.sel.n < n1, 'gladni i oporezivani odlaze');
+  assert(F.act(f, { type: 'tax', k: 'nizak' }, T + 40 * H).ok && f.sel.x === 'nizak');
+  // stupanj sela diže narudžbe
+  f.sel.n = 45; assert.strictEqual(F.rankOf(f.sel.n), 2); assert(Math.abs(F.orderBonus(f) - 1.08) < 1e-9);
+  assert(F.publicView(f).sel.n === 45);
+  console.log('stancija: selo, porez, zalihe i vijeće ok');
+}
 (async () => {
   await new Promise(r => server.listening ? r() : server.on('listening', r));
   const port = server.address().port;

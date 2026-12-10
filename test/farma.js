@@ -163,7 +163,7 @@ F.setWeather('oblak'); // vrijeme (kiša, sunce) se posebno provjerava
 { // v2.31.1 (prijedlog #42): popis otključanog za svaku razinu
   for (let L = 2; L <= F.LV_MAX; L++) {
     const u = F.unlocksAt(L);
-    assert.strictEqual(u.reward.length, 3); assert(u.reward[0].n.includes(String(F.lvCoins(L))));
+    assert.strictEqual(u.reward.length, L % 5 ? 3 : 4); assert(u.reward[0].n.includes(String(F.lvCoins(L))));
     for (const x of u.open) assert(x.e && x.n, 'razina ' + L);
   }
   const n = L => F.unlocksAt(L).open.map(x => x.n).join('|');
@@ -513,6 +513,36 @@ function client(port, uname) {
   return c;
 }
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+{ // v2.33 (prijedlog #43): Školjić, besplatna polja svakih 5 razina, cisterna i lučica
+  const t = 1e12, I = F.ISLE;
+  const f = F.newFarm(t); f.c = 1e6;
+  assert(/razini 14/.test(F.act(f, { type: 'isle' }, t).err), 'Školjić tek od razine 14');
+  assert(!F.fits(f, I.x, I.y, 1, 1), 'bez otoka nema mjesta na njemu');
+  f.xp = F.xpAt(14); f.lv = 14; F.migrate(f);
+  assert.strictEqual(f.fp, 10, 'unatrag: razine 5 i 10 daju 10 besplatnih polja'); F.migrate(f); assert.strictEqual(f.fp, 10, 'samo jednom');
+  const c0 = f.c; assert(F.act(f, { type: 'isle' }, t).ok); assert.strictEqual(f.i2, I.start); assert.strictEqual(f.c, c0 - I.c);
+  assert(F.fits(f, I.x, I.y, 2, 2) && !F.fits(f, I.x + I.start - 1, I.y, 2, 2), 'zgrada mora cijela stati na otok');
+  assert(!F.fits(f, F.LAND.max + 1, 0, 1, 1), 'more između otoka');
+  const c1 = f.c; assert(F.act(f, { type: 'buyPlot', x: I.x, y: I.y }, t).ok); assert.strictEqual(f.c, c1, 'besplatno polje'); assert.strictEqual(f.fp, 9);
+  assert(F.act(f, { type: 'build', b: 'mlin', x: I.x + 2, y: I.y + 2 }, t).ok, 'zgrada na Školjiću');
+  assert(/razini 16/.test(F.act(f, { type: 'isle' }, t).err));
+  f.xp = F.xpAt(16); f.lv = 15; F.addXp(f, 0); f.lv = 15; f.xp = F.xpAt(15); F.addXp(f, 1);
+  assert.strictEqual(f.fpg, 15, 'razina 15 daje još 5');
+  f.lv = 22; for (let i = 0; i < 4; i++) assert(F.act(f, { type: 'isle' }, t).ok); assert.strictEqual(f.i2, I.max);
+  assert(F.act(f, { type: 'isle' }, t).err, 'najveći');
+  assert(F.freeSpot(f, 1, 1, [I.x, I.y]), 'freeSpot nalazi i Školjić');
+  assert.strictEqual(F.publicView(f).i2, I.max);
+  // cisterna: usjev posađen poslije nadogradnje raste brže
+  const g = F.newFarm(t); g.c = 1e6; g.lv = 8; g.xp = F.xpAt(8);
+  assert(F.act(g, { type: 'up', k: 'n' }, t).ok); F.upTick(g, t + 3 * MIN); assert.strictEqual(g.bun, 1);
+  g.plots[2] = {}; F.act(g, { type: 'plant', i: [2], c: 'kukuruz' }, t);
+  F.setWeather('oblak'); assert.strictEqual(F.readyAt(g.plots[2]), t + Math.round(F.cropMs('kukuruz') * (1 - F.BUNAR[1].g)));
+  // lučica: više mamaca, brža obnova
+  assert(F.act(g, { type: 'up', k: 'l' }, t).ok); F.upTick(g, t + 3 * MIN); assert.strictEqual(g.luk, 1);
+  assert.strictEqual(F.baitOf(g, t).n, F.FISHING.max + F.LUKA[1].b);
+  F.setWeather(null);
+  console.log('stancija: Školjić, besplatna polja, cisterna i lučica ok');
+}
 (async () => {
   await new Promise(r => server.listening ? r() : server.on('listening', r));
   const port = server.address().port;

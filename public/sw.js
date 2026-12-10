@@ -1,4 +1,4 @@
-const CACHE = 'briskula-v130';
+const CACHE = 'briskula-v131';
 const ASSETS = ['./', 'index.html', 'style.css', 'app.js', 'engine.js', 'bot.js', 'treseta.js', 'treseta-bot.js', 'poker.js', 'poker-bot.js', 'turnir.js', 'covjece.js', 'covjece-bot.js', 'sah.js', 'sah-bot.js', 'niz.js', 'niz-bot.js', 'xo.js', 'xo-bot.js', 'ksp.js', 'ksp-bot.js', 'kviz-slike.js', 'kviz-pitanja.js', 'kviz.js', 'kviz-bot.js', 'skok.js', 'galeb.js', 'zmija.js', 'krizaljka.js', 'farma.js', 'farma-svijet.js', 'farma-glazba.js', 'farma-ui.js', 'cards.js', 'avatars.js', 'version.js', 'shop.js', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-180.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => {

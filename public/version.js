@@ -7,6 +7,7 @@
 // test/version.js provjerava da se broj slaže s package.json.
 (function () {
   const NOTES = [
+  { v: '2.33.0', d: '2026-12-10', t: 'Stancija: novi otok Školjić preko mosta, 5 besplatnih polja svakih 5 razina, cisterna i lučica za nadogradnju.' },
   { v: '2.32.1', d: '2026-12-10', t: 'Stancija: usjevi, voćke i životinje još ~30 % brže, a preradu u radionici sad možeš otkazati (sirovine se vraćaju).' },
   { v: '2.32.0', d: '2026-12-10', t: 'Stancija: radionice rade puno brže (najviše 30 min), a 👷 majstor nadograđuje radionice, gradi skladište i obrambeni zid.' },
     { v: '2.31.2', d: '2026-12-10', t: 'Stancija: kad dođeš na novu razinu, iskoči prozor s nagradom i popisom svega što si otključao/la.' },

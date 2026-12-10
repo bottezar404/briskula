@@ -263,7 +263,7 @@
         if (st === 'empty') return '🟫 Prazno polje';
         if (st === 'ruin') return `${p.r === 'v' ? '🐗' : '🐦'} <b>Uništeno polje</b> · dodirni da ga urediš`;
         const I0 = I[p.c] || { e: '🌱', n: p.c };
-        return `${I0.e} <b>${esc(I0.n)}</b> · ` + (st === 'grow' ? `⏱ još ${left(F.readyAt(p))}${p.w ? ' 💧' : ''}` : st === 'ready' ? '✨ zrelo' : '🥀 uvenulo');
+        return `${I0.e} <b>${esc(I0.n)}</b> · ` + (st === 'grow' ? `⏱ još ${left(F.readyAt(p))}${p.w ? ' 💧' : ''}${p.g ? ' 🧪' : ''}` : st === 'ready' ? '✨ zrelo' : '🥀 uvenulo');
       }
       if (o.w === 't') { const tr = F0.trees[o.i], T = F.TREES[tr.k], l = left(F.treeReady(tr)); return `${T.e} <b>${esc(T.n)}</b> · ${l ? '⏱ još ' + l : '✨ plodovi su zreli'}`; }
       if (o.w === 'a') { const pn = F0.pens[o.i], A = F.ANIMALS[pn.k], r = F.penReady(pn); return `${A.e} <b>${esc(A.n)}</b> · ${!r ? '🌾 gladna' : left(r) ? '⏱ još ' + left(r) : '✨ gotovo'}`; }
@@ -385,7 +385,7 @@
         if (!p || !p.c) return '';
         title = I[p.c].e + ' ' + I[p.c].n;
         const ra = F.readyAt(p), ripe = nowS() >= ra;
-        list = `<p class="fm-left">${ripe ? '✨ Zrelo je! Dodirni polje da ubereš.' : `⏱ Zrelo za <b class="fm-cd" data-e="${ra}">${fmtLeft(ra - nowS())}</b>`}</p><div class="fm-pbar"><i style="width:${Math.round(100 * Math.min(1, (nowS() - p.t) / (ra - p.t)))}%"></i></div><p class="muted">${p.w ? '💧 Susjed je zalio ovo polje.' : 'Susjedi ga mogu zaliti da brže raste.'}</p><div class="fm-row"><button class="ghost" data-a="move" style="flex:1">✋ Premjesti</button><button class="ghost" data-a="clear" style="flex:1">⛏ Iskopaj</button></div>`;
+        list = `<p class="fm-left">${ripe ? '✨ Zrelo je! Dodirni polje da ubereš.' : `⏱ Zrelo za <b class="fm-cd" data-e="${ra}">${fmtLeft(ra - nowS())}</b>`}</p><div class="fm-pbar"><i style="width:${Math.round(100 * Math.min(1, (nowS() - p.t) / (ra - p.t)))}%"></i></div><p class="muted">${p.w ? '💧 Susjed je zalio ovo polje.' : 'Susjedi ga mogu zaliti da brže raste.'}${p.g ? ' 🧪 Pognojeno.' : ''}</p>${ripe || p.g ? '' : (() => { const nf = f.plots.filter(q => q.c && !q.g && F.plotState(q, nowS()) === 'grow'), all = nf.reduce((a, q) => a + F.fertCost(q.c), 0); return `<div class="fm-row"><button data-a="fert" style="flex:1" ${f.c < F.fertCost(p.c) ? 'disabled' : ''}>🧪 Pognoji · ${num(F.fertCost(p.c))} 🪙</button>${nf.length > 1 ? `<button class="ghost" data-a="fertAll" style="flex:1" ${f.c < all ? 'disabled' : ''}>🧪 Sva (${nf.length}) · ${num(all)} 🪙</button>` : ''}</div><p class="muted fm-note">Gnojivo skraćuje rast za ${Math.round(F.FERT * 100)} %.</p>`; })()}<div class="fm-row"><button class="ghost" data-a="move" style="flex:1">✋ Premjesti</button><button class="ghost" data-a="clear" style="flex:1">⛏ Iskopaj</button></div>`;
       } else if (sheet.k === 'edit') {
         const o = sheet.o, [e, n] = objLabel(o);
         title = e + ' ' + n;
@@ -610,6 +610,8 @@
       if (d.pick) { seed = d.pick; try { localStorage.setItem(LS_SEED, seed); } catch { } sheet = null; return render(true); }
       if (d.a === 'remove' && sheet && sheet.o) { const o = sheet.o; send({ type: 'remove', what: o.w, i: o.i }); sheet = null; return; }
       if (d.a === 'clear') { send({ type: 'clear', i: sheet.i }); sheet = null; return; }
+      if (d.a === 'fert' && sheet && sheet.k === 'grow') { send({ type: 'fert', i: [sheet.i] }); sheet = null; return render(true); }
+      if (d.a === 'fertAll') { const t = nowS(); send({ type: 'fert', i: f.plots.map((q, i) => q.c && !q.g && F.plotState(q, t) === 'grow' ? i : -1).filter(i => i >= 0) }); sheet = null; return render(true); }
       if (d.a === 'seeds') { sheet = { k: 'seed' }; return render(true); }
       if (d.a === 'plantAll') return send({ type: 'plant', i: f.plots.map((p, i) => p.c ? -1 : i).filter(i => i >= 0), c: seedOf() });
       if (d.a === 'takeAll') {

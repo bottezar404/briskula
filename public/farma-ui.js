@@ -121,10 +121,17 @@
         if (!o.need) return `<div class="fm-ord wait"><span class="fm-oi">🚚</span><div><b>Nova narudžba stiže</b><small class="fm-cd" ${o.wait > t ? `data-e="${o.wait}"` : ''}>${o.wait > t ? 'za ' + fmtLeft(o.wait - t) : 'upravo stiže…'}</small></div></div>`;
         const [who, ic] = BUYERS[o.id % BUYERS.length], ok = F.has(f, o.need);
         return `<div class="fm-ord${ok ? ' ok' : ''}"><div class="fm-oh"><span class="fm-oi">${ic}</span><b>${who}</b></div>
-          <div class="fm-oneed">${Object.keys(o.need).map(it => { const have = f.inv[it] || 0; return `<span class="${have >= o.need[it] ? 'have' : ''}"><i>${I[it].e}</i><small>${Math.min(have, o.need[it])}/${o.need[it]}</small></span>`; }).join('')}</div>
+          <div class="fm-oneed">${Object.keys(o.need).map(it => { const have = f.inv[it] || 0; return `<span class="${have >= o.need[it] ? 'have' : ''}" title="${esc(I[it].n)}"><i>${I[it].e}</i><em>${esc(I[it].n)}</em><small>${Math.min(have, o.need[it])}/${o.need[it]}</small></span>`; }).join('')}</div>
           <div class="fm-or">Nagrada: <b>${num(o.c)} 🪙</b> · <b>${o.xp} ⭐</b></div>
           <div class="fm-row"><button class="small ghost" data-skip="${o.id}">Preskoči</button><button class="small" data-deliver="${o.id}" ${ok ? '' : 'disabled'}>Isporuči</button></div></div>`;
-      }).join('')}</div></section>`;
+      }).join('')}${slotHtml()}</div></section>`;
+    }
+    // ➕ dodatno mjesto za narudžbu (za novčiće Stancije)
+    function slotHtml() {
+      const S = F.ORDER_SLOTS[f.os || 0];
+      if (!S) return '';
+      const lock = f.lv < S.lv, poor = f.c < S.c;
+      return `<div class="fm-ord fm-oslot"><span class="fm-oi">➕</span><div><b>Novo mjesto za narudžbu</b><small>${lock ? `🔒 otključava se na razini ${S.lv}` : `imat ćeš ${F.ordersOf(f) + 1} narudžbi odjednom`}</small></div><button class="small" data-a="orderSlot" ${lock || poor ? 'disabled' : ''}>${lock ? '🔒' : 'Kupi'} · ${num(S.c)} 🪙</button></div>`;
     }
 
     function susjediHtml() {
@@ -324,7 +331,7 @@
         const D = o.w === 't' ? F.TREES[x.k] : F.ANIMALS[x.k];
         const end = o.w === 't' ? F.treeReady(x) : F.penReady(x);
         title = D.e + ' ' + D.n;
-        list = `<p class="muted">${o.w === 't' ? `Daje ${D.y} × ${I[D.it].e} ${I[D.it].n} svakih ${D.h} h. Plodovi ne propadaju.` : `${D.f ? 'Jede ' + F.fmtNeed(D.f) + ', a nakon ' : 'Svakih '}${fmtDur(D.m)} daje ${D.y} × ${I[D.it].e} ${I[D.it].n}.`}</p>
+        list = `<p class="muted">${o.w === 't' ? `Daje ${D.y} × ${I[D.it].e} ${I[D.it].n} svakih ${fmtDur(Math.round(D.h * 60))}. Plodovi ne propadaju.` : `${D.f ? 'Jede ' + F.fmtNeed(D.f) + ', a nakon ' : 'Svakih '}${fmtDur(D.m)} daje ${D.y} × ${I[D.it].e} ${I[D.it].n}.`}</p>
           ${!end ? `<p class="fm-left">🌾 Gladna je: dodirni je da je nahraniš (${F.fmtNeed(D.f)}).</p>` : nowS() >= end ? '<p class="fm-left">✨ Gotovo je! Dodirni da skupiš.</p>' : `<p class="fm-left">⏱ Gotovo za <b class="fm-cd" data-e="${end}">${fmtLeft(end - nowS())}</b></p>`}${moveBtns(o, o.w === 't' ? 'Iskrči' : 'Prodaj')}`;
       } else if (sheet.k === 'grow') {
         const p = f.plots[sheet.i];
@@ -567,7 +574,7 @@
         return;
       }
       if (d.a === 'feedAll') return send({ type: 'feed', i: 'all' });
-      if (['upCap', 'openBox'].includes(d.a)) return send({ type: d.a });
+      if (['upCap', 'openBox', 'orderSlot'].includes(d.a)) return send({ type: d.a });
       if (d.make) return send({ type: 'make', r: d.make });
       if (d.take) return send({ type: 'takeOut', b: d.take });
       if (d.sell) return send({ type: 'sell', it: d.sell, n: +d.n });

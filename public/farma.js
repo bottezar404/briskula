@@ -50,6 +50,31 @@
     vino: { n: 'Vino', e: '🍷', p: 105 },
     ulje: { n: 'Maslinovo ulje', e: '🫗', p: 120 },
     dzemper: { n: 'Vuneni džemper', e: '🧥', p: 135 },
+    // v2.26: sadržaj za više razine (13–30)
+    suncokret: { n: 'Suncokret', e: '🌻', p: 65 },
+    patlidzan: { n: 'Patlidžan', e: '🍆', p: 75 },
+    dinja: { n: 'Dinja', e: '🍈', p: 150 },
+    cesnjak: { n: 'Češnjak', e: '🧄', p: 38 },
+    ruzmarin: { n: 'Ružmarin', e: '🌿', p: 40 },
+    feferoni: { n: 'Feferoni', e: '🌶️', p: 82 },
+    breskve: { n: 'Breskve', e: '🍑', p: 26 },
+    tresnje: { n: 'Trešnje', e: '🍒', p: 24 },
+    jabuke: { n: 'Jabuke', e: '🍎', p: 22 },
+    kruske: { n: 'Kruške', e: '🍐', p: 30 },
+    perje: { n: 'Perje', e: '🪶', p: 32 },
+    tartufi: { n: 'Tartufi', e: '🍄', p: 120 },
+    jastuk: { n: 'Pernati jastuk', e: '🛏️', p: 280 },
+    sulje: { n: 'Suncokretovo ulje', e: '🧴', p: 430 },
+    torta: { n: 'Torta', e: '🎂', p: 225 },
+    manestra: { n: 'Maneštra', e: '🍲', p: 360 },
+    fuzi: { n: 'Fuži s tartufima', e: '🍝', p: 270 },
+    sladoled: { n: 'Sladoled', e: '🍨', p: 245 },
+    maraskino: { n: 'Maraskino', e: '🍶', p: 290 },
+    strudla: { n: 'Štrudla od jabuka', e: '🥧', p: 205 },
+    medica: { n: 'Medica', e: '🥃', p: 210 },
+    ajvar: { n: 'Ajvar', e: '🥫', p: 510 },
+    sapun: { n: 'Sapun od ružmarina', e: '🧼', p: 400 },
+    svijeca: { n: 'Svijeća od voska', e: '🕯️', p: 220 },
     // ribe s pecanja (v2.25): prodaju se u spremištu, ne traže se u narudžbama
     r_srdela: { n: 'Srdela', e: '🐟', p: 9, r: 0 }, r_rak: { n: 'Rak', e: '🦀', p: 11, r: 0 }, r_skoljka: { n: 'Dagnje', e: '🐚', p: 8, r: 0 },
     r_orada: { n: 'Orada', e: '🐠', p: 28, r: 1 }, r_lignja: { n: 'Lignja', e: '🦑', p: 32, r: 1 },
@@ -71,6 +96,12 @@
     jagoda: { lv: 7, c: 45, m: 60, y: 4, xp: 7 },
     buca: { lv: 9, c: 70, m: 120, y: 2, xp: 10 },
     lubenica: { lv: 11, c: 100, m: 240, y: 2, xp: 14 },
+    suncokret: { lv: 13, c: 110, m: 180, y: 3, xp: 15 },
+    patlidzan: { lv: 15, c: 130, m: 200, y: 3, xp: 17 },
+    dinja: { lv: 18, c: 160, m: 300, y: 2, xp: 22 },
+    cesnjak: { lv: 21, c: 90, m: 120, y: 4, xp: 14 },
+    ruzmarin: { lv: 24, c: 70, m: 150, y: 4, xp: 16 },
+    feferoni: { lv: 27, c: 150, m: 160, y: 3, xp: 18 },
   };
   // ---------- voćnjak: stabla daju plod svakih h sati (i ne propadaju) ----------
   // v2.24: stabla daju plod dvaput češće (prijedlog #40)
@@ -79,6 +110,10 @@
     maslina: { n: 'Maslina', e: '🫒', lv: 6, c: 300, h: 2, it: 'masline', y: 4, xp: 6 },
     limun: { n: 'Limun', e: '🍋', lv: 8, c: 400, h: 1.5, it: 'limun', y: 3, xp: 6 },
     naranca: { n: 'Naranča', e: '🍊', lv: 12, c: 550, h: 2.5, it: 'narance', y: 4, xp: 7 },
+    breskva: { n: 'Breskva', e: '🍑', lv: 14, c: 700, h: 3, it: 'breskve', y: 4, xp: 8 },
+    tresnja: { n: 'Trešnja', e: '🍒', lv: 17, c: 850, h: 3, it: 'tresnje', y: 4, xp: 9 },
+    jabuka: { n: 'Jabuka', e: '🍎', lv: 20, c: 1000, h: 3, it: 'jabuke', y: 5, xp: 10 },
+    kruska: { n: 'Kruška', e: '🍐', lv: 23, c: 1200, h: 3.5, it: 'kruske', y: 5, xp: 11 },
   };
   // ---------- štala: životinja pojede hranu (f), pa nakon m minuta da proizvod (it × y); košnica ne treba hranu ----------
   const ANIMALS = {
@@ -87,6 +122,8 @@
     kosnica: { n: 'Košnica', e: '🐝', lv: 6, c: 350, f: null, m: 180, it: 'med', y: 2, xp: 5 },
     ovca: { n: 'Ovca', e: '🐑', lv: 7, c: 400, f: { kukuruz: 2 }, m: 120, it: 'vuna', y: 1, xp: 6 },
     krava: { n: 'Krava', e: '🐄', lv: 10, c: 700, f: { kukuruz: 3 }, m: 150, it: 'mlijeko', y: 5, xp: 8 },
+    patka: { n: 'Patka', e: '🦆', lv: 13, c: 900, f: { psenica: 3 }, m: 90, it: 'perje', y: 2, xp: 8 },
+    svinja: { n: 'Istarska svinja', e: '🐖', lv: 16, c: 1500, f: { krumpir: 3 }, m: 180, it: 'tartufi', y: 1, xp: 12 }, // nanjuši tartufe
   };
   // ---------- radionice: svaka ima recepte; posao ide u red (najviše QMAX naloga) ----------
   const BUILDINGS = {
@@ -96,6 +133,10 @@
     konoba: { n: 'Konoba', e: '🛢️', lv: 7, c: 900 },
     uljara: { n: 'Uljara', e: '🫗', lv: 9, c: 1200 },
     tkalja: { n: 'Tkalački stan', e: '🧵', lv: 10, c: 1400 },
+    slasticarna: { n: 'Slastičarna', e: '🧁', lv: 14, c: 2200 },
+    kuzina: { n: 'Kužina', e: '🍳', lv: 16, c: 3000 },
+    pecara: { n: 'Pecara', e: '⚗️', lv: 19, c: 4000 },
+    sapunara: { n: 'Sapunara', e: '🧼', lv: 25, c: 6000 },
   };
   const RECIPES = {
     brasno: { b: 'mlin', lv: 3, in: { psenica: 3 }, m: 10, y: 1, xp: 3 },
@@ -106,6 +147,18 @@
     vino: { b: 'konoba', lv: 7, in: { grozde: 5 }, m: 180, y: 1, xp: 10 },
     ulje: { b: 'uljara', lv: 9, in: { masline: 5 }, m: 180, y: 1, xp: 12 },
     dzemper: { b: 'tkalja', lv: 10, in: { vuna: 2 }, m: 120, y: 1, xp: 10 },
+    jastuk: { b: 'tkalja', lv: 14, in: { perje: 4, vuna: 1 }, m: 150, y: 1, xp: 14 },
+    sulje: { b: 'uljara', lv: 14, in: { suncokret: 4 }, m: 180, y: 1, xp: 18 },
+    torta: { b: 'slasticarna', lv: 14, in: { brasno: 2, jaje: 3, mlijeko: 2, jagoda: 3 }, m: 120, y: 1, xp: 14 },
+    manestra: { b: 'kuzina', lv: 16, in: { krumpir: 3, kukuruz: 2, patlidzan: 2 }, m: 150, y: 1, xp: 18 },
+    fuzi: { b: 'kuzina', lv: 17, in: { brasno: 2, jaje: 2, tartufi: 1 }, m: 120, y: 1, xp: 16 },
+    sladoled: { b: 'slasticarna', lv: 18, in: { mlijeko: 3, tresnje: 3, med: 1 }, m: 90, y: 1, xp: 14 },
+    maraskino: { b: 'pecara', lv: 19, in: { tresnje: 6, med: 1 }, m: 240, y: 1, xp: 18 },
+    strudla: { b: 'pekara', lv: 21, in: { brasno: 2, jabuke: 4, jaje: 1 }, m: 90, y: 1, xp: 14 },
+    medica: { b: 'pecara', lv: 21, in: { med: 3, grozde: 3 }, m: 180, y: 1, xp: 15 },
+    ajvar: { b: 'kuzina', lv: 22, in: { paprika: 4, patlidzan: 2, cesnjak: 2 }, m: 240, y: 1, xp: 24 },
+    sapun: { b: 'sapunara', lv: 25, in: { ulje: 1, ruzmarin: 3 }, m: 180, y: 1, xp: 24 },
+    svijeca: { b: 'sapunara', lv: 27, in: { med: 3, ruzmarin: 1 }, m: 120, y: 1, xp: 16 },
   };
   // v2.25.3 (Ivan): usjevi rastu ~40 % brže, radionice rade dvostruko brže
   for (const k in CROPS) CROPS[k].m = Math.max(1, Math.round(CROPS[k].m * 0.6));
@@ -126,6 +179,10 @@
     fenjer: { n: 'Fenjer', e: '🏮', lv: 6, c: 36 },
     bunar: { n: 'Bunar', e: '⛲', lv: 8, c: 100 },
     palma: { n: 'Palma', e: '🌴', lv: 10, c: 120 },
+    suncobran: { n: 'Suncobran', e: '⛱️', lv: 13, c: 150 },
+    traktor: { n: 'Traktor', e: '🚜', lv: 15, c: 450 },
+    kazun: { n: 'Kažun', e: '🛖', lv: 17, c: 600 },
+    kapelica: { n: 'Kapelica', e: '⛪', lv: 20, c: 1200 },
     // zaštita od nepodopština susjeda (g = koju nepodopštinu tjera)
     strasilo: { n: 'Strašilo', e: '🎩', lv: 5, c: 120, g: 'vrane' },
     pas: { n: 'Pas čuvar', e: '🐕', lv: 6, c: 300, g: 'vepar' },
@@ -168,7 +225,7 @@
     if (f.lv < HUNT.lv) return;
     if (f.wild && now >= f.wild.u) { f.wild = null; f.wn = now + HUNT.gapMin + rnd() * (HUNT.gapMax - HUNT.gapMin); }
     if (f.wild || (f.wn && now < f.wn)) return;
-    const k = pickW(Object.keys(WILD), kk => RARITY[WILD[kk].r].sw, rnd), l = rollTier(WILD[k].r, rnd, weatherAt(now) === 'kisa');
+    const k = pickW(Object.keys(WILD), kk => RARITY[WILD[kk].r].sw, rnd), l = rollTier(WILD[k].r, rnd, weatherAt(now).k === 'kisa');
     for (let i = 0; i < 40; i++) {
       const tx = Math.floor(rnd() * f.land), ty = Math.floor(rnd() * f.land);
       if (fits(f, tx, ty, 1, 1)) { f.wild = { k, l, x: tx, y: ty, t: now, u: now + HUNT.stay, n: 0 }; return; }
@@ -202,7 +259,7 @@
   const QMAX = 3;
   const LV_MAX = 30;
   const START = { c: 150, plots: 6, trees: 2, pens: 2, cap: 160 }; // v2.25.6: početno spremište 160 (prije 100)
-  const MAX = { plots: 40, trees: 16, pens: 30, capLv: 20 };
+  const MAX = { plots: 56, trees: 24, pens: 30, capLv: 20 }; // v2.26: više polja i stabala za visoke razine (prije 40 i 16)
   const CAP_STEP = 40;
   // ---------- kuća: nadogradnja za novčiće Stancije (prijedlog #37; od v2.24 ne za dukate) ----------
   // luck = šansa za duplu berbu / plodove / proizvod; find = šansa za vrećicu novčića; cap = dodatna mjesta u spremištu
@@ -229,6 +286,9 @@
   const HELP_PAY = { c: 3, xp: 1 }; // nagrada susjedu za svako zalijevanje
   const GIFT_RCV = 10, BOX_MAX = 20; // darova na dan i najviše neotvorenih
   const ORDERS = 3, ORDER_WAIT = 3 * MIN, ORDER_SKIP_WAIT = 10 * MIN;
+  // v2.26 (Ivan): još dva mjesta za narudžbe, kupuju se novčićima Stancije (f.os = koliko je kupljeno)
+  const ORDER_SLOTS = [{ lv: 8, c: 1500 }, { lv: 15, c: 5000 }];
+  const ordersOf = f => ORDERS + Math.min(ORDER_SLOTS.length, f.os || 0);
   const LEVEL_DUK = 25;      // dukati za svaku novu razinu (vidi server); do v2.24 bilo je 10
   const LEVEL_DUK_OLD = 10;
   const lvCoins = L => 50 * L;  // novčići za novu razinu (do v2.24: 20 · L)
@@ -376,7 +436,7 @@
   }
   function tick(f, now, rnd) {
     rnd = rnd || Math.random;
-    while (f.ord.length < ORDERS) f.ord.push({ id: ++f.oseq, wait: 0 });
+    while (f.ord.length < ordersOf(f)) f.ord.push({ id: ++f.oseq, wait: 0 });
     for (let i = 0; i < f.ord.length; i++) { const o = f.ord[i]; if (o.wait != null && now >= o.wait) f.ord[i] = makeOrder(f, rnd); }
     wildTick(f, now, rnd);
   }
@@ -621,7 +681,7 @@
         if (f.fh && now < f.fh.u) return done(null);
         if (baitOf(f, now).n < 1) return { err: 'Nema više mamaca. Novi stižu sami.' };
         baitUse(f, now);
-        const l = pickW([0, 1, 2, 3, 4], i => RARITY[i].w * (weatherAt(now) === 'kisa' && i >= 2 ? 1.5 : 1), rnd);
+        const l = pickW([0, 1, 2, 3, 4], i => RARITY[i].w * (weatherAt(now).k === 'kisa' && i >= 2 ? 1.5 : 1), rnd);
         const ks = FISH.filter(k => ITEMS[k].r === l), k = ks[Math.floor(rnd() * ks.length)];
         f.fh = { k, l, t: now, u: now + FISHING.stay };
         return done(null);
@@ -642,6 +702,14 @@
         r.fish = h.k; r.l = h.l; return r;
       }
       case 'house': { const r = houseUp(f); return r.err ? r : done(r.msg); }
+      case 'orderSlot': {
+        const S = ORDER_SLOTS[f.os || 0];
+        if (!S) return { err: 'Imaš sva mjesta za narudžbe.' };
+        if (L < S.lv) return { err: `Novo mjesto za narudžbu otključava se na razini ${S.lv}.` };
+        if (f.c < S.c) return { err: `Za to treba ${S.c} 🪙.` };
+        f.c -= S.c; f.os = (f.os || 0) + 1;
+        return done(`📋 Novo mjesto za narudžbe! Sad ih imaš ${ordersOf(f)}.`);
+      }
       case 'repair': {
         const b = f.bld[a.b];
         if (!b || !b.br) return { err: 'Ništa za popraviti.' };
@@ -803,7 +871,7 @@
   }
 
   const api = {
-    NAME, feedFor, WEATHER, weatherAt, setWeather: k => { fixedW = k || null; }, RAIN, lvCoins, LEVEL_DUK_OLD, DAILY, WILD, RARITY, HUNT, wildTick, wildTier, wildCoins, FISH, FISHING, baitOf, RAIDS, RAID, raid, raidCheck, repairCost, HOUSE, houseOf, houseUp, capOf, ITEMS, CROPS, TREES, ANIMALS, BUILDINGS, RECIPES, DECOS, DECO_MAX, LAND, SIZE, landCost, landLv, objects, fits, freeSpot, migrate, QMAX, LV_MAX, START, MAX, CAP_STEP, WATER, HELP_DAY, HELP_PAY, GIFT_RCV, BOX_MAX, ORDERS, LEVEL_DUK, MIN, H,
+    NAME, feedFor, WEATHER, weatherAt, setWeather: k => { fixedW = k || null; }, RAIN, lvCoins, LEVEL_DUK_OLD, DAILY, WILD, RARITY, HUNT, wildTick, wildTier, wildCoins, FISH, FISHING, baitOf, RAIDS, RAID, raid, ORDER_SLOTS, ordersOf, raidCheck, repairCost, HOUSE, houseOf, houseUp, capOf, ITEMS, CROPS, TREES, ANIMALS, BUILDINGS, RECIPES, DECOS, DECO_MAX, LAND, SIZE, landCost, landLv, objects, fits, freeSpot, migrate, QMAX, LV_MAX, START, MAX, CAP_STEP, WATER, HELP_DAY, HELP_PAY, GIFT_RCV, BOX_MAX, ORDERS, LEVEL_DUK, MIN, H,
     xpAt, levelOf, cropMs, wiltMs, readyAt, plotState, treeReady, penReady, plotsMax, treesMax, pensMax, plotCost, treeSlotCost, penCost, capCost,
     invCount, has, fmtNeed, producible, newFarm, tick, act, bldJobs, helpLeft, waterable, water, gift, publicView, addXp,
   };

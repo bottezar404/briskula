@@ -7,6 +7,7 @@
 // test/version.js provjerava da se broj slaže s package.json.
 (function () {
   const NOTES = [
+    { v: '2.26.0', d: '2026-12-10', t: 'Stancija: novi usjevi, voćke, životinje, 4 radionice i ukrasi za razine 13–27 te 2 nova mjesta za Narudžbe.' },
     { v: '2.25.9', d: '2026-12-10', t: 'Stancija: svaka radionica sad ima svoj oblik, boju krova i znak pa ih je lako raspoznati.' },
     { v: '2.25.8', d: '2026-12-10', t: 'Stancija: u štali su 2 nova mjesta za životinje po razini (prije 1), najviše 30.' },
     { v: '2.25.7', d: '2026-12-10', t: 'Stancija: životinje, stabla i ukrasi jedni do drugih sad se mogu točno odabrati dodirom (prije se birala ona ispred).' },

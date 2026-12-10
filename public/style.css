@@ -1864,3 +1864,11 @@ button.fm-job { border: 0; padding: 0; cursor: pointer; font: inherit; font-size
 /* v2.35.2 tržnica */
 .fm-mk { color: #a8621c; font-weight: 600; }
 .fm-mk.lo { color: #b5452f; }
+/* v2.36.1 sadnja više usjeva odjednom */
+.fm-seedr { margin-bottom: 6px; }
+.fm-seedr .fm-opt { margin-bottom: 0; width: 100%; }
+.fm-qty { display: flex; align-items: center; gap: 6px; justify-content: flex-end; padding: 3px 4px 0; }
+.fm-qty button { min-width: 44px; padding: 4px 10px; }
+.fm-qty b { min-width: 28px; text-align: center; font-size: 17px; }
+.fm-qty.on b { color: #3f7a1e; }
+.fm-plsel { position: sticky; bottom: 0; width: 100%; margin-top: 8px; box-shadow: 0 -6px 14px rgba(246,236,212,.9); }

@@ -34,6 +34,16 @@
     host.appendChild(wrap);
     const $ = s => wrap.querySelector(s);
     const body = $('.fm-body');
+    // v2.36.2 (Ivan: "sve treperi"): svaki odgovor servera crtao je cijeli zaslon iznova, pa su gumbi bljeskali,
+    // a donji izbornik ponovno "ulijetao". Sad se dio zaslona mijenja samo kad mu se HTML stvarno promijeni.
+    const nativeHTML = Object.getOwnPropertyDescriptor(Element.prototype, 'innerHTML');
+    for (const el of [$('.fm-top'), $('.fm-tabs'), $('.fm-wtb'), $('.fm-wbar'), body, $('.fm-sheet')]) {
+      if (!el) continue;
+      Object.defineProperty(el, 'innerHTML', {
+        get() { return nativeHTML.get.call(this); },
+        set(v) { if (this.__h === v) return; this.__h = v; nativeHTML.set.call(this, v); },
+      });
+    }
     const send = a => { if (closed) return; busy = Date.now(); opts.send({ type: 'farmaAct', a }); };
     opts.send({ type: 'farmaOpen' });
 
@@ -427,9 +437,9 @@
         title = 'Odaberi sjeme';
         // v2.36.1 (Ivan): koliko je praznih polja i koliko čega posaditi odjednom
         const empty = f.plots.filter(p => !p.c && !p.r).length, q = sheet.q || (sheet.q = {}), tot = Object.values(q).reduce((a, b) => a + b, 0), cost = Object.keys(q).reduce((a, k) => a + q[k] * F.CROPS[k].c, 0);
-        list = `<p class="fm-left">🟫 Prazna polja: <b>${empty}</b>${empty ? ` · odabrano <b>${tot}</b>` : ''}</p><p class="muted fm-note">${empty ? 'Dodirni usjev da ga odabereš za sadnju jednim dodirom, ili s − / + složi koliko čega želiš posaditi odjednom.' : 'Nema praznih polja. Dodirni usjev da ga odabereš za sljedeću sadnju.'}</p>`;
+        list = `<p class="fm-left">🟫 Prazna polja: <b>${empty}</b>${empty ? ` · odabrano <b class="fm-qt">${tot}</b>` : ''}</p><p class="muted fm-note">${empty ? 'Dodirni usjev da ga odabereš za sadnju jednim dodirom, ili klizačem složi koliko čega želiš posaditi odjednom.' : 'Nema praznih polja. Dodirni usjev da ga odabereš za sljedeću sadnju.'}</p>`;
         list += Object.keys(F.CROPS).map(k => { const C = F.CROPS[k], n = q[k] || 0, lock = C.lv > L;
-          return `<div class="fm-seedr">${row(`data-pick="${k}"`, I[k].e, I[k].n, C.lv, `${fmtDur(C.m)} · urod ${C.y} × ${I[k].p} 🪙 · ${C.xp} ⭐`, C.c, k === seed)}${!lock && empty ? `<div class="fm-qty${n ? ' on' : ''}"><button class="small ghost" data-sq="${k}" data-d="-1" ${n ? '' : 'disabled'}>−</button><b>${n}</b><button class="small ghost" data-sq="${k}" data-d="1" ${tot >= empty ? 'disabled' : ''}>+</button><button class="small ghost" data-sq="${k}" data-d="${empty - tot}" ${tot >= empty ? 'disabled' : ''}>Sve</button></div>` : ''}</div>`; }).join('');
+          return `<div class="fm-seedr">${row(`data-pick="${k}"`, I[k].e, I[k].n, C.lv, `${fmtDur(C.m)} · urod ${C.y} × ${I[k].p} 🪙 · ${C.xp} ⭐`, C.c, k === seed)}${!lock && empty ? `<div class="fm-qty${n ? ' on' : ''}"><input type="range" class="fm-sl" min="0" max="${empty}" step="1" value="${n}" data-sr="${k}" aria-label="Koliko posaditi: ${esc(I[k].n)}"><b>${n}</b><button class="small ghost" data-sq="${k}" data-d="${empty}">Sve</button></div>` : ''}</div>`; }).join('');
         if (empty) list += `<button class="fm-plsel" data-a="plantSel" ${tot && f.c >= cost ? '' : 'disabled'}>🌱 Posadi odabrano (${tot}) · ${num(cost)} 🪙</button>`;
       } else if (sheet.k === 'shop') {
         title = '🛒 Gradi i sadi';
@@ -672,6 +682,7 @@
         `<button class="fm-opt" data-a="isle" ${L < need || f.c < cost ? 'disabled' : ''}><span class="fm-oe">🏝️</span><span class="fm-ot"><b>${n ? `Proširi Školjić na ${n + I.step} × ${n + I.step}` : `Kupi Školjić (${I.start} × ${I.start})`}</b><small>${L < need ? '🔒 razina ' + need : n ? 'više mjesta na otoku' : 'nova zemlja + most'}</small></span><span class="fm-oc">${num(cost)} 🪙</span></button>`;
     }
 
+    let shownK = null;
     function render(keepScroll) {
       if (closed) return;
       renderTop(); renderTabs();
@@ -688,7 +699,11 @@
       }
       const sh = $('.fm-sheet');
       if (sheet && sh.classList.contains('hid')) sheetAt = Date.now();
+      // isti prozor je već otvoren: novi sadržaj bez ponovnog ulijetanja odozdo
+      const still = !!sheet && !sh.classList.contains('hid') && shownK === sheet.k;
       sh.innerHTML = f ? sheetHtml() : '';
+      if (still) { const sp = sh.querySelector('.fm-sp'); if (sp) sp.classList.add('fm-keep'); }
+      shownK = sheet ? sheet.k : null;
       sh.classList.toggle('hid', !sheet || !sh.innerHTML);
     }
 
@@ -794,7 +809,19 @@
     });
 
     wrap.addEventListener('input', e => {
-      const el = e.target; if (!el.dataset || !el.dataset.tcoin || !sheet || sheet.k !== 'trade') return;
+      const el = e.target;
+      // v2.36.2 (Ivan): klizač umjesto − / + u izborniku sjemena; svi klizači dijele prazna polja
+      if (el.dataset && el.dataset.sr && sheet && sheet.k === 'seed' && f) {
+        const q = sheet.q || (sheet.q = {}), k = el.dataset.sr, empty = f.plots.filter(p => !p.c && !p.r).length, other = Object.keys(q).reduce((a, x) => a + (x === k ? 0 : q[x]), 0);
+        const v = Math.max(0, Math.min(empty - other, Math.floor(+el.value) || 0)); if (+el.value !== v) el.value = v;
+        if (v) q[k] = v; else delete q[k];
+        const box = el.closest('.fm-qty'); if (box) { box.classList.toggle('on', !!v); const b = box.querySelector('b'); if (b) b.textContent = v; }
+        const tot = Object.values(q).reduce((a, b) => a + b, 0), cost = Object.keys(q).reduce((a, x) => a + q[x] * F.CROPS[x].c, 0);
+        const qt = wrap.querySelector('.fm-qt'); if (qt) qt.textContent = tot;
+        const pb = wrap.querySelector('.fm-plsel'); if (pb) { pb.textContent = `🌱 Posadi odabrano (${tot}) · ${num(cost)} 🪙`; pb.disabled = !(tot && f.c >= cost); }
+        return;
+      }
+      if (!el.dataset || !el.dataset.tcoin || !sheet || sheet.k !== 'trade') return;
       const v = Math.max(0, Math.min(F.TRADE.coins, Math.floor(+el.value) || 0));
       if (el.dataset.tcoin === 'give') sheet.gc = v; else sheet.wc = v;
       const sm = wrap.querySelector('.fm-tfoot .fm-left'); if (sm) sm.innerHTML = `Daješ: <b>${esc(F.tradeTxt(sheet.give, sheet.gc))}</b><br>Tražiš: <b>${esc(F.tradeTxt(sheet.want, sheet.wc))}</b>`;
@@ -844,7 +871,7 @@
         busy = 0;
         render(!first);
       } else if (m.type === 'farmaFriends') {
-        fr = m; if (m.msg) opts.toast(m.msg); render(true);
+        fr = m; if (m.msg) opts.toast(m.msg); body.__h = null; render(true); // npr. gumb za dar se opet omogući
       } else if (m.type === 'farmaTop') {
         top = m; if (tab === 'susjedi' && !visit) render(true);
       } else if (m.type === 'farmaVisit') {

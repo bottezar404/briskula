@@ -163,6 +163,8 @@
   // v2.25.3 (Ivan): usjevi rastu ~40 % brže, radionice rade dvostruko brže
   for (const k in CROPS) CROPS[k].m = Math.max(1, Math.round(CROPS[k].m * 0.6));
   for (const k in RECIPES) RECIPES[k].m = Math.max(5, Math.round(RECIPES[k].m * 0.5));
+  // v2.32 (prijedlog #41, Ivan): prerada je trajala predugo → sve radionice još dvostruko brže (sirovine ostaju iste)
+  for (const k in RECIPES) RECIPES[k].m = Math.max(3, Math.round(RECIPES[k].m * 0.5));
   // v2.25.4: i životinje i stabla daju ~40 % brže
   for (const k in ANIMALS) ANIMALS[k].m = Math.max(5, Math.round(ANIMALS[k].m * 0.6));
   for (const k in TREES) TREES[k].h = Math.round(TREES[k].h * 0.6 * 4) / 4; // i stabla ~40 % brže (na četvrt sata)
@@ -275,7 +277,7 @@
     { n: 'Kaštel', e: '🏰', lv: 12, c: 8000, luck: 0.18, find: 0.05, cap: 120 },
   ];
   const houseOf = f => HOUSE[Math.min(HOUSE.length - 1, f.hl || 0)];
-  const capOf = (lv, hl) => START.cap + lv * CAP_STEP + HOUSE[Math.min(HOUSE.length - 1, hl || 0)].cap; // v2.21: veće spremište (prije 60 + 30 po proširenju)
+  const capOf = (lv, hl, skl) => START.cap + lv * CAP_STEP + HOUSE[Math.min(HOUSE.length - 1, hl || 0)].cap + (skl ? SKL[skl].cap : 0); // v2.21: veće spremište (prije 60 + 30 po proširenju)
   /** nadogradnja kuće za novčiće; vraća { err } ili { ok, msg } */
   function houseUp(f) {
     const nx = HOUSE[(f.hl || 0) + 1];
@@ -286,6 +288,48 @@
     f.c -= nx.c; f.hl = (f.hl || 0) + 1; f.cap += nx.cap - old.cap;
     return { ok: true, msg: `${nx.e} Sad imaš ${nx.n}! Sreća je ${Math.round(nx.luck * 100)} %, a spremište ${f.cap}.` };
   }
+  // ---------- v2.32 (prijedlog #41): majstor i nadogradnje (malo kao u strateškim igrama) ----------
+  // Majstor gradi jednu stvar odjednom (drugi majstor se kupuje). Najviša razina svega ovisi o kući (kao glavna zgrada).
+  // Radionica (razine 1–5): radi brže i ima veći red. Skladište (zgrada 2 × 2, razine 1–5): puno više mjesta.
+  // Obrambeni zid (razine 1–5): sam otjera dio nepodopština susjeda, uvijek, bez odmora.
+  const B_SPEED = [1, 1, 0.85, 0.72, 0.6, 0.5];          // po razini radionice: koliki dio vremena treba
+  const B_UPTIME = [0, 0, 5, 20, 60, 120];               // minute nadogradnje na tu razinu
+  const SKL = [{ cap: 0 }, { cap: 80, c: 600, m: 2 }, { cap: 180, c: 1500, m: 10 }, { cap: 320, c: 3000, m: 30 }, { cap: 500, c: 5500, m: 60 }, { cap: 750, c: 9000, m: 120 }];
+  const ZID = [{ b: 0 }, { b: 0.08, c: 300, m: 2 }, { b: 0.16, c: 900, m: 10 }, { b: 0.24, c: 2000, m: 30 }, { b: 0.32, c: 4000, m: 60 }, { b: 0.4, c: 7000, m: 120 }];
+  const UP = { max: 5, skl: 4, zid: 5, mj: { lv: 10, c: 3000 } }; // od koje razine igrača: skladište, zid, drugi majstor
+  const upMax = f => Math.min(UP.max, 2 + (f.hl || 0)); // kamena kuća 2, konoba 3, kat 4, kaštel 5
+  const bLv = b => (b && b.l) || 1;
+  const bSpeed = b => B_SPEED[bLv(b)];
+  const qMaxOf = b => QMAX + (bLv(b) >= 3 ? 1 : 0) + (bLv(b) >= 5 ? 1 : 0);
+  const bUpCost = (k, l) => Math.round(BUILDINGS[k].c * 0.6 * (l - 1));
+  const builders = f => 1 + (f.mj || 0);
+  const upsOf = f => f.ups || [];
+  /** što nadogradnja k ('b:<radionica>', 's' skladište, 'z' zid) traži za sljedeću razinu → { l, c, m (min), lock?, max? } */
+  function upInfo(f, k) {
+    if (k === 's' || k === 'z') {
+      const T = k === 's' ? SKL : ZID, cur = k === 's' ? f.skl || 0 : f.zid || 0, l = cur + 1, need = k === 's' ? UP.skl : UP.zid;
+      if (l > UP.max) return { l: cur, max: true };
+      return { l, c: T[l].c, m: T[l].m, lock: f.lv < need ? `razina ${need}` : l > upMax(f) ? 'veća kuća' : null };
+    }
+    const bk = k.slice(2), b = f.bld[bk];
+    if (!b || !BUILDINGS[bk]) return null;
+    const l = bLv(b) + 1;
+    if (l > UP.max) return { l: l - 1, max: true };
+    return { l, c: bUpCost(bk, l), m: B_UPTIME[l], lock: l > upMax(f) ? 'veća kuća' : null };
+  }
+  // završi gotove nadogradnje (zove tick i nepodopština)
+  function upTick(f, now) {
+    if (!f.ups || !f.ups.length) return;
+    f.ups = f.ups.filter(u => {
+      if (now < u.e) return true;
+      if (u.k === 's') { f.cap += SKL[u.l].cap - SKL[u.l - 1].cap; f.skl = u.l; }
+      else if (u.k === 'z') f.zid = u.l;
+      else { const b = f.bld[u.k.slice(2)]; if (b) b.l = u.l; }
+      (f.upd || (f.upd = [])).push({ k: u.k, l: u.l, t: u.e }); if (f.upd.length > 5) f.upd.shift();
+      return false;
+    });
+  }
+  const upName = k => k === 's' ? 'Skladište' : k === 'z' ? 'Obrambeni zid' : (BUILDINGS[k.slice(2)] || { n: '' }).n;
   const WATER = 0.25;        // susjed zalije: usjev raste 25 % brže
   const HELP_DAY = 5;        // koliko polja jedan susjed smije zaliti jednom imanju na dan
   const HELP_PAY = { c: 3, xp: 1 }; // nagrada susjedu za svako zalijevanje
@@ -403,7 +447,7 @@
   }
 
   // ---------- karta ----------
-  const SIZE = { p: [1, 1], t: [1, 1], a: [1, 1], d: [1, 1], b: [2, 2], h: [2, 2] };
+  const SIZE = { p: [1, 1], t: [1, 1], a: [1, 1], d: [1, 1], b: [2, 2], h: [2, 2], s: [2, 2] };
   // svi zauzeti komadi: [{ w (vrsta), i, x, y, sw, sh }]
   function objects(f) {
     const P = f.pos, out = [];
@@ -413,6 +457,7 @@
     P.d.forEach((q, i) => out.push({ w: 'd', i, k: q[0], x: q[1], y: q[2], sw: 1, sh: 1 }));
     for (const k in P.b) out.push({ w: 'b', i: k, x: P.b[k][0], y: P.b[k][1], sw: 2, sh: 2 });
     if (P.h) out.push({ w: 'h', i: 0, x: P.h[0], y: P.h[1], sw: 2, sh: 2 });
+    if (P.s) out.push({ w: 's', i: 0, x: P.s[0], y: P.s[1], sw: 2, sh: 2 }); // v2.32 skladište
     return out;
   }
   // je li pravokutnik slobodan (ign = komad koji se premješta)
@@ -434,7 +479,7 @@
   /** imanja iz prve verzije (bez karte) dobiju raspored; vraća true ako je nešto promijenjeno */
   function migrate(f) {
     let ch = false;
-    if (f.cap < capOf(f.capLv || 0, f.hl)) { f.cap = capOf(f.capLv || 0, f.hl); ch = true; } // starija imanja dobiju veće spremište
+    if (f.cap < capOf(f.capLv || 0, f.hl, f.skl)) { f.cap = capOf(f.capLv || 0, f.hl, f.skl); ch = true; } // starija imanja dobiju veće spremište
     if (f.pos && f.land) return ch;
     f.land = LAND.start;
     f.trees = (f.trees || []).filter(Boolean);
@@ -491,6 +536,7 @@
     wildTick(f, now, rnd);
     specialTick(f, now, rnd);
     hailTick(f, now, rnd);
+    upTick(f, now);
   }
   // 🧊 tuča: svaka tuča koja je počela nakon zadnje provjere (f.hz) jednom pogodi imanje
   function hailTick(f, now, rnd) {
@@ -602,10 +648,11 @@
         const w = a.what, sz = SIZE[w];
         if (!sz) return { err: 'Krivo.' };
         const i = w === 'b' ? String(a.i) : Math.floor(+a.i);
-        const cur = w === 'h' ? f.pos.h : w === 'b' ? f.pos.b[i] : w === 'd' ? f.pos.d[i] : f.pos[w][i];
+        const cur = w === 'h' ? f.pos.h : w === 's' ? f.pos.s : w === 'b' ? f.pos.b[i] : w === 'd' ? f.pos.d[i] : f.pos[w][i];
         if (!cur) return { err: 'Toga više nema.' };
-        if (!fits(f, a.x, a.y, sz[0], sz[1], { w, i: w === 'h' ? 0 : i })) return { err: 'Tu nema mjesta.' };
+        if (!fits(f, a.x, a.y, sz[0], sz[1], { w, i: w === 'h' || w === 's' ? 0 : i })) return { err: 'Tu nema mjesta.' };
         if (w === 'h') f.pos.h = [a.x, a.y];
+        else if (w === 's') f.pos.s = [a.x, a.y];
         else if (w === 'b') f.pos.b[i] = [a.x, a.y];
         else if (w === 'd') { cur[1] = a.x; cur[2] = a.y; }
         else f.pos[w][i] = [a.x, a.y];
@@ -716,11 +763,11 @@
         if (!b) return { err: `Prvo izgradi: ${BUILDINGS[r.b].n}.` };
         if (b.br) return { err: `${BUILDINGS[r.b].n} je oštećen/a u oluji. Prvo popravi.` };
         if (r.lv > L) return { err: `${ITEMS[a.r].n} se otključava na razini ${r.lv}.` };
-        if (b.q.length >= QMAX) return { err: 'Red je pun, pričekaj da se nešto napravi.' };
+        if (b.q.length >= qMaxOf(b)) return { err: 'Red je pun, pričekaj da se nešto napravi.' };
         if (!has(f, r.in)) return { err: `Treba ${fmtNeed(r.in)}.` };
         take(f, r.in);
         const last = b.q.length ? b.q[b.q.length - 1].e : 0;
-        b.q.push({ r: a.r, e: Math.max(now, last) + r.m * MIN });
+        b.q.push({ r: a.r, e: Math.max(now, last) + Math.round(r.m * MIN * bSpeed(b)) });
         return done();
       }
       case 'takeOut': {
@@ -792,6 +839,34 @@
         if (f.c < S.c) return { err: `Za to treba ${S.c} 🪙.` };
         f.c -= S.c; f.os = (f.os || 0) + 1;
         return done(`📋 Novo mjesto za narudžbe! Sad ih imaš ${ordersOf(f)}.`);
+      }
+      case 'up': {
+        // 👷 nadogradnja (ili gradnja skladišta): k = 'b:<radionica>' | 's' | 'z'
+        const k = String(a.k || '');
+        if (!(k === 's' || k === 'z' || (k.startsWith('b:') && BUILDINGS[k.slice(2)]))) return { err: 'Krivo.' };
+        const U = upInfo(f, k);
+        if (!U) return { err: 'Prvo izgradi radionicu.' };
+        if (U.max) return { err: `${upName(k)} je već na najvišoj razini.` };
+        if (U.lock) return { err: U.lock === 'veća kuća' ? `Za razinu ${U.l} treba veća kuća (nadogradi kuću).` : `${upName(k)} se otključava na ${U.lock}.` };
+        const ups = upsOf(f);
+        if (ups.some(u => u.k === k)) return { err: 'Majstor to već gradi.' };
+        if (ups.length >= builders(f)) return { err: builders(f) > 1 ? 'Oba majstora su zauzeta.' : 'Majstor je zauzet. Pričekaj da završi (ili zaposli drugog).' };
+        if (k === 's' && !f.pos.s) {
+          if (!fits(f, a.x, a.y, 2, 2)) return { err: 'Tu nema mjesta (skladište treba 2 × 2).' };
+        }
+        if (f.c < U.c) return { err: `Za to treba ${U.c} 🪙.` };
+        f.c -= U.c;
+        if (k === 's' && !f.pos.s) f.pos.s = [a.x, a.y];
+        (f.ups || (f.ups = [])).push({ k, l: U.l, e: now + U.m * MIN, s: now });
+        xp += Math.max(2, Math.round(U.c / 150));
+        return done(`👷 Majstor gradi: ${upName(k)} (razina ${U.l}). Gotovo za ${U.m < 60 ? U.m + ' min' : U.m / 60 + ' h'}.`);
+      }
+      case 'majstor': {
+        if (f.mj) return { err: 'Već imaš dva majstora.' };
+        if (L < UP.mj.lv) return { err: `Drugi majstor dolazi na razini ${UP.mj.lv}.` };
+        if (f.c < UP.mj.c) return { err: `Za to treba ${UP.mj.c} 🪙.` };
+        f.c -= UP.mj.c; f.mj = 1;
+        return done('👷👷 Zaposlen je drugi majstor: sad se grade dvije stvari odjednom!');
       }
       case 'repair': {
         const b = f.bld[a.b];
@@ -938,6 +1013,9 @@
     vic.hit = { d: day, n: (vic.hit && vic.hit.d === day ? vic.hit.n : 0) + 1, at: now };
     const guard = Object.keys(DECOS).find(g => DECOS[g].g === k && vic.pos.d.some(d => d[0] === g) && guardReady(vic, g, now));
     const push = e => { vic.log.push(e); if (vic.log.length > LOG_MAX) vic.log.splice(0, vic.log.length - LOG_MAX); };
+    upTick(vic, now);
+    // 🧱 obrambeni zid (v2.32): uvijek spreman, otjera ZID[l].b nepodopština
+    if (vic.zid && rnd() < ZID[vic.zid].b) { push({ t: now, n: aname, a: 'z', x: k, k: vic.zid }); return { ok: true, blocked: true, n: 0, wall: vic.zid }; }
     if (guard && rnd() < RAID.guard) { guardRest(vic, guard, now); push({ t: now, n: aname, a: 'b', x: k, k: 0 }); return { ok: true, blocked: true, n: 0, guard }; }
     for (let i = targets.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [targets[i], targets[j]] = [targets[j], targets[i]]; }
     const hit = targets.slice(0, R.bld || R.kill);
@@ -1067,19 +1145,23 @@
     if (L === TRADE.lv) open.push({ e: '🔄', n: 'Razmjena sa susjedima', s: 'u Susjedima' });
     ORDER_SLOTS.forEach(S => { if (S.lv === L) open.push({ e: '➕', n: 'Novo mjesto za narudžbu', s: `kupuje se u Narudžbama (${S.c} 🪙)` }); });
     HOUSE.forEach(Hs => { if (Hs.lv === L) open.push({ e: Hs.e, n: Hs.n, s: 'nadogradnja kuće' }); });
+    if (L === UP.skl) open.push({ e: '📦', n: 'Skladište', s: 'zgrada koja se nadograđuje: puno više mjesta' });
+    if (L === UP.zid) open.push({ e: '🧱', n: 'Obrambeni zid', s: 'sam tjera nepodopštine susjeda' });
+    if (L === UP.mj.lv) open.push({ e: '👷', n: 'Drugi majstor', s: 'dvije nadogradnje odjednom' });
     for (let n = LAND.start; n < LAND.max; n += LAND.step) if (landLv(n) === L) open.push({ e: '🗺️', n: `Proširenje zemlje na ${n + LAND.step} × ${n + LAND.step}`, s: 'u 🛒 Gradi → Zemlja' });
     return { reward, open };
   }
 
   /** dio imanja koji vidi susjed */
   function publicView(f) {
-    return { lv: f.lv, xp: f.xp, hl: f.hl || 0, gcd: f.gcd || {}, plots: f.plots, trees: f.trees, pens: f.pens, land: f.land, pos: f.pos, bld: Object.fromEntries(Object.keys(f.bld).map(k => [k, { q: f.bld[k].q.map(j => ({ r: j.r, e: j.e })) }])) };
+    return { lv: f.lv, xp: f.xp, hl: f.hl || 0, gcd: f.gcd || {}, zid: f.zid || 0, skl: f.skl || 0, ups: f.ups || [], plots: f.plots, trees: f.trees, pens: f.pens, land: f.land, pos: f.pos, bld: Object.fromEntries(Object.keys(f.bld).map(k => [k, { l: f.bld[k].l, q: f.bld[k].q.map(j => ({ r: j.r, e: j.e })) }])) };
   }
 
   const api = {
     NAME, feedFor, WEATHER, weatherAt, setWeather: k => { fixedW = k || null; }, GUARD_REST, guardReady, RAIN, HAIL, hailTick, GROW_RATE, FERT, fertCost, lvCoins, LEVEL_DUK_OLD, DAILY, WILD, RARITY, HUNT, wildTick, wildTier, wildCoins, FISH, FISHING, baitOf, TRADE, tradeOffer, tradeAnswer, tradeCancel, tradeClean, tradeTxt, tradeWhy, RAIDS, RAID, raid, ORDER_SLOTS, ordersOf, SPECIAL, makeSpecial, raidCheck, repairCost, HOUSE, houseOf, houseUp, capOf, ITEMS, CROPS, TREES, ANIMALS, BUILDINGS, RECIPES, DECOS, DECO_MAX, LAND, SIZE, landCost, landLv, objects, fits, freeSpot, migrate, QMAX, LV_MAX, START, MAX, CAP_STEP, WATER, HELP_DAY, HELP_PAY, GIFT_RCV, BOX_MAX, ORDERS, LEVEL_DUK, MIN, H,
     xpAt, levelOf, cropMs, wiltMs, readyAt, plotState, treeReady, penReady, plotsMax, treesMax, pensMax, plotCost, treeSlotCost, penCost, capCost,
     invCount, has, fmtNeed, producible, newFarm, tick, act, bldJobs, helpLeft, waterable, water, gift, publicView, addXp, unlocksAt,
+    B_SPEED, B_UPTIME, SKL, ZID, UP, upMax, bLv, bSpeed, qMaxOf, bUpCost, builders, upsOf, upInfo, upTick, upName,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Farma = api;

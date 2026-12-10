@@ -184,7 +184,7 @@ function create({ store, ACC, send, toUser, userRow, newImgs, day, tg, pushAccou
         const res = F.raid(vic, fid, me, u.id, nameOf(u), k, now(), day());
         if (res.err) { send(ws, Object.assign(visitMsg(u, fid), { err: res.err })); return true; }
         save(fid, vic); save(u.id, me);
-        const G = res.guard && F.DECOS[res.guard];
+        const G = res.wall ? { e: '🧱', n: `Obrambeni zid (razina ${res.wall})` } : res.guard && F.DECOS[res.guard];
         const what = res.blocked ? `${G.e} ${G.n} je otjerao/la: ${R.e} ${R.n.toLowerCase()}!`
           : R.bld ? `${R.e} ${R.n}: pokvarena je radionica ${F.BUILDINGS[res.b].n}.` : `${R.e} ${R.n}: ${R.txt}, uništeno ${res.n} ${res.n === 1 ? 'polje' : 'polja'}.`;
         send(ws, Object.assign(visitMsg(u, fid), { msg: (res.blocked ? `Ups, ne ide! ${what} (−${R.c} 🪙)` : `😈 ${what} (−${R.c} 🪙)`) }));

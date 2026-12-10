@@ -272,6 +272,51 @@ F.setWeather('oblak'); // vrijeme (kiša, sunce) se posebno provjerava
   console.log('stancija: sreća i nadogradnja kuće ok');
 }
 
+// ---------- v2.32 (prijedlog #41): majstor, nadogradnje radionica, skladište i obrambeni zid ----------
+{
+  const t = 1e12, d = '2026-12-10';
+  const f = F.newFarm(t); f.lv = 10; f.xp = F.xpAt(10); f.c = 100000; F.tick(f, t);
+  assert(F.RECIPES.brasno.m <= 3 && F.RECIPES.vino.m <= 45, 'radionice su dvostruko brže: ' + F.RECIPES.brasno.m + '/' + F.RECIPES.vino.m);
+  const sp = F.freeSpot(f, 2, 2); assert(F.act(f, { type: 'build', b: 'mlin', x: sp[0], y: sp[1] }, t).ok);
+  assert.strictEqual(F.bLv(f.bld.mlin), 1); assert.strictEqual(F.qMaxOf(f.bld.mlin), F.QMAX);
+  // razina 2: majstor gradi 5 min, onda je mlin brži
+  const c0 = f.c, r = F.act(f, { type: 'up', k: 'b:mlin' }, t);
+  assert(r.ok, r.err); assert.strictEqual(f.c, c0 - F.bUpCost('mlin', 2));
+  assert(/zauzet/.test(F.act(f, { type: 'up', k: 'z' }, t).err), 'jedan majstor, jedna gradnja');
+  assert(/već gradi/.test(F.act(f, { type: 'up', k: 'b:mlin' }, t).err));
+  F.tick(f, t + 4 * MIN); assert.strictEqual(F.bLv(f.bld.mlin), 1, 'još se gradi');
+  F.tick(f, t + 5 * MIN); assert.strictEqual(F.bLv(f.bld.mlin), 2); assert(!F.upsOf(f).length); assert.strictEqual(f.upd[0].k, 'b:mlin');
+  f.inv = { psenica: 30 };
+  const t2 = t + 10 * MIN; assert(F.act(f, { type: 'make', r: 'brasno' }, t2).ok);
+  assert.strictEqual(f.bld.mlin.q[0].e, t2 + Math.round(F.RECIPES.brasno.m * MIN * 0.85));
+  // kamena kuća dopušta samo razinu 2
+  assert(/veća kuća/.test(F.act(f, { type: 'up', k: 'b:mlin' }, t2).err));
+  f.hl = 3; f.cap += F.HOUSE[3].cap; // kaštel: do 5
+  for (let l = 3, tt = t2; l <= 5; l++) { assert(F.act(f, { type: 'up', k: 'b:mlin' }, tt).ok); tt += F.B_UPTIME[l] * MIN; F.tick(f, tt); assert.strictEqual(F.bLv(f.bld.mlin), l); }
+  assert.strictEqual(F.qMaxOf(f.bld.mlin), F.QMAX + 2); assert.strictEqual(F.bSpeed(f.bld.mlin), 0.5);
+  assert(/najvišoj/.test(F.act(f, { type: 'up', k: 'b:mlin' }, t + 9 * F.H).err));
+  // skladište: gradi se na karti, pa daje mjesta
+  const T = t + 10 * F.H, cap0 = f.cap, ss = F.freeSpot(f, 2, 2);
+  assert(F.act(f, { type: 'up', k: 's', x: ss[0], y: ss[1] }, T).ok);
+  assert.deepStrictEqual(f.pos.s, ss); assert(!F.fits(f, ss[0], ss[1], 1, 1), 'skladište zauzima mjesto');
+  assert(F.act(f, { type: 'majstor' }, T).ok); assert.strictEqual(F.builders(f), 2);
+  assert(F.act(f, { type: 'up', k: 'z' }, T).ok, 'drugi majstor gradi zid');
+  F.tick(f, T + 2 * MIN); assert.strictEqual(f.skl, 1); assert.strictEqual(f.cap, cap0 + F.SKL[1].cap); assert.strictEqual(f.zid, 1);
+  assert(F.act(f, { type: 'move', what: 's', i: 0, x: ss[0], y: ss[1] }, T).ok);
+  F.migrate(f); assert.strictEqual(f.cap, cap0 + F.SKL[1].cap, 'migrate ne mijenja');
+  // zid: zaustavi nepodopštinu bez odmora
+  const a = F.newFarm(t); a.lv = 10; a.c = 5000;
+  f.plots.forEach((p, i) => { f.plots[i] = { c: 'psenica', t: T }; });
+  const rb = F.raid(f, 2, a, 1, 'Ana', 'vrane', T + 3 * MIN, d, () => 0.01);
+  assert(rb.ok && rb.blocked && rb.wall === 1, JSON.stringify(rb)); assert.strictEqual(f.log[f.log.length - 1].a, 'z');
+  const pv = F.publicView(f); assert.strictEqual(pv.zid, 1); assert.strictEqual(pv.bld.mlin.l, 5);
+  // nisko: skladište i zid zaključani
+  const g = F.newFarm(t); g.lv = 3; g.c = 9999; F.tick(g, t);
+  assert(/razina 4/.test(F.act(g, { type: 'up', k: 's', x: 6, y: 6 }, t).err)); assert(/razina 5/.test(F.act(g, { type: 'up', k: 'z' }, t).err));
+  assert(/razini 10/.test(F.act(g, { type: 'majstor' }, t).err));
+  console.log('stancija: majstor, nadogradnje radionica, skladište i zid ok');
+}
+
 // ---------- nepodopštine ----------
 {
   const t = 1e12, d = '2026-12-09';

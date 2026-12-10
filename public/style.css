@@ -1842,3 +1842,13 @@ body.fm-on .chat { z-index: 60; } /* chat i poruke iznad Stancije */
 .fm-lvo { display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; }
 .fm-lvo .fm-opt { cursor: default; }
 .fm-lvup .fm-ctb { margin-top: 6px; }
+/* 👷 majstor i nadogradnje (prijedlog #41) */
+.fm-upr { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 12px; background: #fffaf0; color: #2b2213; margin: 6px 0; }
+.fm-upr .fm-ot { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.fm-upr .fm-pbar { display: block; margin-top: 4px; }
+.fm-upr > b.fm-cd { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.fm-upb { width: 100%; box-sizing: border-box; margin: 6px 0; }
+.fm-upb .fm-ot { flex: 1; }
+.fm-upn { margin: 8px 0 2px; }
+.fm-upn > b small { color: #8a6a1c; font-size: 13px; }
+.fm-blv { font-size: 12px; font-weight: 700; color: #8a6a1c; background: #fff3c4; border-radius: 8px; padding: 1px 6px; }

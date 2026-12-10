@@ -116,6 +116,34 @@
       const sub = U.lock ? `🔒 treba ${U.lock}${U.lock === 'veća kuća' ? ` (kuća dopušta do razine ${F.upMax(f)})` : ''}` : `${upEffect(k, U.l)} · 👷 ${durTxt(U.m)}`;
       return `<button class="fm-opt fm-upb" data-up="${k}" ${U.lock || busyAll || poor ? 'disabled' : ''}><span class="fm-oe">⬆️</span><span class="fm-ot"><b>${U.l === 1 && !k.startsWith('b:') ? 'Izgradi' : 'Nadogradi na razinu ' + U.l}</b><small>${sub}${!U.lock && busyAll ? ' · majstor je zauzet' : ''}</small></span><span class="fm-oc">${num(U.c)} 🪙</span></button>`;
     }
+    // ---------- 🏘️ selo (v2.34): stanovnici, porez, zalihe i vijeće ----------
+    function seloHtml() {
+      const S = F.selOf(f), t = nowS(), n = Math.floor(S.n), r = F.rankOf(S.n), R = F.RANKS[r], nx = F.RANKS[r + 1], H0 = F.happy(f), want = F.popWant(f), hs = F.housing(f), sm = F.supplyMax(f);
+      const PN = { osnova: 'osnova', ljepota: '🌼 ljepota imanja', porez: '💰 porez', zakon: '📜 zakon', hrana: '🧺 hrana', guzva: '🏚️ gužva' };
+      const eatH = S.n >= 1 ? S.s / (S.n * F.SELO.eat) : 0;
+      let h = `<div class="fm-selh"><span class="fm-selr">${R.e}</span><span><b>${R.n}</b><small>${n} stanovnika${nx ? ` · ${nx.e} ${nx.n} na ${nx.p}` : ''}</small></span></div>`;
+      if (nx) h += `<span class="fm-pbar"><i style="width:${Math.round(100 * Math.min(1, (S.n - R.p) / (nx.p - R.p)))}%"></i></span>`;
+      h += `<p class="fm-left">😊 Zadovoljstvo: <b>${H0.v} %</b> · 🏠 mjesta: <b>${hs}</b> · ⭐ napredak: <b>${F.prosperity(f)}</b></p>`;
+      h += `<p class="muted fm-note">${Object.keys(H0.parts).filter(k => H0.parts[k]).map(k => `${PN[k]} ${H0.parts[k] > 0 ? '+' : ''}${H0.parts[k]}`).join(' · ')}</p>`;
+      h += `<p class="muted fm-note">${H0.v < 35 ? '😟 Ljudi su nezadovoljni i odlaze. Donesi hranu, smanji porez ili izglasaj Feštu.' : H0.v < 50 ? '😐 Nitko novi ne dolazi dok zadovoljstvo ne bude barem 50 %.' : n < want ? `🙂 Dolaze novi stanovnici (želi ih doći ${want}).` : want >= hs ? '🏠 Svi su smješteni. Za nove ljude izgradi kuće (🛒 Gradi → Selo).' : '🏗️ Imanje treba više napretka: zgrade, nadogradnje, polja, stabla, ukrasi.'}</p>`;
+      // blagajna
+      const bank = Math.floor(S.b || 0);
+      h += `<h4 class="fm-th">🏛️ Općinska blagajna</h4><p class="muted fm-note">Porez: ${F.taxRate(f).toFixed(1).replace('.', ',')} 🪙 po stanovniku na sat, najviše ${F.SELO.bank} h u blagajni.</p>`;
+      h += `<button class="fm-opt" data-a="porez" ${bank < 1 ? 'disabled' : ''}><span class="fm-oe">💰</span><span class="fm-ot"><b>Skupi porez</b><small>${bank < 1 ? 'blagajna je prazna' : 'iz općinske blagajne'}</small></span><span class="fm-oc">${num(bank)} 🪙</span></button>`;
+      h += `<div class="fm-cats">${Object.keys(F.TAX).map(k => `<button class="small ${S.x === k ? '' : 'ghost'}" data-tax="${k}">${F.TAX[k].n} porez${F.TAX[k].h ? ` (${F.TAX[k].h > 0 ? '+' : ''}${F.TAX[k].h} 😊)` : ''}</button>`).join('')}</div>`;
+      // zalihe
+      h += `<h4 class="fm-th">🧺 Seoske zalihe · ${Math.floor(S.s)} / ${sm}</h4><span class="fm-pbar"><i style="width:${Math.round(100 * Math.min(1, S.s / sm))}%"></i></span>`;
+      h += `<p class="muted fm-note">${S.n >= 1 ? (S.s > 0 ? `Hrane ima za još ${eatH >= 1 ? Math.floor(eatH) + ' h' : 'manje od sat'}.` : '⚠️ Nema hrane! Stanovnici su nezadovoljni.') : 'Kad dođu prvi stanovnici, trebat će im hrana.'} Daj im usjeve, voće ili proizvode iz spremišta (vrijedi koliko i prodajna cijena).</p>`;
+      const food = Object.keys(f.inv).filter(k => f.inv[k] > 0 && !k.startsWith('r_')).sort((a, b) => f.inv[b] - f.inv[a] || I[a].p - I[b].p).slice(0, 8); // najprije ono čega ima najviše
+      h += food.length ? `<div class="fm-self">${food.map(k => `<button class="fm-opt fm-self1" data-opskrba="${k}" data-n="${Math.min(f.inv[k], Math.max(1, Math.ceil((sm - S.s) / I[k].p)))}" ${S.s >= sm ? 'disabled' : ''}><span class="fm-oe">${I[k].e}</span><span class="fm-ot"><b>${esc(I[k].n)}</b><small>imaš ${f.inv[k]} · ${I[k].p} po komadu</small></span></button>`).join('')}</div>` : '<p class="muted">Spremište je prazno.</p>';
+      // vijeće
+      const cd = S.zt ? S.zt + F.SELO.cd - t : 0;
+      h += `<h4 class="fm-th">📜 Vijeće</h4><p class="muted fm-note">Vrijedi jedan zakon odjednom. Vijeće se može predomisliti svakih ${F.SELO.cd / F.H} h${cd > 0 ? ` (sljedeća sjednica za <b class="fm-cd" data-e="${S.zt + F.SELO.cd}">${fmtLeft(cd)}</b>)` : ''}.</p>`;
+      h += Object.keys(F.LAWS).map(k => { const Lw = F.LAWS[k], on = S.z === k, lock = r < Lw.r; return `<button class="fm-opt${on ? ' on' : ''}" data-law="${k}" ${on || lock || cd > 0 ? 'disabled' : ''}><span class="fm-oe">${Lw.e}</span><span class="fm-ot"><b>${Lw.n}${on ? ' ✓' : ''}</b><small>${lock ? `🔒 ${F.RANKS[Lw.r].e} ${F.RANKS[Lw.r].n} (${F.RANKS[Lw.r].p} stanovnika)` : Lw.txt}${Lw.h ? ` · ${Lw.h > 0 ? '+' : ''}${Lw.h} 😊` : ''}</small></span></button>`; }).join('');
+      if (S.z && cd <= 0) h += `<button class="ghost small" data-law="">Ukini zakon</button>`;
+      h += `<p class="muted fm-note">Stupanj sela (${F.RANKS.map(x => x.e + ' ' + x.n).join(' · ')}) diže zaradu od narudžbi: sad +${Math.round((F.orderBonus(f) - 1) * 100)} %.</p>`;
+      return h;
+    }
     function majstorHtml() {
       const ups = F.upsOf(f), n = F.builders(f);
       let h = `<p class="fm-left">👷 Majstori: <b>${n - ups.length} od ${n}</b> slobodno${ups.length ? ` · gradi: ${ups.map(u => esc(F.upName(u.k))).join(', ')}` : ''}</p>`;
@@ -283,7 +311,7 @@
           ${c.hungry ? `<button class="small ghost fm-wb" data-a="feedAll">🌾 Nahrani (${c.hungry})</button>` : ''}
           ${f.lv >= F.FISHING.lv ? `<button class="small ghost fm-wb" data-a="fishSheet" title="Pecanje">🎣 Pecaj (${F.baitOf(f, nowS()).n})</button>` : ''}
         </div>
-        <div class="fm-wr">${f.lv >= 3 || Object.keys(f.bld).length ? `<button class="small ghost fm-wb fm-mj" data-a="majstor" title="Majstor i nadogradnje">👷 ${F.upsOf(f).length ? fmtLeft(Math.min(...F.upsOf(f).map(u => u.e)) - nowS()) : F.builders(f) > 1 ? '2' : ''}</button>` : ''}<button class="small fm-wb" data-a="shop">🛒 Gradi</button><button class="small ${edit ? '' : 'ghost '}fm-wb" data-a="edit">✋ ${edit ? 'Gotovo' : 'Uredi'}</button>${zoom}</div>`;
+        <div class="fm-wr">${f.lv >= 3 || Object.keys(f.bld).length ? `<button class="small ghost fm-wb fm-mj" data-a="majstor" title="Majstor i nadogradnje">👷 ${F.upsOf(f).length ? fmtLeft(Math.min(...F.upsOf(f).map(u => u.e)) - nowS()) : F.builders(f) > 1 ? '2' : ''}</button>` : ''}${f.lv >= F.SELO.lv ? `<button class="small ghost fm-wb fm-sel" data-a="selo" title="Selo i vijeće">${F.RANKS[F.rankOf(F.selOf(f).n)].e} ${Math.floor(F.selOf(f).n)}${F.selOf(f).b >= 1 ? ' 💰' : ''}</button>` : ''}<button class="small fm-wb" data-a="shop">🛒 Gradi</button><button class="small ${edit ? '' : 'ghost '}fm-wb" data-a="edit">✋ ${edit ? 'Gotovo' : 'Uredi'}</button>${zoom}</div>`;
       if (place) {
         const cost = place.move ? '' : place.w === 'p' ? ((f.fp || 0) > 0 ? ' · 🎁 besplatno' : ` · ${num(F.plotCost(f.plots.length))} 🪙`) : place.cost != null ? ` · ${num(place.cost)} 🪙` : '';
         pb.innerHTML = `<span><b>${place.emoji} ${esc(place.label)}${cost}</b><small>${place.move ? 'Dodirni novo mjesto' : 'Dodirni slobodno mjesto na zemlji'}</small></span><button class="small" data-a="placeEnd">${place.keep ? 'Gotovo' : 'Odustani'}</button>`;
@@ -387,6 +415,7 @@
       if (sheet.k === 'trade') return tradeSheet();
       if (sheet.k === 'weather') return weatherSheet();
       if (sheet.k === 'lvup') return lvUpSheet();
+      if (sheet.k === 'selo') return `<div class="fm-sbg" data-a="closeSheet"></div><div class="fm-sp"><div class="fm-sph"><b>🏘️ Selo i vijeće</b><button class="fm-ib" data-a="closeSheet" aria-label="Zatvori">✕</button></div><div class="fm-spl">${seloHtml()}</div></div>`;
       if (sheet.k === 'majstor') return `<div class="fm-sbg" data-a="closeSheet"></div><div class="fm-sp"><div class="fm-sph"><b>👷 Majstor i nadogradnje</b><button class="fm-ib" data-a="closeSheet" aria-label="Zatvori">✕</button></div><div class="fm-spl">${majstorHtml()}</div></div>`;
       if (sheet.k === 'skl') return `<div class="fm-sbg" data-a="closeSheet"></div><div class="fm-sp"><div class="fm-sph"><b>📦 Skladište${f.skl ? ' · razina ' + f.skl : ' (gradi se)'}</b><button class="fm-ib" data-a="closeSheet" aria-label="Zatvori">✕</button></div><div class="fm-spl"><p class="muted fm-note">Spremište: <b>${F.invCount(f)} / ${f.cap}</b>. Skladište daje ${f.skl ? `+${F.SKL[f.skl].cap}` : 'još ništa'} mjesta.</p>${upRow('s')}<div class="fm-row"><button class="ghost" data-a="move" style="flex:1">✋ Premjesti</button></div></div></div>`;
       const L = f.lv;
@@ -399,7 +428,7 @@
       } else if (sheet.k === 'shop') {
         title = '🛒 Gradi i sadi';
         const cat = sheet.cat || 'polja';
-        const cats = [['polja', '🟫 Polja'], ['stabla', '🌳 Stabla'], ['zivotinje', '🐓 Životinje'], ['zgrade', '🏭 Zgrade'], ['majstor', '👷 Nadogradnje'], ['ukrasi', '🌼 Ukrasi'], ['zemlja', '🗺️ Zemlja']];
+        const cats = [['polja', '🟫 Polja'], ['stabla', '🌳 Stabla'], ['zivotinje', '🐓 Životinje'], ['zgrade', '🏭 Zgrade'], ['majstor', '👷 Nadogradnje'], ['ukrasi', '🌼 Ukrasi'], ['selo', '🏘️ Selo'], ['zemlja', '🗺️ Zemlja']];
         list = `<div class="fm-cats">${cats.map(([k, n]) => `<button class="small ${cat === k ? '' : 'ghost'}" data-cat="${k}">${n}</button>`).join('')}</div>`;
         if (cat === 'polja') {
           const n = f.plots.length, mx = F.plotsMax(L);
@@ -419,9 +448,12 @@
           list += ks.length ? ks.map(k => { const B = F.BUILDINGS[k]; return row(`data-shop="b:${k}"`, B.e, B.n, B.lv, '2 × 2 · ' + Object.keys(F.RECIPES).filter(r => F.RECIPES[r].b === k).map(r => I[r].e + ' ' + I[r].n).join(', '), B.c, false, f.c < B.c); }).join('') : '<p class="muted">Sve zgrade su izgrađene. 🎉</p>';
         } else if (cat === 'majstor') {
           list += majstorHtml();
+        } else if (cat === 'selo') {
+          list += `<p class="muted fm-note">${L < F.SELO.lv ? `🔒 Selo se otvara na razini ${F.SELO.lv}.` : `U kuće se useljavaju stanovnici: plaćaju porez i pomažu imanju. Sad ima mjesta za ${F.housing(f)} ljudi.`}</p>`;
+          list += Object.keys(F.DECOS).filter(k => F.DECOS[k].st).map(k => { const D = F.DECOS[k]; return row(`data-shop="d:${k}"`, D.e, D.n, D.lv, `🏠 ${D.st} stanovnika`, D.c, false, f.c < D.c); }).join('');
         } else if (cat === 'ukrasi') {
           list += `<p class="muted fm-note">Ukrasi su za ljepotu, a strašilo, pas i gromobran čuvaju imanje od nepodopština susjeda. Staze i suhozid možeš slagati jedan za drugim.</p>`;
-          list += Object.keys(F.DECOS).map(k => { const D = F.DECOS[k]; return row(`data-shop="d:${k}"`, D.e, D.n, D.lv, D.g ? (F.RAIDS[D.g] ? `🛡 tjera: ${F.RAIDS[D.g].e} ${F.RAIDS[D.g].n.toLowerCase()}` : '🛡 štiti usjeve od tuče 🧊') : k === 'staza' || k === 'suhozid' || k === 'cvijece' ? 'slaži redom' : 'ukras', D.c, false, f.c < D.c); }).join('');
+          list += Object.keys(F.DECOS).filter(k => !F.DECOS[k].st).map(k => { const D = F.DECOS[k]; return row(`data-shop="d:${k}"`, D.e, D.n, D.lv, D.g ? (F.RAIDS[D.g] ? `🛡 tjera: ${F.RAIDS[D.g].e} ${F.RAIDS[D.g].n.toLowerCase()}` : '🛡 štiti usjeve od tuče 🧊') : k === 'staza' || k === 'suhozid' || k === 'cvijece' ? 'slaži redom' : 'ukras', D.c, false, f.c < D.c); }).join('');
         } else {
           list += landRow();
         }
@@ -471,6 +503,7 @@
       const R = F.RAIDS[e.x];
       if (e.a === 'h') return e.k ? `🧊 Tuča je uništila ${e.k} ${e.k === 1 ? 'polje' : e.k < 5 ? 'polja' : 'polja'}` : '🥅 Mreža je obranila usjeve od tuče';
       if (e.a === 'x' && R) return `${R.e} <b>${esc(e.n)}</b> ti je poslao/la: ${R.n.toLowerCase()} (${e.b ? 'pokvarena ' + esc(F.BUILDINGS[e.b] ? F.BUILDINGS[e.b].n : '') : `uništeno ${e.k} ${e.k === 1 ? 'polje' : 'polja'}`})`;
+      if (e.a === 's' && R) return `🛡️ <b>${esc(e.n)}</b> je poslao/la ${R.n.toLowerCase()}, ali seoska straža je to otjerala`;
       if (e.a === 'z' && R) return `🧱 <b>${esc(e.n)}</b> je poslao/la ${R.n.toLowerCase()}, ali obrambeni zid je to zaustavio`;
       if (e.a === 'b' && R) return `🛡 <b>${esc(e.n)}</b> je poslao/la ${R.n.toLowerCase()}, ali zaštita je to otjerala`;
       if (e.a === 'f') return `🌾 <b>${esc(e.n)}</b> ti je nahranio/la ${e.k} ${e.k === 1 ? 'životinju' : 'životinje'}`;
@@ -625,6 +658,7 @@
       // 🏝️ v2.33 (prijedlog #43): Školjić, drugi otok preko mosta
       const I = F.ISLE, n = f.i2 || 0;
       h += `<h4 class="fm-th">🏝️ Otok Školjić${n ? ` · ${n} × ${n}` : ''}</h4>`;
+      if (n) h += `<button class="ghost small" data-a="goIsle">🏝️ Pogledaj Školjić</button>`;
       if (n >= I.max) return h + '<p class="muted">Školjić je sav tvoj.</p>';
       const need = F.isleLv(n), cost = F.isleCost(n);
       return h + `<p class="muted fm-note">${n ? `Školjić raste za ${I.step} reda, do ${I.max} × ${I.max}.` : 'Mali otok istočno od imanja. Kad ga kupiš, do njega vodi drveni most, a na njega možeš stavljati sve: polja, stabla, životinje, zgrade i ukrase.'}</p>` +
@@ -692,6 +726,11 @@
       if (d.up) { send({ type: 'up', k: d.up }); return; }
       if (d.a === 'hire') return send({ type: 'majstor' });
       if (d.a === 'majstor') { sheet = { k: 'majstor' }; if (place) endPlace(); return render(true); }
+      if (d.a === 'selo') { sheet = { k: 'selo' }; if (place) endPlace(); return render(true); }
+      if (d.a === 'porez') return send({ type: 'porez' });
+      if (d.tax) return send({ type: 'tax', k: d.tax });
+      if (d.law != null) return send({ type: 'law', k: d.law || null });
+      if (d.opskrba) return send({ type: 'opskrba', it: d.opskrba, n: +d.n || 1 });
       if (d.a === 'move' && sheet && sheet.o) { const o = sheet.o, [e2, n] = objLabel(o); return startPlace({ move: { w: o.w, i: o.i }, sw: o.sw, sh: o.sh, emoji: e2, label: n }); }
       if (d.a === 'placeEnd') return endPlace();
       if (d.a === 'tipOk') { tipSeen = true; try { localStorage.setItem('brk_fmTip', '1'); } catch { } return render(true); }
@@ -699,6 +738,7 @@
       if (d.a === 'edit') { edit = !edit; if (place) { place = null; world.setMode(null); } return render(true); }
       if (d.a === 'expand') { send({ type: 'expand' }); sheet = null; return render(true); }
       if (d.a === 'isle') { send({ type: 'isle' }); sheet = null; return render(true); }
+      if (d.a === 'goIsle') { const n = f.i2 || 0; world.lookAt(F.ISLE.x + n / 2, F.ISLE.y + n / 2); sheet = null; return render(true); }
       if (d.pick) { seed = d.pick; try { localStorage.setItem(LS_SEED, seed); } catch { } sheet = null; return render(true); }
       if (d.a === 'remove' && sheet && sheet.o) { const o = sheet.o; send({ type: 'remove', what: o.w, i: o.i }); sheet = null; return; }
       if (d.a === 'clear') { send({ type: 'clear', i: sheet.i }); sheet = null; return; }

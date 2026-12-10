@@ -1854,3 +1854,10 @@ body.fm-on .chat { z-index: 60; } /* chat i poruke iznad Stancije */
 .fm-blv { font-size: 12px; font-weight: 700; color: #8a6a1c; background: #fff3c4; border-radius: 8px; padding: 1px 6px; }
 button.fm-job { border: 0; padding: 0; cursor: pointer; font: inherit; font-size: 22px; color: inherit; }
 .fm-job .fm-jx { position: absolute; top: -5px; right: -5px; width: 16px; height: 16px; border-radius: 50%; background: #b5452f; color: #fff; font-size: 9px; font-style: normal; line-height: 16px; text-align: center; }
+/* v2.34 Stancija: selo */
+.fm-selh { display: flex; align-items: center; gap: 12px; margin: 4px 0 8px; }
+.fm-selh .fm-selr { font-size: 40px; line-height: 1; }
+.fm-selh b { display: block; font-size: 20px; }
+.fm-selh small { color: #6b5a3a; }
+.fm-self { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.fm-self .fm-opt { margin: 0; }

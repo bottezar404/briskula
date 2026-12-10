@@ -190,12 +190,75 @@
     traktor: { n: 'Traktor', e: '🚜', lv: 15, c: 450 },
     kazun: { n: 'Kažun', e: '🛖', lv: 17, c: 600 },
     kapelica: { n: 'Kapelica', e: '⛪', lv: 20, c: 1200 },
+    // v2.34: kuće za stanovnike sela (st = koliko ljudi stane)
+    kucica: { n: 'Kamena kućica', e: '🏠', lv: 9, c: 350, st: 4 },
+    kucab: { n: 'Kuća s balkonom', e: '🏡', lv: 13, c: 900, st: 8 },
+    palaca: { n: 'Palača', e: '🏛️', lv: 18, c: 2500, st: 16 },
     // zaštita od nepodopština susjeda (g = koju nepodopštinu tjera)
     strasilo: { n: 'Strašilo', e: '🎩', lv: 5, c: 120, g: 'vrane' },
     pas: { n: 'Pas čuvar', e: '🐕', lv: 6, c: 300, g: 'vepar' },
     gromobran: { n: 'Gromobran', e: '⚡', lv: 8, c: 400, g: 'oluja' },
     mreza: { n: 'Mreža protiv tuče', e: '🥅', lv: 4, c: 200, g: 'tuca' }, // v2.30: tuča (vrijeme, ne susjed)
   };
+  // ---------- v2.34 (Ivan): selo – stanovnici, napredak i politika ----------
+  // Stanovnici dolaze kad imanje napreduje (napredak) i kad imaju gdje stanovati (kuće). Plaćaju porez u općinsku blagajnu,
+  // jedu iz seoskih zaliha (hranu donosi igrač) i biraju u vijeću jedan zakon koji vrijedi za cijelo imanje.
+  const SELO = { lv: 9, base: 4, pay: 1.2, bank: 12, eat: 0.5, sMax: 48, grow: 0.06, cd: 12 * H };
+  const RANKS = [
+    { n: 'Zaselak', e: '🏚️', p: 0 }, { n: 'Selo', e: '🏘️', p: 15 }, { n: 'Mjesto', e: '⛪', p: 40 },
+    { n: 'Gradić', e: '🏰', p: 80 }, { n: 'Grad', e: '🏙️', p: 150 },
+  ]; // svaki stupanj: narudžbe plaćaju 4 % više
+  const TAX = { nizak: { n: 'Nizak', k: 0.6, h: 10 }, srednji: { n: 'Srednji', k: 1, h: 0 }, visok: { n: 'Visok', k: 1.5, h: -15 } };
+  const LAWS = {
+    festa: { n: 'Fešta', e: '🎉', h: 15, r: 0, tax: 0.75, txt: 'stanovnici su puno sretniji, ali porez je 25 % manji' },
+    rad: { n: 'Radna akcija', e: '🛠️', h: -5, r: 0, txt: 'stanovnici pomažu: radionice rade 15 % brže' },
+    sajam: { n: 'Sajam', e: '🛒', h: 0, r: 1, txt: 'narudžbe plaćaju 15 % više' },
+    priroda: { n: 'Čuvanje prirode', e: '🌿', h: 5, r: 1, txt: 'divljač dolazi češće, a mamci se obnavljaju brže' },
+    straza: { n: 'Seoska straža', e: '🛡️', h: -5, r: 2, txt: 'straža otjera još 20 % nepodopština susjeda' },
+  };
+  const selOf = f => f.sel || { n: 0, t: 0, b: 0, s: 0, x: 'srednji', z: null, zt: 0 };
+  const law = (f, k) => !!(f.sel && f.sel.z === k);
+  const housing = f => SELO.base + f.pos.d.reduce((a, d) => a + ((DECOS[d[0]] || {}).st || 0), 0);
+  /** napredak imanja: što je više toga izgrađeno i nadograđeno, to više ljudi želi doći */
+  function prosperity(f) {
+    const beauty = Math.min(60, f.pos.d.filter(d => DECOS[d[0]] && !DECOS[d[0]].st && !DECOS[d[0]].g).length);
+    let p = f.lv * 3 + f.plots.length + 2 * f.trees.length + 2 * f.pens.length + beauty + 20 * (f.hl || 0);
+    for (const k in f.bld) p += 8 * bLv(f.bld[k]);
+    p += 5 * ((f.skl || 0) + (f.zid || 0) + (f.bun || 0) + (f.luk || 0));
+    if (f.i2) p += 10 + f.i2;
+    return p;
+  }
+  const popWant = f => Math.min(housing(f), Math.floor(prosperity(f) / 2));
+  const rankOf = n => { let r = 0; RANKS.forEach((R, i) => { if (n >= R.p) r = i; }); return r; };
+  /** zadovoljstvo 0–100 i od čega je */
+  function happy(f) {
+    const S = selOf(f), beauty = Math.min(20, Math.floor(f.pos.d.filter(d => DECOS[d[0]] && !DECOS[d[0]].st && !DECOS[d[0]].g).length / 3));
+    const parts = { osnova: 50, ljepota: beauty, porez: TAX[S.x].h, zakon: S.z ? LAWS[S.z].h : 0, hrana: S.n < 1 ? 0 : S.s > 0 ? 15 : -20, guzva: S.n > housing(f) ? -10 : 0 };
+    const v = Math.max(0, Math.min(100, Object.values(parts).reduce((a, b) => a + b, 0)));
+    return { v, parts };
+  }
+  const taxRate = f => { const S = selOf(f); return SELO.pay * TAX[S.x].k * (S.z ? LAWS[S.z].tax || 1 : 1); };
+  /** selo živi i kad igrač nije tu: korak po sat (najviše 7 dana unatrag) */
+  function selTick(f, now) {
+    if (f.lv < SELO.lv) return;
+    const S = f.sel || (f.sel = { n: 0, t: now, b: 0, s: 0, x: 'srednji', z: null, zt: 0 });
+    if (!S.t || now - S.t > 7 * 24 * H) S.t = now - Math.min(Math.max(0, now - (S.t || now)), 7 * 24 * H);
+    while (now - S.t >= 60e3) {
+      const dt = Math.min(H, now - S.t) / H; // u satima
+      const h = happy(f).v, want = popWant(f);
+      // porez u blagajnu (najviše SELO.bank sati), sretniji plaćaju malo više
+      S.b = Math.min(Math.round(SELO.bank * S.n * taxRate(f) * 1.2), S.b + S.n * taxRate(f) * (0.7 + h / 200) * dt);
+      // jedu iz zaliha
+      S.s = Math.max(0, S.s - S.n * SELO.eat * dt);
+      // dolaze ili odlaze
+      if (h >= 50 && S.n < want) S.n = Math.min(want, S.n + Math.max(0.5, S.n * SELO.grow) * dt * (h / 60));
+      else if (h < 35 || S.n > want + 0.5) S.n = Math.max(h < 35 ? 0 : want, S.n - Math.max(0.5, S.n * 0.04) * dt);
+      S.t += dt * H;
+    }
+  }
+  /** koliko još hrane stane u seoske zalihe (u "obrocima"; 1 obrok = 1 🪙 vrijednosti) */
+  const supplyMax = f => Math.max(200, Math.ceil(selOf(f).n * SELO.eat * SELO.sMax));
+  const orderBonus = f => 1 + 0.04 * rankOf(selOf(f).n) + (law(f, 'sajam') ? 0.15 : 0);
   // ---------- nepodopštine: napad na susjedovo imanje za novčiće ----------
   // kill = koliko usjeva uništi; bld = pokvari radionicu (treba je popraviti); zaštita (ukras g) ih otjera s GUARD šansom
   const RAIDS = {
@@ -231,7 +294,7 @@
   // nova divlja životinja na slobodnom mjestu imanja (zove tick)
   function wildTick(f, now, rnd) {
     if (f.lv < HUNT.lv) return;
-    if (f.wild && now >= f.wild.u) { f.wild = null; f.wn = now + HUNT.gapMin + rnd() * (HUNT.gapMax - HUNT.gapMin); }
+    if (f.wild && now >= f.wild.u) { f.wild = null; f.wn = now + (HUNT.gapMin + rnd() * (HUNT.gapMax - HUNT.gapMin)) * (f.sel && f.sel.z === 'priroda' ? 0.7 : 1); }
     if (f.wild || (f.wn && now < f.wn)) return;
     const k = pickW(Object.keys(WILD), kk => RARITY[WILD[kk].r].sw, rnd), l = rollTier(WILD[k].r, rnd, weatherAt(now).k === 'kisa');
     for (let i = 0; i < 40; i++) {
@@ -247,7 +310,7 @@
   const FISHING = { lv: 3, max: 8, regen: 10 * MIN, stay: 2 * MIN };
   /** koliko mamaca ima sada (i kad stiže sljedeći) */
   // v2.33: lučica daje više mamaca i brže ih obnavlja
-  const baitMax = f => FISHING.max + LUKA[f.luk || 0].b, baitRegen = f => Math.round(FISHING.regen * LUKA[f.luk || 0].r);
+  const baitMax = f => FISHING.max + LUKA[f.luk || 0].b, baitRegen = f => Math.round(FISHING.regen * LUKA[f.luk || 0].r * (f.sel && f.sel.z === 'priroda' ? 0.8 : 1));
   function baitOf(f, now) {
     const M = baitMax(f), R = baitRegen(f), b = f.bait || { n: M, t: now };
     if (b.n >= M) return { n: M, max: M, next: 0 };
@@ -569,6 +632,7 @@
     specialTick(f, now, rnd);
     hailTick(f, now, rnd);
     upTick(f, now);
+    selTick(f, now);
   }
   // 🧊 tuča: svaka tuča koja je počela nakon zadnje provjere (f.hz) jednom pogodi imanje
   function hailTick(f, now, rnd) {
@@ -691,6 +755,42 @@
         else f.pos[w][i] = [a.x, a.y];
         return done();
       }
+      // ---------- 🏘️ selo (v2.34) ----------
+      case 'porez': {
+        if (L < SELO.lv) return { err: `Selo se otvara na razini ${SELO.lv}.` };
+        const S = selOf(f), c = Math.floor(S.b || 0);
+        if (c < 1) return { err: 'Blagajna je prazna. Porez se skuplja svaki sat.' };
+        f.c += c; f.sel.b -= c;
+        return done(`🏛️ Skupljen porez: +${c} 🪙`);
+      }
+      case 'tax': {
+        if (L < SELO.lv || !f.sel) return { err: `Selo se otvara na razini ${SELO.lv}.` };
+        if (!TAX[a.k]) return { err: 'Krivo.' };
+        f.sel.x = a.k;
+        return done(`Porez je sad ${TAX[a.k].n.toLowerCase()}.`);
+      }
+      case 'law': {
+        if (L < SELO.lv || !f.sel) return { err: `Selo se otvara na razini ${SELO.lv}.` };
+        const Lw = a.k ? LAWS[a.k] : null, S = f.sel;
+        if (a.k && !Lw) return { err: 'Krivo.' };
+        if (Lw && rankOf(S.n) < Lw.r) return { err: `${Lw.n}: vijeće to može izglasati tek kad imaš ${RANKS[Lw.r].n.toLowerCase()} (${RANKS[Lw.r].p} stanovnika).` };
+        if (S.z === (a.k || null)) return { err: 'Taj zakon već vrijedi.' };
+        if (S.zt && now < S.zt + SELO.cd) return { err: 'Vijeće se opet sastaje za ' + Math.ceil((S.zt + SELO.cd - now) / H) + ' h.' };
+        S.z = a.k || null; S.zt = now;
+        return done(Lw ? `🏛️ Vijeće je izglasalo: ${Lw.e} ${Lw.n}!` : '🏛️ Zakon je ukinut.');
+      }
+      case 'opskrba': {
+        // hrana iz spremišta u seoske zalihe (vrijednost = prodajna cijena)
+        if (L < SELO.lv || !f.sel) return { err: `Selo se otvara na razini ${SELO.lv}.` };
+        const it = a.it, I0 = ITEMS[it], n = Math.max(1, Math.floor(+a.n) || 1);
+        if (!I0 || !(f.inv[it] > 0)) return { err: 'Nemaš toga.' };
+        if ((f.inv[it] || 0) < n) return { err: 'Nemaš toliko.' };
+        const room = supplyMax(f) - f.sel.s;
+        if (room < 1) return { err: 'Zalihe su pune.' };
+        const k = Math.min(n, Math.ceil(room / I0.p)); // zadnji komad smije malo preliti
+        take(f, { [it]: k }); f.sel.s += k * I0.p; xp += Math.ceil(k * I0.p / 40);
+        return done(`🧺 Selu je dano ${k} × ${I0.e} ${I0.n}. Zalihe: ${Math.floor(f.sel.s)} / ${supplyMax(f)}.`);
+      }
       case 'isle': {
         // 🏝️ Školjić: kupnja (f.i2 = 0 → ISLE.start) pa proširenja
         const n = f.i2 || 0;
@@ -810,7 +910,7 @@
         if (!has(f, r.in)) return { err: `Treba ${fmtNeed(r.in)}.` };
         take(f, r.in);
         const last = b.q.length ? b.q[b.q.length - 1].e : 0;
-        b.q.push({ r: a.r, e: Math.max(now, last) + Math.round(r.m * MIN * bSpeed(b)) });
+        b.q.push({ r: a.r, e: Math.max(now, last) + Math.round(r.m * MIN * bSpeed(b) * (law(f, 'rad') ? 0.85 : 1)) });
         return done();
       }
       case 'unmake': {
@@ -942,9 +1042,10 @@
         const o = f.ord.find(x => x.id === +a.id && x.need);
         if (!o) return { err: 'Te narudžbe više nema.' };
         if (!has(f, o.need)) return { err: 'Nemaš sve što treba.' };
-        take(f, o.need); f.c += o.c; xp += o.xp; f.st.o++;
+        const oc = Math.round(o.c * orderBonus(f)); // v2.34: selo (stupanj i sajam) diže zaradu
+        take(f, o.need); f.c += oc; xp += o.xp; f.st.o++;
         o.need = null; o.wait = now + ORDER_WAIT;
-        return done(`Narudžba isporučena: +${o.c} 🪙 i +${o.xp} iskustva!`);
+        return done(`Narudžba isporučena: +${oc} 🪙 i +${o.xp} iskustva!`);
       }
       case 'spDeliver': {
         const o = (f.sp || []).find(x => x.id === +a.id && x.wait == null);
@@ -1070,6 +1171,7 @@
     upTick(vic, now);
     // 🧱 obrambeni zid (v2.32): uvijek spreman, otjera ZID[l].b nepodopština
     if (vic.zid && rnd() < ZID[vic.zid].b) { push({ t: now, n: aname, a: 'z', x: k, k: vic.zid }); return { ok: true, blocked: true, n: 0, wall: vic.zid }; }
+    if (vic.sel && vic.sel.z === 'straza' && vic.sel.n >= 1 && rnd() < 0.2) { push({ t: now, n: aname, a: 's', x: k, k: 0 }); return { ok: true, blocked: true, n: 0, straza: 1 }; } // v2.34 seoska straža
     if (guard && rnd() < RAID.guard) { guardRest(vic, guard, now); push({ t: now, n: aname, a: 'b', x: k, k: 0 }); return { ok: true, blocked: true, n: 0, guard }; }
     for (let i = targets.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [targets[i], targets[j]] = [targets[j], targets[i]]; }
     const hit = targets.slice(0, R.bld || R.kill);
@@ -1187,7 +1289,8 @@
     at(ANIMALS, (k, A) => ({ e: A.e, n: A.n, s: 'nova životinja' }));
     at(BUILDINGS, (k, B) => ({ e: B.e, n: B.n, s: 'nova radionica' }));
     at(RECIPES, (k, R) => ({ e: ITEMS[k].e, n: ITEMS[k].n, s: 'novi proizvod · ' + BUILDINGS[R.b].n }));
-    at(DECOS, (k, D) => ({ e: D.e, n: D.n, s: D.g ? 'nova zaštita' : 'novi ukras' }));
+    at(DECOS, (k, D) => ({ e: D.e, n: D.n, s: D.g ? 'nova zaštita' : D.st ? `kuća za ${D.st} stanovnika` : 'novi ukras' }));
+    if (L === SELO.lv) open.push({ e: '🏘️', n: 'Selo i stanovnici', s: 'porez, zalihe i vijeće sa zakonima' });
     at(RAIDS, (k, R) => ({ e: R.e, n: R.n, s: 'nova nepodopština za susjede' }));
     const more = (fn, e, n) => { const d = fn(L) - fn(L - 1); if (d > 0) open.push({ e, n: `+${d} ${n}`, s: `sad najviše ${fn(L)}` }); };
     more(plotsMax, '🟫', 'polja'); more(treesMax, '🌳', L === 4 ? 'stabla (otvara se voćnjak)' : 'stablo'); more(pensMax, '🐓', L === 2 ? 'mjesta u štali (otvara se štala)' : 'mjesta u štali');
@@ -1213,11 +1316,11 @@
 
   /** dio imanja koji vidi susjed */
   function publicView(f) {
-    return { lv: f.lv, xp: f.xp, hl: f.hl || 0, gcd: f.gcd || {}, zid: f.zid || 0, skl: f.skl || 0, bun: f.bun || 0, luk: f.luk || 0, ups: f.ups || [], plots: f.plots, trees: f.trees, pens: f.pens, land: f.land, i2: f.i2 || 0, pos: f.pos, bld: Object.fromEntries(Object.keys(f.bld).map(k => [k, { l: f.bld[k].l, q: f.bld[k].q.map(j => ({ r: j.r, e: j.e })) }])) };
+    return { lv: f.lv, xp: f.xp, hl: f.hl || 0, gcd: f.gcd || {}, zid: f.zid || 0, skl: f.skl || 0, bun: f.bun || 0, luk: f.luk || 0, ups: f.ups || [], plots: f.plots, trees: f.trees, pens: f.pens, land: f.land, i2: f.i2 || 0, sel: f.sel ? { n: Math.floor(f.sel.n), z: f.sel.z } : null, pos: f.pos, bld: Object.fromEntries(Object.keys(f.bld).map(k => [k, { l: f.bld[k].l, q: f.bld[k].q.map(j => ({ r: j.r, e: j.e })) }])) };
   }
 
   const api = {
-    NAME, feedFor, WEATHER, weatherAt, setWeather: k => { fixedW = k || null; }, GUARD_REST, guardReady, RAIN, HAIL, hailTick, GROW_RATE, FERT, fertCost, lvCoins, LEVEL_DUK_OLD, DAILY, WILD, RARITY, HUNT, wildTick, wildTier, wildCoins, FISH, FISHING, baitOf, TRADE, tradeOffer, tradeAnswer, tradeCancel, tradeClean, tradeTxt, tradeWhy, RAIDS, RAID, raid, ORDER_SLOTS, ordersOf, SPECIAL, makeSpecial, raidCheck, repairCost, HOUSE, houseOf, houseUp, capOf, ITEMS, CROPS, TREES, ANIMALS, BUILDINGS, RECIPES, DECOS, DECO_MAX, LAND, SIZE, landCost, landLv, ISLE, isleCost, isleLv, BUNAR, LUKA, baitMax, lands, inLand, onIsle, PLOT5, freePlots, objects, fits, freeSpot, migrate, QMAX, LV_MAX, START, MAX, CAP_STEP, WATER, HELP_DAY, HELP_PAY, GIFT_RCV, BOX_MAX, ORDERS, LEVEL_DUK, MIN, H,
+    NAME, feedFor, WEATHER, weatherAt, setWeather: k => { fixedW = k || null; }, GUARD_REST, guardReady, RAIN, HAIL, hailTick, GROW_RATE, FERT, fertCost, lvCoins, LEVEL_DUK_OLD, DAILY, WILD, RARITY, HUNT, wildTick, wildTier, wildCoins, FISH, FISHING, baitOf, TRADE, tradeOffer, tradeAnswer, tradeCancel, tradeClean, tradeTxt, tradeWhy, RAIDS, RAID, raid, ORDER_SLOTS, ordersOf, SPECIAL, makeSpecial, raidCheck, repairCost, HOUSE, houseOf, houseUp, capOf, ITEMS, CROPS, TREES, ANIMALS, BUILDINGS, RECIPES, DECOS, DECO_MAX, LAND, SIZE, landCost, landLv, ISLE, isleCost, isleLv, SELO, RANKS, TAX, LAWS, selOf, housing, prosperity, popWant, rankOf, happy, taxRate, selTick, supplyMax, orderBonus, BUNAR, LUKA, baitMax, lands, inLand, onIsle, PLOT5, freePlots, objects, fits, freeSpot, migrate, QMAX, LV_MAX, START, MAX, CAP_STEP, WATER, HELP_DAY, HELP_PAY, GIFT_RCV, BOX_MAX, ORDERS, LEVEL_DUK, MIN, H,
     xpAt, levelOf, cropMs, wiltMs, readyAt, plotState, treeReady, penReady, plotsMax, treesMax, pensMax, plotCost, treeSlotCost, penCost, capCost,
     invCount, has, fmtNeed, producible, newFarm, tick, act, bldJobs, helpLeft, waterable, water, gift, publicView, addXp, unlocksAt,
     B_SPEED, B_UPTIME, SKL, ZID, UP, upMax, bLv, bSpeed, qMaxOf, bUpCost, builders, upsOf, upInfo, upTick, upName,

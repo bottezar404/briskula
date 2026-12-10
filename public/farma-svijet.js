@@ -176,6 +176,7 @@
         for (const [ox, oy] of [[-9, -2], [9, -2], [0, 4]]) ctx.drawImage(emo(e), cx + ox - s / 2, cy + oy - s * 0.85, s, s);
         bar(cx, cy + 6, pr);
         if (p.w) ctx.drawImage(emo('💧'), cx - HW * 0.75, cy - 14, 12, 12);
+        if (p.g) ctx.drawImage(emo('🧪'), cx + HW * 0.5, cy - 14, 12, 12);
         if (ro && !p.w && ro.left > 0) bubble(cx, cy - 10, '🚿', t);
       } else if (st === 'ready') {
         const b = Math.sin(t / 260 + o.i) * 1.5;

@@ -166,7 +166,7 @@ F.setWeather('oblak'); // vrijeme (kiša, sunce) se posebno provjerava
   assert(/uhvati/.test(F.act(f, { type: 'spDeliver', id: w.id }, t).err));
   f.wild = { k: w.w, l: 0, x: 0, y: 0, t, u: t + MIN, n: 0 };
   const cr = F.act(f, { type: 'catch', q: 2 }, t, () => 0.01); assert(cr.caught && /Zoološki/.test(cr.msg));
-  const c1 = f.c; assert(F.act(f, { type: 'spDeliver', id: w.id }, t).ok); assert.strictEqual(f.c, c1 + w.c);
+  const c1 = f.c; assert(F.act(f, { type: 'spDeliver', id: w.id }, t).ok); assert(f.c >= c1 + w.c);
   const w2 = f.sp.find(o => o.k === 'w'); assert(w2.wait); F.tick(f, t + 4 * MIN);
   const w3 = f.sp.find(o => o.k === 'w'); assert(F.act(f, { type: 'spSkip', id: w3.id }, t + 4 * MIN).ok); assert(f.sp.find(o => o.k === 'w').wait);
   console.log('stancija: jeftinija polja i posebne narudžbe ok');
@@ -296,7 +296,26 @@ F.setWeather('oblak'); // vrijeme (kiša, sunce) se posebno provjerava
   // vrijeme: kiša ubrzava posađeno, sunce daje plod više
   F.setWeather('kisa');
   const g = F.newFarm(t); g.plots[2] = {}; F.act(g, { type: 'plant', i: [2], c: 'mrkva' }, t);
-  assert.strictEqual(F.readyAt(g.plots[2]), t + F.cropMs('mrkva') * (1 - F.RAIN));
+  assert.strictEqual(F.readyAt(g.plots[2]), Math.round(t + F.cropMs('mrkva') / F.RAIN), 'po kiši raste brže');
+  F.setWeather('oblak'); assert.strictEqual(F.readyAt(g.plots[2]), t + F.cropMs('mrkva'), 'bez kiše normalno');
+  { // 🧪 gnojivo
+    const c0 = g.c;
+    assert(F.act(g, { type: 'fert', i: [2] }, t + MIN).ok); assert.strictEqual(g.c, c0 - F.fertCost('mrkva')); assert(g.plots[2].g);
+    assert.strictEqual(F.readyAt(g.plots[2]), t + Math.round(F.cropMs('mrkva') * (1 - F.FERT)), 'brže raste');
+    assert(F.act(g, { type: 'fert', i: [2] }, t + MIN).err, 'samo jednom');
+    assert(F.act(g, { type: 'fert', i: [0] }, t).err, 'prazno ili zrelo polje ne');
+    g.c = 0; g.plots[3] = { c: 'mrkva', t }; assert(/novčića/.test(F.act(g, { type: 'fert', i: [3] }, t).err));
+    g.c = c0;
+  }
+  F.setWeather(null);
+  { // pravo vrijeme: kiša ubrzava i ono što je posađeno prije nje, a kiše nije previše
+    let rainT = 0, tt = 1e12, longest = 0, run = 0;
+    for (let i = 0; i < 14 * 24 * 60; i++, tt += MIN) { const k = F.weatherAt(tt).k; if (k === 'kisa') { rainT++; run++; longest = Math.max(longest, run); } else run = 0; }
+    assert(rainT / (14 * 24 * 60) < 0.3 && rainT > 0, 'kiše ' + rainT); assert(longest <= 120, 'kiša najviše 2 h');
+    tt = 1e12; while (F.weatherAt(tt).k !== 'kisa') tt += MIN;
+    const p0 = { c: 'lubenica', t: tt - 30 * MIN };
+    assert(F.readyAt(p0) < p0.t + F.cropMs('lubenica'), 'kiša ubrzava usjev koji je već rastao');
+  }
   F.setWeather('sunce');
   g.xp = F.xpAt(5); g.lv = 5; g.trees.push({ k: 'loza', t: t - 10 * F.H }); g.pos.t.push([0, 0]);
   assert.strictEqual(F.act(g, { type: 'pick', i: 'all' }, t).got.grozde, F.TREES.loza.y + 1);

@@ -170,7 +170,7 @@
       oblak: 'Mirno vrijeme, bez posebnog učinka.',
       bura: 'Mlin daje jedno brašno više kod vađenja, ali usjevi rastu malo sporije (0,85×).',
       magla: 'Divlje životinje se lakše hvataju (+10 % šanse).',
-      tuca: 'Rijetka nepogoda: uništi do četvrtine usjeva (najviše 4 polja). Mreža protiv tuče (u 🛒 Gradi → Ukrasi) obrani usjeve u 3 od 4 slučaja.',
+      tuca: 'Rijetka nepogoda: uništi do četvrtine usjeva (najviše 4 polja). Mreža protiv tuče (u 🛒 Gradi → Ukrasi) obrani usjeve u 60 % slučajeva, a nakon obrane se odmara 24 h.',
     };
     function weatherSheet() {
       const now = F.weatherAt(nowS()).k;
@@ -283,7 +283,7 @@
       if (o.w === 'a') { const pn = F0.pens[o.i], A = F.ANIMALS[pn.k], r = F.penReady(pn); return `${A.e} <b>${esc(A.n)}</b> · ${!r ? '🌾 gladna' : left(r) ? '⏱ još ' + left(r) : '✨ gotovo'}`; }
       if (o.w === 'b') { const B = F.BUILDINGS[o.i], q = (F0.bld[o.i] || { q: [] }).q; const dn = q.filter(j => t >= j.e).length; return `${B.e} <b>${esc(B.n)}</b>` + (dn ? ` · ✨ gotovo: ${dn}` : q.length ? ` · ⏱ još ${left(q[0].e)}` : ''); }
       if (o.w === 'h') { const H0 = F.houseOf(F0); return `${H0.e} <b>${esc(H0.n)}</b> · 🍀 ${Math.round(H0.luck * 100)} %`; }
-      const D = F.DECOS[o.k]; return D ? `${D.e} <b>${esc(D.n)}</b>` : '';
+      const D = F.DECOS[o.k]; return D ? `${D.e} <b>${esc(D.n)}</b>${D.g ? ' · ' + guardTxt(o.k, F0) : ''}` : '';
     }
     function onHover(o, xy) {
       const F0 = wFarm();
@@ -406,7 +406,7 @@
         title = e + ' ' + n;
         const rm = o.w === 'h' || o.w === 'b' ? null : o.w === 'p' ? (f.plots[o.i] && f.plots[o.i].c ? null : 'Ukloni polje') : o.w === 't' ? 'Iskrči' : o.w === 'a' ? 'Prodaj' : 'Ukloni';
         if (o.w === 'h') title = F.houseOf(f).e + ' ' + F.houseOf(f).n;
-        list = (o.w === 'h' ? houseHtml() : '') + moveBtns(o, rm) + (rm ? '<p class="muted fm-note">Uklanjanje ne vraća novac.</p>' : '');
+        list = (o.w === 'h' ? houseHtml() : '') + (o.w === 'd' ? guardHtml(o.k) : '') + moveBtns(o, rm) + (rm ? '<p class="muted fm-note">Uklanjanje ne vraća novac.</p>' : '');
       }
       return `<div class="fm-sbg" data-a="closeSheet"></div><div class="fm-sp"><div class="fm-sph"><b>${title}</b><button class="fm-ib" data-a="closeSheet" aria-label="Zatvori">✕</button></div><div class="fm-spl">${list}</div></div>`;
     }
@@ -531,11 +531,11 @@
       if (!visit) return '';
       const V = visit.f, why = visit.raid, deco = (V.pos && V.pos.d) || [];
       const rows = Object.keys(F.RAIDS).map(k => {
-        const R = F.RAIDS[k], gk = Object.keys(F.DECOS).find(g => F.DECOS[g].g === k), G = F.DECOS[gk], has = deco.some(d => d[0] === gk);
+        const R = F.RAIDS[k], gk = Object.keys(F.DECOS).find(g => F.DECOS[g].g === k), G = F.DECOS[gk], has = deco.some(d => d[0] === gk) && F.guardReady(V, gk, nowS());
         const lock = f.lv < R.lv, poor = f.c < R.c;
         return `<button class="fm-opt" data-raid="${k}" ${why || lock || poor ? 'disabled' : ''}><span class="fm-oe">${R.e}</span><span class="fm-ot"><b>${R.n}</b><small>${lock ? '🔒 razina ' + R.lv : `${R.txt}${R.kill ? ` (do ${R.kill} polja)` : ''}${has ? ` · ${G.e} susjed ima ${G.n.toLowerCase()}!` : ''}`}</small></span><span class="fm-oc">${R.c} 🪙</span></button>`;
       }).join('');
-      const list = (why ? `<p class="fm-left">🙅 ${esc(why)}</p>` : '<p class="muted fm-note">Malo zezancije za novčiće. Susjed dobije obavijest tko je to bio. Zaštita (strašilo, pas, gromobran) otjera nepodopštinu u 3 od 4 slučaja, a novčići su onda bačeni.</p>') + rows
+      const list = (why ? `<p class="fm-left">🙅 ${esc(why)}</p>` : '<p class="muted fm-note">Malo zezancije za novčiće. Susjed dobije obavijest tko je to bio. Zaštita (strašilo, pas, gromobran) otjera nepodopštinu u 60 % slučajeva, a novčići su onda bačeni. Nakon obrane se zaštita odmara nekoliko sati.</p>') + rows
         + `<p class="muted fm-note">Najviše ${F.RAID.perDay} na dan, jednom po susjedu. Početnici (ispod razine ${F.RAID.minLv}) su zaštićeni.</p>`;
       return `<div class="fm-sbg" data-a="closeSheet"></div><div class="fm-sp"><div class="fm-sph"><b>😈 Nepodopština · ${esc(visit.name)}</b><button class="fm-ib" data-a="closeSheet" aria-label="Zatvori">✕</button></div><div class="fm-spl">${list}</div></div>`;
     }
@@ -551,6 +551,18 @@
         if (!lock && poor) h += `<p class="muted fm-note">Treba još ${num(nx.c - f.c)} 🪙. Novčiće zarađuješ berbom, narudžbama i lovom na divlje životinje.</p>`;
       } else h += '<p class="muted fm-note">🏰 Imaš najveću kuću. Svaka čast!</p>';
       return h + '</div>';
+    }
+    // 🛡 zaštita: spremna ili se odmara nakon obrane
+    function guardTxt(k, F0) {
+      const D = F.DECOS[k]; if (!D || !D.g) return '';
+      const until = (F0.gcd || {})[k], t = nowS();
+      return until > t ? `😴 odmara se još ${fmtLeft(until - t)}` : '🛡 spreman/na';
+    }
+    function guardHtml(k) {
+      const D = F.DECOS[k]; if (!D || !D.g) return '';
+      const what = F.RAIDS[D.g] ? `${F.RAIDS[D.g].e} ${F.RAIDS[D.g].n.toLowerCase()}` : '🧊 tuču';
+      const until = (f.gcd || {})[k], t = nowS();
+      return `<p class="fm-left">${until > t ? `😴 Nakon obrane se odmara još <b class="fm-cd" data-e="${until}">${fmtLeft(until - t)}</b>` : '🛡 Spreman/na za obranu'}</p><p class="muted fm-note">Tjera ${what} u ${Math.round(F.RAID.guard * 100)} % slučajeva. Kad nešto otjera, odmara se ${Math.round((F.GUARD_REST[k] || 0) / F.H)} h i tada ne štiti.</p>`;
     }
     function landRow() {
       const L = f.lv;

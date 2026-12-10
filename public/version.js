@@ -7,6 +7,7 @@
 // test/version.js provjerava da se broj slaže s package.json.
 (function () {
   const NOTES = [
+    { v: '2.31.0', d: '2026-12-10', t: 'Stancija: strašilo, pas, gromobran i mreža štite u 60 % slučajeva, a nakon obrane se odmaraju nekoliko sati.' },
     { v: '2.30.0', d: '2026-12-10', t: 'Stancija: novo vrijeme: bura (mlin melje više), magla (lakši lov) i rijetka tuča koja uništava usjeve, a štiti mreža.' },
     { v: '2.29.0', d: '2026-12-10', t: 'Stancija: od razine 12 možeš mijenjati stvari s prijateljima (🔄 u Susjedima): ponudi svoje za njihove ili za novčiće.' },
     { v: '2.28.0', d: '2026-12-10', t: 'Stancija: gnojivo ubrzava rast, kiša sad stvarno ubrzava usjeve (i rjeđe pada), a posebne narudžbe više plaćaju.' },

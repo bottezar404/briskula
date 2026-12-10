@@ -77,6 +77,19 @@ F.setWeather('oblak'); // vrijeme (kiša, sunce) se posebno provjerava
   for (let i = 0; i < 3; i++) assert(F.act(f, { type: 'make', r: 'brasno' }, t).ok);
   assert(/Red je pun/.test(F.act(f, { type: 'make', r: 'brasno' }, t).err));
   assert.strictEqual(f.inv.psenica, 11);
+  { // otkazivanje prerade: sirovine natrag, red se pomakne naprijed
+    const q = f.bld.mlin.q, M = F.RECIPES.brasno.m * MIN, e2 = q[2].e;
+    assert.strictEqual(e2, t + 3 * M);
+    assert(F.act(f, { type: 'unmake', b: 'mlin', j: 1 }, t + M / 2).ok);
+    assert.strictEqual(f.inv.psenica, 11 + F.RECIPES.brasno.in.psenica, 'sirovine vraćene');
+    assert.strictEqual(q.length, 2); assert.strictEqual(q[1].e, t + 2 * M, 'sljedeći posao kreće ranije');
+    assert(F.act(f, { type: 'unmake', b: 'mlin', j: 0 }, t + M / 2).ok);
+    assert.strictEqual(q[0].e, t + M / 2 + M, 'trenutni otkazan, idući kreće odmah');
+    assert(F.act(f, { type: 'unmake', b: 'mlin', j: 0 }, t + 2 * M).err, 'gotovo se ne otkazuje');
+    assert(F.act(f, { type: 'unmake', b: 'mlin', j: 5 }, t).err);
+    f.bld.mlin.q.length = 0; f.inv.psenica = 20;
+    for (let i = 0; i < 3; i++) F.act(f, { type: 'make', r: 'brasno' }, t);
+  }
   assert.strictEqual(F.act(f, { type: 'takeOut', b: 'mlin' }, t + 2 * F.RECIPES.brasno.m * MIN).got.brasno, 2, 'dva su gotova nakon dva posla');
   assert.strictEqual(f.bld.mlin.q.length, 1);
   // narudžbe
@@ -230,15 +243,15 @@ F.setWeather('oblak'); // vrijeme (kiša, sunce) se posebno provjerava
   const a = F.newFarm(t), b = F.newFarm(t);
   F.act(a, { type: 'plant', i: [2, 3, 4, 5], c: 'mrkva' }, t);
   assert(F.water(a, 1, a, 1, 'Ana', [2], t, 'd').err, 'svoje ne zalijevaš');
-  const w = F.water(a, 1, b, 2, 'Bruno', [0, 1, 2, 3], t + MIN, 'd');
+  const w = F.water(a, 1, b, 2, 'Bruno', [0, 1, 2, 3], t + MIN / 2, 'd');
   assert.strictEqual(w.n, 2, 'zalijevaju se samo usjevi koji rastu (ne zreli ni prazna polja)');
   assert.strictEqual(F.readyAt(a.plots[2]), t + 0.75 * F.cropMs('mrkva'), 'zalijevanje ubrza rast');
-  assert(F.water(a, 1, b, 2, 'Bruno', [2], t + MIN, 'd').err, 'već zalijevano');
-  F.water(a, 1, b, 2, 'Bruno', [4, 5], t + MIN, 'd');
+  assert(F.water(a, 1, b, 2, 'Bruno', [2], t + MIN / 2, 'd').err, 'već zalijevano');
+  F.water(a, 1, b, 2, 'Bruno', [4, 5], t + MIN / 2, 'd');
   assert.strictEqual(F.helpLeft(b, 1, 'd'), 1);
   b.help.m[1] = F.HELP_DAY;
   F.act(a, { type: 'harvest', i: [0] }, t); F.act(a, { type: 'plant', i: [0], c: 'mrkva' }, t);
-  assert(/dovoljno/.test(F.water(a, 1, b, 2, 'Bruno', [0], t + MIN, 'd').err), 'dnevna granica');
+  assert(/dovoljno/.test(F.water(a, 1, b, 2, 'Bruno', [0], t + MIN / 2, 'd').err), 'dnevna granica');
   assert.strictEqual(F.helpLeft(b, 1, 'e'), F.HELP_DAY, 'novi dan');
   assert.strictEqual(a.log.length, 1); assert.strictEqual(a.log[0].k, 4, 'isti susjed se zbraja u jedan zapis');
   assert(F.gift(b, 2, 'Bruno', a, 1, t, 'd').ok);
@@ -420,9 +433,9 @@ F.setWeather('oblak'); // vrijeme (kiša, sunce) se posebno provjerava
   }
   { // 🧪 gnojivo
     const c0 = g.c;
-    assert(F.act(g, { type: 'fert', i: [2] }, t + MIN).ok); assert.strictEqual(g.c, c0 - F.fertCost('mrkva')); assert(g.plots[2].g);
+    assert(F.act(g, { type: 'fert', i: [2] }, t + 20000).ok); assert.strictEqual(g.c, c0 - F.fertCost('mrkva')); assert(g.plots[2].g);
     assert.strictEqual(F.readyAt(g.plots[2]), t + Math.round(F.cropMs('mrkva') * (1 - F.FERT)), 'brže raste');
-    assert(F.act(g, { type: 'fert', i: [2] }, t + MIN).err, 'samo jednom');
+    assert(F.act(g, { type: 'fert', i: [2] }, t + 20000).err, 'samo jednom');
     assert(F.act(g, { type: 'fert', i: [0] }, t).err, 'prazno ili zrelo polje ne');
     g.c = 0; g.plots[3] = { c: 'mrkva', t }; assert(/novčića/.test(F.act(g, { type: 'fert', i: [3] }, t).err));
     g.c = c0;

@@ -169,6 +169,10 @@
   // v2.25.4: i životinje i stabla daju ~40 % brže
   for (const k in ANIMALS) ANIMALS[k].m = Math.max(5, Math.round(ANIMALS[k].m * 0.6));
   for (const k in TREES) TREES[k].h = Math.round(TREES[k].h * 0.6 * 4) / 4; // i stabla ~40 % brže (na četvrt sata)
+  // v2.32.1 (Ivan): usjevi, stabla i životinje još ~30 % brže (radionice ne)
+  for (const k in CROPS) CROPS[k].m = Math.max(1, Math.round(CROPS[k].m * 0.7));
+  for (const k in ANIMALS) ANIMALS[k].m = Math.max(5, Math.round(ANIMALS[k].m * 0.7));
+  for (const k in TREES) TREES[k].h = Math.max(0.25, Math.round(TREES[k].h * 0.7 * 4) / 4);
   // ---------- ukrasi (samo za ljepotu) ----------
   // v2.24: ukrasi su puno jeftiniji (prijedlog #40)
   const DECOS = {
@@ -770,6 +774,17 @@
         const last = b.q.length ? b.q[b.q.length - 1].e : 0;
         b.q.push({ r: a.r, e: Math.max(now, last) + Math.round(r.m * MIN * bSpeed(b)) });
         return done();
+      }
+      case 'unmake': {
+        // v2.32.1 (Ivan): otkaži preradu koja još nije gotova, sirovine se vraćaju, ostatak reda se pomakne naprijed
+        const b = f.bld[a.b], j = Math.floor(+a.j);
+        if (!b || !(j >= 0) || !b.q[j]) return { err: 'Toga nema u redu.' };
+        if (now >= b.q[j].e) return { err: 'To je već gotovo, izvadi ga.' };
+        const from = Math.max(now, j ? b.q[j - 1].e : now), cut = b.q[j].e - from, rk = b.q[j].r, r = RECIPES[rk];
+        b.q.splice(j, 1);
+        for (let x = j; x < b.q.length; x++) b.q[x].e -= cut;
+        for (const it in r.in) put(f, it, r.in[it]);
+        return done(`Otkazano: ${ITEMS[rk].n}. Sirovine su vraćene.`);
       }
       case 'takeOut': {
         const got = {}; let full = false;

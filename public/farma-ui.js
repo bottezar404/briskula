@@ -24,7 +24,7 @@
   const gotTxt = got => Object.keys(got || {}).map(it => `+${got[it]} ${I[it] ? I[it].e : ''}`).join('  ');
 
   function open(host, opts) {
-    let f = null, off = 0, closed = false, tab = 'imanje', sheet = null, visit = null, fr = null, top = null, busy = 0;
+    let f = null, off = 0, closed = false, tab = 'imanje', sheet = null, visit = null, fr = null, top = null, busy = 0, arm = null;
     let seed = (() => { try { return localStorage.getItem(LS_SEED) || 'psenica'; } catch { return 'psenica'; } })();
     const nowS = () => Date.now() + off;
     document.body.classList.add('fm-on');
@@ -97,7 +97,7 @@
         const jobs = F.bldJobs(b, t), done = jobs.filter(j => j.done).length, sp = F.bSpeed(b), qm = F.qMaxOf(b), dur = R => Math.round(R.m * F.MIN * sp);
         const recs = Object.keys(F.RECIPES).filter(r => F.RECIPES[r].b === k);
         return `<div class="fm-bld"><div class="fm-bh"><span class="fm-bi">${B.e}</span><b>${B.n}</b><span class="fm-blv" title="Razina radionice">★ ${F.bLv(b)}</span>${done ? `<button class="small fm-take" data-take="${k}">Izvadi ${done} ✨</button>` : ''}</div>
-          <div class="fm-q">${jobs.map((j, x) => { const R = F.RECIPES[j.r], s = x === 0 ? j.e - dur(R) : Math.max(jobs[x - 1].e, j.e - dur(R)); return `<span class="fm-job${j.done ? ' done' : ''}" ${j.done ? '' : `data-s="${s}" data-e="${j.e}"`}>${I[j.r].e}${j.done ? '' : `<small class="fm-tm">${fmtLeft(j.e - t)}</small>`}</span>`; }).join('')}${Array.from({ length: Math.max(0, qm - jobs.length) }, () => '<span class="fm-job free"></span>').join('')}</div>
+          <div class="fm-q">${jobs.map((j, x) => { const R = F.RECIPES[j.r], s = x === 0 ? j.e - dur(R) : Math.max(jobs[x - 1].e, j.e - dur(R)); return j.done ? `<span class="fm-job done">${I[j.r].e}</span>` : `<button class="fm-job" data-unmake="${k}" data-j="${x}" data-s="${s}" data-e="${j.e}" title="Otkaži (sirovine se vraćaju)">${I[j.r].e}<small class="fm-tm">${fmtLeft(j.e - t)}</small><i class="fm-jx">✕</i></button>`; }).join('')}${Array.from({ length: Math.max(0, qm - jobs.length) }, () => '<span class="fm-job free"></span>').join('')}</div>
           <div class="fm-recs">${recs.map(r => { const R = F.RECIPES[r], lock = R.lv > f.lv, ok = !lock && F.has(f, R.in) && b.q.length < qm;
             return `<button class="fm-rec${ok ? '' : ' no'}" data-make="${r}" ${lock ? 'disabled' : ''}><span class="fm-ri">${I[r].e}</span><span><b>${I[r].n}</b><small>${lock ? '🔒 razina ' + R.lv : Object.keys(R.in).map(it => `<span class="${(f.inv[it] || 0) >= R.in[it] ? '' : 'miss'}">${R.in[it]}${I[it].e}</span>`).join(' ') + ' · ' + fmtDur(Math.max(1, Math.round(R.m * sp)))}</small></span></button>`; }).join('')}</div>
           ${only ? upRow('b:' + k) : ''}</div>`;
@@ -700,6 +700,9 @@
       if (d.a === 'feedAll') return send({ type: 'feed', i: 'all' });
       if (['upCap', 'openBox', 'orderSlot'].includes(d.a)) return send({ type: d.a });
       if (d.make) return send({ type: 'make', r: d.make });
+      // dvostruki dodir potvrđuje otkazivanje prerade (da se ne otkaže slučajno)
+      const confirm2 = key => { const ok = arm && arm.k === key && Date.now() - arm.t < 4000; arm = ok ? null : { k: key, t: Date.now() }; if (!ok) opts.toast('Dodirni još jednom za otkazivanje. Sirovine se vraćaju.'); return ok; };
+      if (d.unmake) { const J = f.bld[d.unmake] && f.bld[d.unmake].q[+d.j]; if (J && confirm2(d.unmake + ':' + d.j)) return send({ type: 'unmake', b: d.unmake, j: +d.j }); return; }
       if (d.take) return send({ type: 'takeOut', b: d.take });
       if (d.sell) return send({ type: 'sell', it: d.sell, n: +d.n });
       if (d.deliver) return send({ type: 'deliver', id: +d.deliver });

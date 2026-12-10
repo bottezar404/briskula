@@ -147,6 +147,30 @@ F.setWeather('oblak'); // vrijeme (kiša, sunce) se posebno provjerava
   assert(F.act(g, { type: 'takeOut', b: 'kuzina' }, t + F.RECIPES.manestra.m * MIN).ok); assert.strictEqual(g.inv.manestra, 1);
   console.log('stancija: sadržaj za više razine i dodatna mjesta za narudžbe ok');
 }
+{ // v2.27: jeftinija polja i posebne narudžbe (riba, divljač)
+  const t = 1e12;
+  assert(F.plotCost(F.MAX.plots - 1) <= 600, 'zadnje polje nije preskupo');
+  const f = F.newFarm(t); f.lv = 1; F.tick(f, t);
+  assert(!f.sp.length, 'na razini 1 nema posebnih narudžbi');
+  f.lv = 3; F.tick(f, t);
+  const r = f.sp.find(o => o.k === 'r'), w = f.sp.find(o => o.k === 'w');
+  assert(r && r.need && Object.keys(r.need).every(it => F.FISH.includes(it)), 'ribarnica traži ribu');
+  assert(w && F.WILD[w.w] && F.WILD[w.w].r <= 1, 'zoološki vrt traži životinju koju je lako naći');
+  assert(F.act(f, { type: 'spDeliver', id: r.id }, t).err, 'nema ribe');
+  for (const it in r.need) f.inv[it] = r.need[it];
+  const c0 = f.c;
+  assert(F.act(f, { type: 'spDeliver', id: r.id }, t).ok); assert.strictEqual(f.c, c0 + r.c);
+  assert(!Object.keys(r.need).some(it => f.inv[it]), 'riba je uzeta');
+  assert(f.sp.find(o => o.k === 'r').wait > t); F.tick(f, t + 4 * MIN); assert(f.sp.find(o => o.k === 'r').need, 'nova stiže');
+  // divljač: tek kad je uhvatiš
+  assert(/uhvati/.test(F.act(f, { type: 'spDeliver', id: w.id }, t).err));
+  f.wild = { k: w.w, l: 0, x: 0, y: 0, t, u: t + MIN, n: 0 };
+  const cr = F.act(f, { type: 'catch', q: 2 }, t, () => 0.01); assert(cr.caught && /Zoološki/.test(cr.msg));
+  const c1 = f.c; assert(F.act(f, { type: 'spDeliver', id: w.id }, t).ok); assert.strictEqual(f.c, c1 + w.c);
+  const w2 = f.sp.find(o => o.k === 'w'); assert(w2.wait); F.tick(f, t + 4 * MIN);
+  const w3 = f.sp.find(o => o.k === 'w'); assert(F.act(f, { type: 'spSkip', id: w3.id }, t + 4 * MIN).ok); assert(f.sp.find(o => o.k === 'w').wait);
+  console.log('stancija: jeftinija polja i posebne narudžbe ok');
+}
 { // kiša pomaže rijetkoj divljači i ribama (prije se uspoređivalo krivo pa nije radilo)
   const t = 1e12, avg = k => { F.setWeather(k); let s = 0; for (let i = 0; i < 4000; i++) { const p = F.newFarm(t); p.lv = 3; F.act(p, { type: 'cast' }, t, Math.random); s += p.fh.l >= 2 ? 1 : 0; } return s / 4000; };
   const dry = avg('sunce'), wet = avg('kisa'); F.setWeather('oblak');

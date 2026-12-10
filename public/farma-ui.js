@@ -79,7 +79,7 @@
     function renderTabs() {
       const t = nowS();
       const ready = f ? f.plots.filter(p => F.plotState(p, t) === 'ready').length + f.trees.filter(x => x && t >= F.treeReady(x)).length + f.pens.filter(x => x && F.penReady(x) && t >= F.penReady(x)).length + Object.values(f.bld).reduce((a, b) => a + (b.br ? 0 : b.q.filter(j => t >= j.e).length), 0) : 0;
-      const ordOk = f ? f.ord.filter(o => o.need && F.has(f, o.need)).length : 0;
+      const ordOk = f ? f.ord.filter(o => o.need && F.has(f, o.need)).length + (f.sp || []).filter(o => o.wait == null && (o.k === 'r' ? F.has(f, o.need) : o.ok)).length : 0;
       const tabs = [['imanje', '🌱', 'Imanje', ready], ['spremiste', '📦', 'Spremište', f && f.box.length ? '🎁' : 0], ['narudzbe', '📋', 'Narudžbe', ordOk], ['susjedi', '👥', 'Susjedi', fr ? fr.list.filter(x => x.w > 0 || x.gift).length : 0]];
       $('.fm-tabs').innerHTML = tabs.map(([k, ic, n, badge]) => `<button data-tab="${k}" class="${tab === k && !visit ? 'on' : ''}"><span class="fm-tic">${ic}</span><span>${n}</span>${badge ? `<i class="fm-badge">${badge}</i>` : ''}</button>`).join('');
     }
@@ -124,7 +124,26 @@
           <div class="fm-oneed">${Object.keys(o.need).map(it => { const have = f.inv[it] || 0; return `<span class="${have >= o.need[it] ? 'have' : ''}" title="${esc(I[it].n)}"><i>${I[it].e}</i><em>${esc(I[it].n)}</em><small>${Math.min(have, o.need[it])}/${o.need[it]}</small></span>`; }).join('')}</div>
           <div class="fm-or">Nagrada: <b>${num(o.c)} 🪙</b> · <b>${o.xp} ⭐</b></div>
           <div class="fm-row"><button class="small ghost" data-skip="${o.id}">Preskoči</button><button class="small" data-deliver="${o.id}" ${ok ? '' : 'disabled'}>Isporuči</button></div></div>`;
-      }).join('')}${slotHtml()}</div></section>`;
+      }).join('')}${slotHtml()}</div></section>${specialHtml(t)}`;
+    }
+    // 🎣🦊 posebne narudžbe: ribarnica kupuje ribu, zoološki vrt traži divlju životinju
+    function specialHtml(t) {
+      const sp = f.sp || [];
+      if (!sp.length) return '';
+      return `<section class="fm-sec">${secH('⭐ Posebne narudžbe', '<span class="muted">riba s pecanja i divljač</span>')}<div class="fm-ords">${sp.map(o => {
+        if (o.wait != null) return `<div class="fm-ord wait"><span class="fm-oi">${o.k === 'r' ? '🐟' : '🦊'}</span><div><b>${o.k === 'r' ? 'Ribarnica' : 'Zoološki vrt'} šalje novu narudžbu</b><small class="fm-cd" ${o.wait > t ? `data-e="${o.wait}"` : ''}>${o.wait > t ? 'za ' + fmtLeft(o.wait - t) : 'upravo stiže…'}</small></div></div>`;
+        let ok, body;
+        if (o.k === 'r') {
+          ok = F.has(f, o.need);
+          body = `<div class="fm-oneed">${Object.keys(o.need).map(it => { const have = f.inv[it] || 0; return `<span class="${have >= o.need[it] ? 'have' : ''}" title="${esc(I[it].n)}"><i>${I[it].e}</i><em>${esc(I[it].n)}</em><small>${Math.min(have, o.need[it])}/${o.need[it]}</small></span>`; }).join('')}</div>`;
+        } else {
+          const W = F.WILD[o.w]; ok = !!o.ok;
+          body = `<div class="fm-oneed"><span class="${ok ? 'have' : ''}"><i>${W.e}</i><em>${esc(W.n)}</em><small>${ok ? '✓ uhvaćeno' : '0/1'}</small></span></div><p class="muted fm-note">${ok ? 'Uhvaćeno! Preuzmi nagradu.' : `Uhvati ovu životinju kad se pojavi na imanju (bilo koja razina).`}</p>`;
+        }
+        return `<div class="fm-ord fm-spo${ok ? ' ok' : ''}"><div class="fm-oh"><span class="fm-oi">${o.k === 'r' ? '🐟' : '🦁'}</span><b>${o.k === 'r' ? 'Ribarnica na Rivi' : 'Zoološki vrt'}</b></div>${body}
+          <div class="fm-or">Nagrada: <b>${num(o.c)} 🪙</b> · <b>${o.xp} ⭐</b></div>
+          <div class="fm-row"><button class="small ghost" data-spskip="${o.id}">Preskoči</button><button class="small" data-spdeliver="${o.id}" ${ok ? '' : 'disabled'}>${o.k === 'r' ? 'Isporuči' : 'Preuzmi'}</button></div></div>`;
+      }).join('')}</div></section>`;
     }
     // ➕ dodatno mjesto za narudžbu (za novčiće Stancije)
     function slotHtml() {
@@ -189,7 +208,7 @@
         </div>
         <div class="fm-wr"><button class="small fm-wb" data-a="shop">🛒 Gradi</button><button class="small ${edit ? '' : 'ghost '}fm-wb" data-a="edit">✋ ${edit ? 'Gotovo' : 'Uredi'}</button>${zoom}</div>`;
       if (place) {
-        const cost = place.move ? '' : place.cost != null ? ` · ${num(place.cost)} 🪙` : '';
+        const cost = place.move ? '' : place.w === 'p' ? ` · ${num(F.plotCost(f.plots.length))} 🪙` : place.cost != null ? ` · ${num(place.cost)} 🪙` : '';
         pb.innerHTML = `<span><b>${place.emoji} ${esc(place.label)}${cost}</b><small>${place.move ? 'Dodirni novo mjesto' : 'Dodirni slobodno mjesto na zemlji'}</small></span><button class="small" data-a="placeEnd">${place.keep ? 'Gotovo' : 'Odustani'}</button>`;
         pb.classList.remove('hid');
       } else if (edit) {
@@ -580,6 +599,8 @@
       if (d.sell) return send({ type: 'sell', it: d.sell, n: +d.n });
       if (d.deliver) return send({ type: 'deliver', id: +d.deliver });
       if (d.skip) return send({ type: 'skip', id: +d.skip });
+      if (d.spdeliver) return send({ type: 'spDeliver', id: +d.spdeliver });
+      if (d.spskip) return send({ type: 'spSkip', id: +d.spskip });
       if (d.visit) { opts.send({ type: 'farmaVisit', id: +d.visit }); return; }
       if (d.gift) { b.disabled = true; opts.send({ type: 'farmaGift', id: +d.gift }); return; }
     });
@@ -599,7 +620,7 @@
       if (cross) render(true);
       // narudžbe (i sve ostalo što ovisi o vremenu) zna samo server: kad nova narudžba treba stići, pitaj ga
       const wildDue = f.lv >= F.HUNT.lv && (f.wild ? t >= f.wild.u : !f.wn || t >= f.wn);
-      if ((wildDue || f.ord.some(o => !o.need && o.wait <= t)) && Date.now() - syncAt > 4000) { syncAt = Date.now(); opts.send({ type: 'farmaOpen' }); }
+      if ((wildDue || f.ord.some(o => !o.need && o.wait <= t) || (f.sp || []).some(o => o.wait != null && o.wait <= t)) && Date.now() - syncAt > 4000) { syncAt = Date.now(); opts.send({ type: 'farmaOpen' }); }
       if (tab === 'imanje' && !visit && f && !place) { const k = JSON.stringify(counts(t)) + F.weatherAt(t).k + (f.lv >= F.FISHING.lv ? F.baitOf(f, t).n : ''); if (k !== lastCnt) { lastCnt = k; renderWorldBar(); renderTabs(); } }
     }, 1000);
 

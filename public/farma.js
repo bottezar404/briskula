@@ -289,6 +289,29 @@
   // v2.26 (Ivan): još dva mjesta za narudžbe, kupuju se novčićima Stancije (f.os = koliko je kupljeno)
   const ORDER_SLOTS = [{ lv: 8, c: 1500 }, { lv: 15, c: 5000 }];
   const ordersOf = f => ORDERS + Math.min(ORDER_SLOTS.length, f.os || 0);
+  // v2.27 (Ivan): posebne narudžbe: ribarnica kupuje ribu s pecanja, a zoološki vrt traži divlju životinju koju trebaš uhvatiti
+  const SPECIAL = { r: { lv: 3, wait: 3 * MIN }, w: { lv: 2, wait: 3 * MIN } };
+  const spTier = L => L < 6 ? 1 : L < 10 ? 2 : L < 16 ? 3 : 4; // najrjeđa razina koju posebna narudžba smije tražiti
+  function makeSpecial(f, k, rnd) {
+    const mt = spTier(f.lv);
+    if (k === 'r') {
+      const pool = FISH.filter(x => ITEMS[x].r <= mt), need = {};
+      const kinds = f.lv >= 8 && rnd() < 0.4 ? 2 : 1;
+      for (let g = 0; Object.keys(need).length < kinds && g < 20; g++) {
+        const it = pickW(pool, x => RARITY[ITEMS[x].r].w, rnd); if (need[it]) continue;
+        const r = ITEMS[it].r; need[it] = r === 0 ? 2 + Math.floor(rnd() * 3) : r === 1 ? 1 + Math.floor(rnd() * 2) : 1;
+      }
+      const val = Object.keys(need).reduce((a, it) => a + need[it] * ITEMS[it].p, 0);
+      return { id: ++f.oseq, k, need, c: Math.round(val * 2.2 + 20), xp: Math.max(3, Math.round(val / 6)) };
+    }
+    const w = pickW(Object.keys(WILD).filter(x => WILD[x].r <= mt), x => RARITY[WILD[x].r].sw, rnd), r = WILD[w].r;
+    return { id: ++f.oseq, k, w, c: Math.round(wildCoins(w, r) * 2.5 + 30), xp: RARITY[r].xp * 2 };
+  }
+  function specialTick(f, now, rnd) {
+    if (!f.sp) f.sp = [];
+    for (const k of ['r', 'w']) if (f.lv >= SPECIAL[k].lv && !f.sp.some(o => o.k === k)) f.sp.push({ id: ++f.oseq, k, wait: 0 });
+    for (let i = 0; i < f.sp.length; i++) { const o = f.sp[i]; if (o.wait != null && now >= o.wait) f.sp[i] = makeSpecial(f, o.k, rnd); }
+  }
   const LEVEL_DUK = 25;      // dukati za svaku novu razinu (vidi server); do v2.24 bilo je 10
   const LEVEL_DUK_OLD = 10;
   const lvCoins = L => 50 * L;  // novčići za novu razinu (do v2.24: 20 · L)
@@ -332,7 +355,7 @@
   const treesMax = L => L < 4 ? 0 : Math.min(MAX.trees, START.trees + (L - 4));
   const pensMax = L => L < 2 ? 0 : Math.min(MAX.pens, START.pens + 2 * (L - 2)); // v2.25.8: 2 nova mjesta po razini (prije 1)
   // cijena sljedećeg mjesta
-  const plotCost = n => Math.round(30 * Math.pow(1.17, n - START.plots));
+  const plotCost = n => 20 + 10 * Math.max(0, n - START.plots); // v2.27 (Ivan): puno jeftinije (prije 30 · 1,17ⁿ, kasnije i preko 10.000)
   const treeSlotCost = n => Math.round(200 * Math.pow(1.35, n - START.trees));
   const penCost = n => Math.round(150 * Math.pow(1.35, n - START.pens));
   const capCost = lv => Math.round(100 * Math.pow(lv + 1, 1.5));
@@ -439,6 +462,7 @@
     while (f.ord.length < ordersOf(f)) f.ord.push({ id: ++f.oseq, wait: 0 });
     for (let i = 0; i < f.ord.length; i++) { const o = f.ord[i]; if (o.wait != null && now >= o.wait) f.ord[i] = makeOrder(f, rnd); }
     wildTick(f, now, rnd);
+    specialTick(f, now, rnd);
   }
 
   // ---------- radionice ----------
@@ -669,7 +693,8 @@
           best[w.k] = Math.max(best[w.k] || 0, l);
           const c = wildCoins(w.k, l) * (first ? 2 : 1); f.c += c; xp += R.xp * (first ? 2 : 1);
           f.wild = null; f.wn = now + HUNT.gapMin + rnd() * (HUNT.gapMax - HUNT.gapMin);
-          const r = done(`${W.e} Uhvatio/la si: ${W.n} (${R.n})! +${c} 🪙${first ? ' · 📖 Novo u albumu!' : top ? ' · 📖 Nova najbolja razina u albumu!' : ''}`);
+          const so = (f.sp || []).find(o => o.k === 'w' && o.w === w.k && o.wait == null && !o.ok); if (so) so.ok = 1;
+          const r = done(`${W.e} Uhvatio/la si: ${W.n} (${R.n})! +${c} 🪙${first ? ' · 📖 Novo u albumu!' : top ? ' · 📖 Nova najbolja razina u albumu!' : ''}${so ? ' · 📋 Zoološki vrt je dobio što je tražio, preuzmi nagradu u Narudžbama!' : ''}`);
           r.caught = w.k; r.first = first; r.l = l; return r;
         }
         if (w.n >= HUNT.tries) { f.wild = null; f.wn = now + HUNT.gapMin + rnd() * (HUNT.gapMax - HUNT.gapMin); return Object.assign(done(`${W.e} ${W.n} je pobjegla u šumu. Drugi put!`), { fled: w.k }); }
@@ -733,6 +758,21 @@
         take(f, o.need); f.c += o.c; xp += o.xp; f.st.o++;
         o.need = null; o.wait = now + ORDER_WAIT;
         return done(`Narudžba isporučena: +${o.c} 🪙 i +${o.xp} iskustva!`);
+      }
+      case 'spDeliver': {
+        const o = (f.sp || []).find(x => x.id === +a.id && x.wait == null);
+        if (!o) return { err: 'Te narudžbe više nema.' };
+        if (o.k === 'r') { if (!has(f, o.need)) return { err: 'Nemaš svu ribu koja treba.' }; take(f, o.need); }
+        else if (!o.ok) return { err: `Prvo uhvati: ${WILD[o.w].e} ${WILD[o.w].n}.` };
+        f.c += o.c; xp += o.xp; f.st.o++;
+        const i = f.sp.indexOf(o); f.sp[i] = { id: o.id, k: o.k, wait: now + SPECIAL[o.k].wait };
+        return done(`Posebna narudžba: +${o.c} 🪙 i +${o.xp} iskustva!`);
+      }
+      case 'spSkip': {
+        const o = (f.sp || []).find(x => x.id === +a.id && x.wait == null);
+        if (!o) return { err: 'Te narudžbe više nema.' };
+        const i = f.sp.indexOf(o); f.sp[i] = { id: o.id, k: o.k, wait: now + ORDER_SKIP_WAIT };
+        return done('Nova posebna narudžba stiže za 10 minuta.');
       }
       case 'skip': {
         const o = f.ord.find(x => x.id === +a.id && x.need);
@@ -871,7 +911,7 @@
   }
 
   const api = {
-    NAME, feedFor, WEATHER, weatherAt, setWeather: k => { fixedW = k || null; }, RAIN, lvCoins, LEVEL_DUK_OLD, DAILY, WILD, RARITY, HUNT, wildTick, wildTier, wildCoins, FISH, FISHING, baitOf, RAIDS, RAID, raid, ORDER_SLOTS, ordersOf, raidCheck, repairCost, HOUSE, houseOf, houseUp, capOf, ITEMS, CROPS, TREES, ANIMALS, BUILDINGS, RECIPES, DECOS, DECO_MAX, LAND, SIZE, landCost, landLv, objects, fits, freeSpot, migrate, QMAX, LV_MAX, START, MAX, CAP_STEP, WATER, HELP_DAY, HELP_PAY, GIFT_RCV, BOX_MAX, ORDERS, LEVEL_DUK, MIN, H,
+    NAME, feedFor, WEATHER, weatherAt, setWeather: k => { fixedW = k || null; }, RAIN, lvCoins, LEVEL_DUK_OLD, DAILY, WILD, RARITY, HUNT, wildTick, wildTier, wildCoins, FISH, FISHING, baitOf, RAIDS, RAID, raid, ORDER_SLOTS, ordersOf, SPECIAL, makeSpecial, raidCheck, repairCost, HOUSE, houseOf, houseUp, capOf, ITEMS, CROPS, TREES, ANIMALS, BUILDINGS, RECIPES, DECOS, DECO_MAX, LAND, SIZE, landCost, landLv, objects, fits, freeSpot, migrate, QMAX, LV_MAX, START, MAX, CAP_STEP, WATER, HELP_DAY, HELP_PAY, GIFT_RCV, BOX_MAX, ORDERS, LEVEL_DUK, MIN, H,
     xpAt, levelOf, cropMs, wiltMs, readyAt, plotState, treeReady, penReady, plotsMax, treesMax, pensMax, plotCost, treeSlotCost, penCost, capCost,
     invCount, has, fmtNeed, producible, newFarm, tick, act, bldJobs, helpLeft, waterable, water, gift, publicView, addXp,
   };

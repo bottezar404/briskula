@@ -163,6 +163,20 @@
       for (const T of to) h += `<div class="fm-trade"><div>Tvoja ponuda za <b>${esc(T.tn)}</b>: <b>${side(T.give, T.gc)}</b> za <b>${side(T.want, T.wc)}</b><br><small class="muted">čeka odgovor</small></div><div class="fm-row"><button class="small ghost" data-tcancel="${esc(T.id)}">Povuci</button></div></div>`;
       return `<h4 class="fm-th">🔄 Razmjene</h4>` + h + '</div>';
     }
+    // ☀️ što radi koje vrijeme (dodir na značku vremena)
+    const W_INFO = {
+      sunce: 'Stabla daju jedan plod više kod svake berbe.',
+      kisa: 'Svi usjevi koji rastu dok pada kiša rastu 1,5× brže. Rijetke ribe i divljač su malo češće.',
+      oblak: 'Mirno vrijeme, bez posebnog učinka.',
+      bura: 'Mlin daje jedno brašno više kod vađenja, ali usjevi rastu malo sporije (0,85×).',
+      magla: 'Divlje životinje se lakše hvataju (+10 % šanse).',
+      tuca: 'Rijetka nepogoda: uništi do četvrtine usjeva (najviše 4 polja). Mreža protiv tuče (u 🛒 Gradi → Ukrasi) obrani usjeve u 3 od 4 slučaja.',
+    };
+    function weatherSheet() {
+      const now = F.weatherAt(nowS()).k;
+      const rows = Object.keys(F.WEATHER).map(k => { const W = F.WEATHER[k]; return `<div class="fm-opt${k === now ? ' on' : ''}"><span class="fm-oe">${W.e}</span><span class="fm-ot"><b>${W.n}${k === now ? ' · sada' : ''}</b><small>${W_INFO[k] || W.d}</small></span></div>`; }).join('');
+      return `<div class="fm-sbg" data-a="closeSheet"></div><div class="fm-sp"><div class="fm-sph"><b>${F.WEATHER[now].e} Vrijeme: ${F.WEATHER[now].n}</b><button class="fm-ib" data-a="closeSheet" aria-label="Zatvori">✕</button></div><div class="fm-spl">${rows}<p class="muted fm-note">Vrijeme je isto za sve igrače i mijenja se nasumično, svakih pola sata do nekoliko sati.</p></div></div>`;
+    }
     // list za slaganje ponude
     function tradeSheet() {
       const T = sheet, tab = T.tab || 'give', bag = tab === 'give' ? T.give : T.want;
@@ -226,7 +240,7 @@
       const sd = seedOf();
       const wt = F.weatherAt(nowS()), WT = F.WEATHER[wt.k];
       tb.innerHTML = `<div class="fm-wl">
-          <span class="fm-wth" title="${WT.n}: ${WT.d}">${WT.e} <small>${WT.n} · ${WT.d}</small></span>
+          <button class="fm-wth" data-a="weather" title="${WT.n}: ${WT.d}" aria-label="Vrijeme: ${WT.n}">${WT.e} <small>${WT.n} · ${WT.d}</small></button>
           <button class="fm-seed" data-a="seeds" title="Sjeme za prazna polja">${I[sd].e} <span>${I[sd].n}</span> <small>${F.CROPS[sd].c} 🪙</small> ▾</button>
           ${c.empty ? `<button class="small ghost fm-wb" data-a="plantAll">🌱 Posadi (${c.empty})</button>` : ''}
           ${all ? `<button class="small fm-wb fm-pulse" data-a="takeAll">✨ Skupi sve (${all})</button>` : ''}
@@ -261,7 +275,7 @@
       if (o.w === 'p') {
         const p = F0.plots[o.i], st = F.plotState(p, t);
         if (st === 'empty') return '🟫 Prazno polje';
-        if (st === 'ruin') return `${p.r === 'v' ? '🐗' : '🐦'} <b>Uništeno polje</b> · dodirni da ga urediš`;
+        if (st === 'ruin') return `${p.r === 'v' ? '🐗' : p.r === 't' ? '🧊' : '🐦'} <b>Uništeno polje</b> · dodirni da ga urediš`;
         const I0 = I[p.c] || { e: '🌱', n: p.c };
         return `${I0.e} <b>${esc(I0.n)}</b> · ` + (st === 'grow' ? `⏱ još ${left(F.readyAt(p))}${p.w ? ' 💧' : ''}${p.g ? ' 🧪' : ''}` : st === 'ready' ? '✨ zrelo' : '🥀 uvenulo');
       }
@@ -333,6 +347,7 @@
       if (sheet.k === 'catch') return catchSheet();
       if (sheet.k === 'fish') return fishSheet();
       if (sheet.k === 'trade') return tradeSheet();
+      if (sheet.k === 'weather') return weatherSheet();
       const L = f.lv;
       const row = (data, e, n, lv, sub, cost, on, off) => `<button class="fm-opt${on ? ' on' : ''}" ${data} ${lv > L || off ? 'disabled' : ''}><span class="fm-oe">${e}</span><span class="fm-ot"><b>${n}</b><small>${lv > L ? '🔒 razina ' + lv : sub}</small></span>${cost != null ? `<span class="fm-oc">${num(cost)} 🪙</span>` : ''}</button>`;
       const moveBtns = (o, rm) => `<div class="fm-row"><button class="ghost" data-a="move" style="flex:1">✋ Premjesti</button>${rm ? `<button class="ghost" data-a="remove" style="flex:1">🗑 ${rm}</button>` : ''}</div>`;
@@ -361,7 +376,7 @@
           list += ks.length ? ks.map(k => { const B = F.BUILDINGS[k]; return row(`data-shop="b:${k}"`, B.e, B.n, B.lv, '2 × 2 · ' + Object.keys(F.RECIPES).filter(r => F.RECIPES[r].b === k).map(r => I[r].e + ' ' + I[r].n).join(', '), B.c, false, f.c < B.c); }).join('') : '<p class="muted">Sve zgrade su izgrađene. 🎉</p>';
         } else if (cat === 'ukrasi') {
           list += `<p class="muted fm-note">Ukrasi su za ljepotu, a strašilo, pas i gromobran čuvaju imanje od nepodopština susjeda. Staze i suhozid možeš slagati jedan za drugim.</p>`;
-          list += Object.keys(F.DECOS).map(k => { const D = F.DECOS[k]; return row(`data-shop="d:${k}"`, D.e, D.n, D.lv, D.g ? `🛡 tjera: ${F.RAIDS[D.g].e} ${F.RAIDS[D.g].n.toLowerCase()}` : k === 'staza' || k === 'suhozid' || k === 'cvijece' ? 'slaži redom' : 'ukras', D.c, false, f.c < D.c); }).join('');
+          list += Object.keys(F.DECOS).map(k => { const D = F.DECOS[k]; return row(`data-shop="d:${k}"`, D.e, D.n, D.lv, D.g ? (F.RAIDS[D.g] ? `🛡 tjera: ${F.RAIDS[D.g].e} ${F.RAIDS[D.g].n.toLowerCase()}` : '🛡 štiti usjeve od tuče 🧊') : k === 'staza' || k === 'suhozid' || k === 'cvijece' ? 'slaži redom' : 'ukras', D.c, false, f.c < D.c); }).join('');
         } else {
           list += landRow();
         }
@@ -409,6 +424,7 @@
     }
     function logLine(e) {
       const R = F.RAIDS[e.x];
+      if (e.a === 'h') return e.k ? `🧊 Tuča je uništila ${e.k} ${e.k === 1 ? 'polje' : e.k < 5 ? 'polja' : 'polja'}` : '🥅 Mreža je obranila usjeve od tuče';
       if (e.a === 'x' && R) return `${R.e} <b>${esc(e.n)}</b> ti je poslao/la: ${R.n.toLowerCase()} (${e.b ? 'pokvarena ' + esc(F.BUILDINGS[e.b] ? F.BUILDINGS[e.b].n : '') : `uništeno ${e.k} ${e.k === 1 ? 'polje' : 'polja'}`})`;
       if (e.a === 'b' && R) return `🛡 <b>${esc(e.n)}</b> je poslao/la ${R.n.toLowerCase()}, ali zaštita je to otjerala`;
       if (e.a === 'f') return `🌾 <b>${esc(e.n)}</b> ti je nahranio/la ${e.k} ${e.k === 1 ? 'životinju' : 'životinje'}`;
@@ -597,6 +613,7 @@
       }
       if (d.a === 'throw') return throwNet();
       if (d.a === 'fishSheet') { sheet = { k: 'fish' }; return render(true); }
+      if (d.a === 'weather') { sheet = sheet && sheet.k === 'weather' ? null : { k: 'weather' }; return render(true); }
       if (d.a === 'cast') { fg = null; return send({ type: 'cast' }); }
       if (d.a === 'fhold') return;
       if (d.a === 'repair') { send({ type: 'repair', b: d.b }); return; }
@@ -669,10 +686,11 @@
     function msg(m) {
       if (closed) return;
       if (m.type === 'farma') {
-        const first = !f, pw = f && f.wild;
+        const first = !f, pw = f && f.wild, phx = f && f.hx;
         f = m.f; off = m.now - Date.now();
         // nova divlja životinja na imanju
         if (!first && f.wild && (!pw || pw.t !== f.wild.t)) { const W = F.WILD[f.wild.k]; opts.toast(`${W.e} Na imanju se pojavio/la: ${W.n}! Brzo, dodirni je.`); if (opts.sound) { opts.beep(1200, 0.05); setTimeout(() => opts.beep(1500, 0.05), 90); } }
+        if (!first && f.hx && (!phx || phx.t !== f.hx.t)) opts.toast(f.hx.g ? '🥅 Pala je tuča, ali mreža je obranila usjeve!' : f.hx.n ? `🧊 Pala je tuča i uništila ${f.hx.n} ${f.hx.n === 1 ? 'polje' : 'polja'}. Očisti ih i posadi ponovno.` : '🧊 Pala je tuča, ali nije ništa raslo.');
         if (sheet && sheet.k === 'catch' && (!f.wild || f.wild.t !== sheet.t)) sheet = null;
         if (m.got && Object.keys(m.got).length) { const xy = lastXY && Date.now() - busy < 3000 ? lastXY : null; fx(gotTxt(m.got), xy && xy[0], xy && xy[1]); if (opts.sound) opts.beep(880, 0.06); }
         if (m.err && Date.now() - busy < 5000) opts.toast(m.err);

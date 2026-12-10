@@ -199,6 +199,9 @@
     pas: { n: 'Pas čuvar', e: '🐕', lv: 6, c: 300, g: 'vepar' },
     gromobran: { n: 'Gromobran', e: '⚡', lv: 8, c: 400, g: 'oluja' },
     mreza: { n: 'Mreža protiv tuče', e: '🥅', lv: 4, c: 200, g: 'tuca' }, // v2.30: tuča (vrijeme, ne susjed)
+    guska: { n: 'Guska čuvarica', e: '🪿', lv: 8, c: 260, g: 'lisica' }, // v2.35
+    gnijezdo: { n: 'Kućica za ptice', e: '🐦‍⬛', lv: 11, c: 380, g: 'skakavci' },
+    macka: { n: 'Mačka', e: '🐈', lv: 13, c: 420, g: 'stakori' },
   };
   // ---------- v2.34 (Ivan): selo – stanovnici, napredak i politika ----------
   // Stanovnici dolaze kad imanje napreduje (napredak) i kad imaju gdje stanovati (kuće). Plaćaju porez u općinsku blagajnu,
@@ -261,10 +264,15 @@
   const orderBonus = f => 1 + 0.04 * rankOf(selOf(f).n) + (law(f, 'sajam') ? 0.15 : 0);
   // ---------- nepodopštine: napad na susjedovo imanje za novčiće ----------
   // kill = koliko usjeva uništi; bld = pokvari radionicu (treba je popraviti); zaštita (ukras g) ih otjera s GUARD šansom
+  // v2.35 (Ivan: "preslabo, ništa se ne događa"): puno jače, i napadač dobije plijen (u darove 🎁)
+  // kill = polja, bld = radionice, run = životinje koje pobjegnu, steal = koliko ukrade iz spremišta, eat = dio spremišta koji pojedu, all = svi usjevi koji rastu (najviše)
   const RAIDS = {
-    vrane: { n: 'Jato vrana', e: '🐦', lv: 5, c: 60, kill: 2, txt: 'pozoba usjeve' },
-    vepar: { n: 'Divlji vepar', e: '🐗', lv: 7, c: 150, kill: 4, txt: 'prerije polja' },
-    oluja: { n: 'Oluja', e: '⛈️', lv: 9, c: 250, bld: 1, txt: 'pokvari radionicu' },
+    vrane: { n: 'Jato vrana', e: '🐦', lv: 5, c: 60, kill: 5, loot: 0.5, txt: 'pozoba usjeve, a pola uroda donese tebi' },
+    vepar: { n: 'Divlji vepar', e: '🐗', lv: 7, c: 150, kill: 9, run: 2, txt: 'prerije polja i rastjera životinje' },
+    lisica: { n: 'Lisica', e: '🦊', lv: 8, c: 200, steal: 8, txt: 'ukrade iz spremišta i donese tebi' },
+    oluja: { n: 'Oluja', e: '⛈️', lv: 9, c: 250, bld: 2, kill: 3, txt: 'pokvari radionice i polja' },
+    skakavci: { n: 'Skakavci', e: '🦗', lv: 11, c: 350, all: 14, txt: 'pojedu sve što raste' },
+    stakori: { n: 'Štakori', e: '🐀', lv: 13, c: 400, eat: 0.15, max: 30, txt: 'pojedu dio spremišta' },
   };
   // ---------- divljač: lov dok usjevi rastu ----------
   // r = prirodna rijetkost vrste (koliko se često javlja i najniža razina koju može imati)
@@ -323,9 +331,9 @@
     const add = Math.floor((now - b.t) / R), n = Math.min(M, b.n + add);
     f.bait = n >= M ? { n: M - 1, t: now } : { n: n - 1, t: b.t + add * R };
   }
-  const RAID = { minLv: 5, perDay: 3, hitDay: 2, shield: 3 * 60 * 60 * 1000, guard: 0.6 };
+  const RAID = { minLv: 5, perDay: 4, hitDay: 3, shield: 2 * 60 * 60 * 1000, guard: 0.6 }; // v2.35: više nepodopština (prije 3 / 2 / 3 h)
   // v2.31 (Ivan): zaštita nije zauvijek: radi u GUARD dijelu slučajeva, a kad nešto otjera, odmara se (f.gcd = { ukras: do kad })
-  const GUARD_REST = { strasilo: 8 * H, pas: 8 * H, gromobran: 12 * H, mreza: 24 * H };
+  const GUARD_REST = { strasilo: 8 * H, pas: 8 * H, gromobran: 12 * H, mreza: 24 * H, guska: 8 * H, gnijezdo: 10 * H, macka: 8 * H };
   const guardReady = (f, g, now) => !(f.gcd && f.gcd[g] > now);
   const guardRest = (f, g, now) => { (f.gcd || (f.gcd = {}))[g] = now + (GUARD_REST[g] || 8 * H); };
   const repairCost = k => Math.round(BUILDINGS[k].c * 0.2);
@@ -388,6 +396,14 @@
   const LUKA = [{ b: 0, r: 1 }, { b: 2, r: 0.9, c: 500, m: 2 }, { b: 4, r: 0.8, c: 1400, m: 10 }, { b: 6, r: 0.7, c: 3000, m: 30 }, { b: 8, r: 0.6, c: 5500, m: 60 }, { b: 10, r: 0.5, c: 9000, m: 120 }];
   // jednostavne nadogradnje bez zgrade na karti: ključ → [tablica, polje u imanju, od razine]
   const UPS_PLAIN = { z: ['ZID', 'zid', 'zid'], n: ['BUNAR', 'bun', 'bun'], l: ['LUKA', 'luk', 'luk'] };
+  // v2.35 (Ivan): sve je postalo prebrzo → sva vremena ~35 % dulja (usjevi, stabla, životinje, radionice, gradnja)
+  const SLOW = 1.35;
+  for (const k in CROPS) CROPS[k].m = Math.max(1, Math.round(CROPS[k].m * SLOW));
+  for (const k in ANIMALS) ANIMALS[k].m = Math.max(5, Math.round(ANIMALS[k].m * SLOW));
+  for (const k in TREES) TREES[k].h = Math.max(0.25, Math.round(TREES[k].h * SLOW * 4) / 4);
+  for (const k in RECIPES) RECIPES[k].m = Math.max(2, Math.round(RECIPES[k].m * SLOW));
+  for (let i = 0; i < B_UPTIME.length; i++) B_UPTIME[i] = Math.round(B_UPTIME[i] * SLOW);
+  for (const T of [SKL, ZID, BUNAR, LUKA]) for (const r of T) if (r.m) r.m = Math.round(r.m * SLOW);
   const upMax = f => Math.min(UP.max, 2 + (f.hl || 0)); // kamena kuća 2, konoba 3, kat 4, kaštel 5
   const bLv = b => (b && b.l) || 1;
   const bSpeed = b => B_SPEED[bLv(b)];
@@ -1160,8 +1176,10 @@
     if (why) return { err: why };
     if (att.lv < R.lv) return { err: `${R.n} se otključava na razini ${R.lv}.` };
     if (att.c < R.c) return { err: `Za to treba ${R.c} 🪙.` };
-    const targets = R.bld ? Object.keys(vic.bld).filter(b => !vic.bld[b].br) : vic.plots.map((p, i) => i).filter(i => { const s = plotState(vic.plots[i], now); return s === 'grow' || s === 'ready'; });
-    if (!targets.length) return { err: R.bld ? 'Susjed nema radionicu koju bi oluja pokvarila.' : 'Kod susjeda sad ništa ne raste.' };
+    const growing = vic.plots.map((p, i) => i).filter(i => { const st = plotState(vic.plots[i], now); return st === 'grow' || st === 'ready'; });
+    const stock = Object.keys(vic.inv).filter(it => vic.inv[it] > 0 && !it.startsWith('r_'));
+    const ok = R.bld ? Object.keys(vic.bld).some(b => !vic.bld[b].br) : R.steal || R.eat ? stock.length : growing.length || (R.run && vic.pens.length);
+    if (!ok) return { err: R.bld ? 'Susjed nema radionicu koju bi oluja pokvarila.' : R.steal || R.eat ? 'Susjedovo spremište je prazno.' : 'Kod susjeda sad ništa ne raste.' };
     att.c -= R.c;
     if (!att.raid || att.raid.d !== day) att.raid = { d: day, to: [] };
     att.raid.to.push(vid);
@@ -1173,12 +1191,42 @@
     if (vic.zid && rnd() < ZID[vic.zid].b) { push({ t: now, n: aname, a: 'z', x: k, k: vic.zid }); return { ok: true, blocked: true, n: 0, wall: vic.zid }; }
     if (vic.sel && vic.sel.z === 'straza' && vic.sel.n >= 1 && rnd() < 0.2) { push({ t: now, n: aname, a: 's', x: k, k: 0 }); return { ok: true, blocked: true, n: 0, straza: 1 }; } // v2.34 seoska straža
     if (guard && rnd() < RAID.guard) { guardRest(vic, guard, now); push({ t: now, n: aname, a: 'b', x: k, k: 0 }); return { ok: true, blocked: true, n: 0, guard }; }
-    for (let i = targets.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [targets[i], targets[j]] = [targets[j], targets[i]]; }
-    const hit = targets.slice(0, R.bld || R.kill);
-    if (R.bld) for (const b of hit) vic.bld[b].br = 1;
-    else for (const i of hit) vic.plots[i] = { r: k === 'vepar' ? 'v' : 'c' };
-    push({ t: now, n: aname, a: 'x', x: k, k: hit.length, b: R.bld ? hit[0] : undefined });
-    return { ok: true, blocked: false, n: hit.length, b: R.bld ? hit[0] : null };
+    const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+    const out = { ok: true, blocked: false, n: 0, loot: {}, lost: {}, bl: [], run: 0 };
+    const loot = (it, n) => { if (n > 0) out.loot[it] = (out.loot[it] || 0) + n; };
+    // polja (vrane, vepar, oluja, skakavci)
+    const kill = R.all ? Math.min(R.all, growing.length) : R.kill || 0;
+    if (kill) {
+      const pick = R.all ? growing.filter(i => plotState(vic.plots[i], now) === 'grow').concat(growing.filter(i => plotState(vic.plots[i], now) !== 'grow')).slice(0, kill) : shuffle(growing.slice()).slice(0, kill);
+      for (const i of pick) {
+        const p = vic.plots[i];
+        if (R.loot && p.c) loot(p.c, Math.round(CROPS[p.c].y * R.loot) || 1);
+        vic.plots[i] = { r: k === 'vepar' ? 'v' : k === 'skakavci' ? 's' : k === 'oluja' ? 'o' : 'c' };
+      }
+      out.n = pick.length;
+    }
+    // radionice (oluja): pokvarene, a posao koji se radi propadne
+    if (R.bld) for (const b of shuffle(Object.keys(vic.bld).filter(b => !vic.bld[b].br)).slice(0, R.bld)) { vic.bld[b].br = 1; out.bl.push(b); }
+    // životinje pobjegnu (vepar): opet su gladne, a proizvod je izgubljen
+    if (R.run) for (const pn of shuffle(vic.pens.filter(pn => pn && ANIMALS[pn.k].f && pn.t)).slice(0, R.run)) { pn.t = 0; out.run++; }
+    // spremište (lisica krade, štakori jedu)
+    if (R.steal) {
+      let left = R.steal;
+      for (const it of shuffle(stock.slice()).sort((a, b) => ITEMS[b].p - ITEMS[a].p).slice(0, 3)) { const n = Math.min(left, vic.inv[it], Math.max(1, Math.ceil(R.steal / 3))); if (n < 1) continue; take(vic, { [it]: n }); out.lost[it] = n; loot(it, n); left -= n; }
+    }
+    if (R.eat) {
+      let left = Math.min(R.max, Math.max(3, Math.round(invCount(vic) * R.eat)));
+      for (const it of shuffle(stock.slice())) { if (left <= 0) break; const n = Math.min(left, vic.inv[it], Math.max(1, Math.ceil(vic.inv[it] * R.eat * 1.5))); take(vic, { [it]: n }); out.lost[it] = n; left -= n; }
+    }
+    // plijen ide napadaču u darove (🎁), da ne pretrpa spremište
+    for (const it in out.loot) { if (att.box.length < BOX_MAX + 5) att.box.push({ f: R.e + ' ' + R.n, it, n: out.loot[it] }); else put(att, it, out.loot[it]); }
+    const fmt = o => Object.keys(o).map(it => `${o[it]} × ${ITEMS[it].e}`).join(', ');
+    const parts = [out.n ? `uništeno ${out.n} ${out.n === 1 ? 'polje' : 'polja'}` : '', out.bl.length ? 'pokvareno: ' + out.bl.map(b => BUILDINGS[b].n).join(', ') : '', out.run ? `pobjeglo ${out.run} ${out.run === 1 ? 'životinja' : 'životinje'}` : '', Object.keys(out.lost).length ? (R.steal ? 'ukradeno: ' : 'pojedeno: ') + fmt(out.lost) : ''].filter(Boolean);
+    out.txt = parts.join(' · ') || 'ništa važno';
+    out.lootTxt = Object.keys(out.loot).length ? fmt(out.loot) : '';
+    out.b = out.bl[0] || null;
+    push({ t: now, n: aname, a: 'x', x: k, k: out.n, b: out.b || undefined, d: out.txt });
+    return out;
   }
   /** dar: pošiljatelj šalje prijatelju jedan dar na dan (sadržaj bira server, ništa se ne uzima pošiljatelju) */
   function gift(from, fid, fname, to, tid, now, day, rnd) {
@@ -1320,7 +1368,7 @@
   }
 
   const api = {
-    NAME, feedFor, WEATHER, weatherAt, setWeather: k => { fixedW = k || null; }, GUARD_REST, guardReady, RAIN, HAIL, hailTick, GROW_RATE, FERT, fertCost, lvCoins, LEVEL_DUK_OLD, DAILY, WILD, RARITY, HUNT, wildTick, wildTier, wildCoins, FISH, FISHING, baitOf, TRADE, tradeOffer, tradeAnswer, tradeCancel, tradeClean, tradeTxt, tradeWhy, RAIDS, RAID, raid, ORDER_SLOTS, ordersOf, SPECIAL, makeSpecial, raidCheck, repairCost, HOUSE, houseOf, houseUp, capOf, ITEMS, CROPS, TREES, ANIMALS, BUILDINGS, RECIPES, DECOS, DECO_MAX, LAND, SIZE, landCost, landLv, ISLE, isleCost, isleLv, SELO, RANKS, TAX, LAWS, selOf, housing, prosperity, popWant, rankOf, happy, taxRate, selTick, supplyMax, orderBonus, BUNAR, LUKA, baitMax, lands, inLand, onIsle, PLOT5, freePlots, objects, fits, freeSpot, migrate, QMAX, LV_MAX, START, MAX, CAP_STEP, WATER, HELP_DAY, HELP_PAY, GIFT_RCV, BOX_MAX, ORDERS, LEVEL_DUK, MIN, H,
+    NAME, feedFor, WEATHER, weatherAt, setWeather: k => { fixedW = k || null; }, GUARD_REST, guardReady, RAIN, HAIL, hailTick, GROW_RATE, FERT, fertCost, lvCoins, LEVEL_DUK_OLD, DAILY, WILD, RARITY, HUNT, wildTick, wildTier, wildCoins, FISH, FISHING, baitOf, TRADE, tradeOffer, tradeAnswer, tradeCancel, tradeClean, tradeTxt, tradeWhy, RAIDS, RAID, raid, ORDER_SLOTS, ordersOf, SPECIAL, makeSpecial, raidCheck, repairCost, HOUSE, houseOf, houseUp, capOf, ITEMS, CROPS, TREES, ANIMALS, BUILDINGS, RECIPES, DECOS, DECO_MAX, LAND, SIZE, landCost, landLv, ISLE, isleCost, isleLv, SLOW, SELO, RANKS, TAX, LAWS, selOf, housing, prosperity, popWant, rankOf, happy, taxRate, selTick, supplyMax, orderBonus, BUNAR, LUKA, baitMax, lands, inLand, onIsle, PLOT5, freePlots, objects, fits, freeSpot, migrate, QMAX, LV_MAX, START, MAX, CAP_STEP, WATER, HELP_DAY, HELP_PAY, GIFT_RCV, BOX_MAX, ORDERS, LEVEL_DUK, MIN, H,
     xpAt, levelOf, cropMs, wiltMs, readyAt, plotState, treeReady, penReady, plotsMax, treesMax, pensMax, plotCost, treeSlotCost, penCost, capCost,
     invCount, has, fmtNeed, producible, newFarm, tick, act, bldJobs, helpLeft, waterable, water, gift, publicView, addXp, unlocksAt,
     B_SPEED, B_UPTIME, SKL, ZID, UP, upMax, bLv, bSpeed, qMaxOf, bUpCost, builders, upsOf, upInfo, upTick, upName,

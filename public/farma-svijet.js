@@ -210,7 +210,7 @@
       if (st === 'ruin') { // uništeno: rupe i perje (vrane) ili tragovi (vepar)
         ctx.fillStyle = 'rgba(40,22,8,.55)';
         for (const [ox, oy, r] of [[-10, -1, 5], [8, -3, 4], [1, 5, 6]]) { ctx.beginPath(); ctx.ellipse(cx + ox, cy + oy, r, r / 2, 0, 0, Math.PI * 2); ctx.fill(); }
-        ctx.drawImage(emo(p.r === 'v' ? '🐾' : p.r === 't' ? '🧊' : '🪶'), cx - 8, cy - 14, 16, 16);
+        ctx.drawImage(emo(p.r === 'v' ? '🐾' : p.r === 't' ? '🧊' : p.r === 's' ? '🦗' : p.r === 'o' ? '🌪️' : '🪶'), cx - 8, cy - 14, 16, 16);
         return;
       }
       if (st === 'empty') {

@@ -184,12 +184,12 @@ function create({ store, ACC, send, toUser, userRow, newImgs, day, tg, pushAccou
         const res = F.raid(vic, fid, me, u.id, nameOf(u), k, now(), day());
         if (res.err) { send(ws, Object.assign(visitMsg(u, fid), { err: res.err })); return true; }
         save(fid, vic); save(u.id, me);
-        const G = res.wall ? { e: '🧱', n: `Obrambeni zid (razina ${res.wall})` } : res.guard && F.DECOS[res.guard];
-        const what = res.blocked ? `${G.e} ${G.n} je otjerao/la: ${R.e} ${R.n.toLowerCase()}!`
-          : R.bld ? `${R.e} ${R.n}: pokvarena je radionica ${F.BUILDINGS[res.b].n}.` : `${R.e} ${R.n}: ${R.txt}, uništeno ${res.n} ${res.n === 1 ? 'polje' : 'polja'}.`;
-        send(ws, Object.assign(visitMsg(u, fid), { msg: (res.blocked ? `Ups, ne ide! ${what} (−${R.c} 🪙)` : `😈 ${what} (−${R.c} 🪙)`) }));
+        const G = res.wall ? { e: '🧱', n: `Obrambeni zid (razina ${res.wall})` } : res.straza ? { e: '🛡️', n: 'Seoska straža' } : (res.guard && F.DECOS[res.guard]) || { e: '🛡', n: 'Zaštita' };
+        const what = res.blocked ? `${G.e} ${G.n} je otjerao/la: ${R.e} ${R.n.toLowerCase()}!` : `${R.e} ${R.n}: ${res.txt}.`;
+        send(ws, Object.assign(visitMsg(u, fid), { msg: (res.blocked ? `Ups, ne ide! ${what} (−${R.c} 🪙)` : `😈 ${what}${res.lootTxt ? ` Plijen čeka u darovima 🎁: ${res.lootTxt}.` : ''} (−${R.c} 🪙)`) }));
         toUser(u.id, view(u.id, me));
-        const note = res.blocked ? `🛡 ${nameOf(u)} ti je poslao/la nepodopštinu, ali ${G.n.toLowerCase()} ju je otjerao/la!` : `😈 ${nameOf(u)}: ${what}` + (R.bld ? ' Popravi je u radionici.' : ' Očisti polja i posadi ponovno.');
+        const fix = [res.n ? 'očisti polja' : '', res.bl && res.bl.length ? 'popravi radionice' : '', res.run ? 'nahrani životinje' : ''].filter(Boolean).join(', ');
+        const note = res.blocked ? `🛡 ${nameOf(u)} ti je poslao/la nepodopštinu, ali ${G.n.toLowerCase()} ju je otjerao/la!` : `😈 ${nameOf(u)}: ${what}` + (fix ? ` Sad ${fix}. Zaštiti se ukrasima i zidom!` : ' Zaštiti se ukrasima i zidom!');
         push(fid, { note });
         if (tg && tg.can && tg.can(fu) && !tg.active(fid)) tg.send(fu, '🌾 <b>Stancija</b>: ' + note.replace(/[<>&]/g, ''));
         return true;

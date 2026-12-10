@@ -7,6 +7,7 @@
 // test/version.js provjerava da se broj slaže s package.json.
 (function () {
   const NOTES = [
+    { v: '2.25.7', d: '2026-12-10', t: 'Stancija: životinje, stabla i ukrasi jedni do drugih sad se mogu točno odabrati dodirom (prije se birala ona ispred).' },
     { v: '2.25.6', d: '2026-12-10', t: 'Stancija: spremište je za 60 mjesta veće, i na novim i na postojećim imanjima.' },
     { v: '2.25.5', d: '2026-12-09', t: 'Stancija: životinje i stabla daju oko 40 % brže, a zlatni prsten za hvatanje divljači je širi.' },
     { v: '2.25.4', d: '2026-12-09', t: 'Stancija ima svoju 8-bitnu glazbu s dalmatinskim i istarskim prizvukom; gumb 🔊 gore mijenja glasno, tiho ili isključeno.' },

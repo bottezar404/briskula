@@ -1045,6 +1045,32 @@
     return { ok: true, T };
   }
 
+  /** prijedlog #42: što se sve dobije i otključa na razini L → { reward: [{ e, n }], open: [{ e, n, s }] } */
+  function unlocksAt(L) {
+    const open = [], at = (C, fn) => { for (const k in C) if (C[k].lv === L) open.push(fn(k, C[k])); };
+    const top = Object.keys(CROPS).filter(k => CROPS[k].lv <= L).pop();
+    const reward = [{ e: '🪙', n: `${lvCoins(L)} novčića` }, { e: '💰', n: `${LEVEL_DUK} dukata` }, { e: '🎁', n: `${4 + Math.floor(L / 3)} × ${ITEMS[top].e} ${ITEMS[top].n} (u darovima)` }];
+    at(CROPS, k => ({ e: ITEMS[k].e, n: ITEMS[k].n, s: 'novi usjev' }));
+    at(TREES, (k, T) => ({ e: T.e, n: T.n, s: 'novo stablo' }));
+    at(ANIMALS, (k, A) => ({ e: A.e, n: A.n, s: 'nova životinja' }));
+    at(BUILDINGS, (k, B) => ({ e: B.e, n: B.n, s: 'nova radionica' }));
+    at(RECIPES, (k, R) => ({ e: ITEMS[k].e, n: ITEMS[k].n, s: 'novi proizvod · ' + BUILDINGS[R.b].n }));
+    at(DECOS, (k, D) => ({ e: D.e, n: D.n, s: D.g ? 'nova zaštita' : 'novi ukras' }));
+    at(RAIDS, (k, R) => ({ e: R.e, n: R.n, s: 'nova nepodopština za susjede' }));
+    const more = (fn, e, n) => { const d = fn(L) - fn(L - 1); if (d > 0) open.push({ e, n: `+${d} ${n}`, s: `sad najviše ${fn(L)}` }); };
+    more(plotsMax, '🟫', 'polja'); more(treesMax, '🌳', L === 4 ? 'stabla (otvara se voćnjak)' : 'stablo'); more(pensMax, '🐓', L === 2 ? 'mjesta u štali (otvara se štala)' : 'mjesta u štali');
+    if (L === HUNT.lv) open.push({ e: '🦊', n: 'Lov na divlje životinje', s: 'dok usjevi rastu, na imanje zalutaju životinje' });
+    if (L === FISHING.lv) open.push({ e: '🎣', n: 'Pecanje', s: 'riba ide u spremište' });
+    if (L === SPECIAL.w.lv) open.push({ e: '🦁', n: 'Narudžbe zoološkog vrta', s: 'posebne narudžbe' });
+    if (L === SPECIAL.r.lv) open.push({ e: '🐟', n: 'Narudžbe ribarnice', s: 'posebne narudžbe' });
+    if (L === RAID.minLv) open.push({ e: '😈', n: 'Nepodopštine', s: 'i susjedi ih sad mogu raditi tebi' });
+    if (L === TRADE.lv) open.push({ e: '🔄', n: 'Razmjena sa susjedima', s: 'u Susjedima' });
+    ORDER_SLOTS.forEach(S => { if (S.lv === L) open.push({ e: '➕', n: 'Novo mjesto za narudžbu', s: `kupuje se u Narudžbama (${S.c} 🪙)` }); });
+    HOUSE.forEach(Hs => { if (Hs.lv === L) open.push({ e: Hs.e, n: Hs.n, s: 'nadogradnja kuće' }); });
+    for (let n = LAND.start; n < LAND.max; n += LAND.step) if (landLv(n) === L) open.push({ e: '🗺️', n: `Proširenje zemlje na ${n + LAND.step} × ${n + LAND.step}`, s: 'u 🛒 Gradi → Zemlja' });
+    return { reward, open };
+  }
+
   /** dio imanja koji vidi susjed */
   function publicView(f) {
     return { lv: f.lv, xp: f.xp, hl: f.hl || 0, gcd: f.gcd || {}, plots: f.plots, trees: f.trees, pens: f.pens, land: f.land, pos: f.pos, bld: Object.fromEntries(Object.keys(f.bld).map(k => [k, { q: f.bld[k].q.map(j => ({ r: j.r, e: j.e })) }])) };
@@ -1053,7 +1079,7 @@
   const api = {
     NAME, feedFor, WEATHER, weatherAt, setWeather: k => { fixedW = k || null; }, GUARD_REST, guardReady, RAIN, HAIL, hailTick, GROW_RATE, FERT, fertCost, lvCoins, LEVEL_DUK_OLD, DAILY, WILD, RARITY, HUNT, wildTick, wildTier, wildCoins, FISH, FISHING, baitOf, TRADE, tradeOffer, tradeAnswer, tradeCancel, tradeClean, tradeTxt, tradeWhy, RAIDS, RAID, raid, ORDER_SLOTS, ordersOf, SPECIAL, makeSpecial, raidCheck, repairCost, HOUSE, houseOf, houseUp, capOf, ITEMS, CROPS, TREES, ANIMALS, BUILDINGS, RECIPES, DECOS, DECO_MAX, LAND, SIZE, landCost, landLv, objects, fits, freeSpot, migrate, QMAX, LV_MAX, START, MAX, CAP_STEP, WATER, HELP_DAY, HELP_PAY, GIFT_RCV, BOX_MAX, ORDERS, LEVEL_DUK, MIN, H,
     xpAt, levelOf, cropMs, wiltMs, readyAt, plotState, treeReady, penReady, plotsMax, treesMax, pensMax, plotCost, treeSlotCost, penCost, capCost,
-    invCount, has, fmtNeed, producible, newFarm, tick, act, bldJobs, helpLeft, waterable, water, gift, publicView, addXp,
+    invCount, has, fmtNeed, producible, newFarm, tick, act, bldJobs, helpLeft, waterable, water, gift, publicView, addXp, unlocksAt,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Farma = api;

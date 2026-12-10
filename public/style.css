@@ -1836,3 +1836,9 @@ body.fm-on .chat { z-index: 60; } /* chat i poruke iznad Stancije */
   .fm-zb { width: 32px; height: 32px; font-size: 16px; }
   .fm-wtip { font-size: 13px; }
 }
+/* ⭐ nova razina: nagrada i otključano (prijedlog #42) */
+.fm-lvr { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 8px; }
+.fm-lvr span { flex: 1 1 auto; background: #fff3c4; border-radius: 12px; padding: 8px 10px; text-align: center; color: #2b2213; font-size: 14px; }
+.fm-lvo { display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; }
+.fm-lvo .fm-opt { cursor: default; }
+.fm-lvup .fm-ctb { margin-top: 6px; }

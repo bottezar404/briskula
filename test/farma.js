@@ -147,6 +147,19 @@ F.setWeather('oblak'); // vrijeme (kiša, sunce) se posebno provjerava
   assert(F.act(g, { type: 'takeOut', b: 'kuzina' }, t + F.RECIPES.manestra.m * MIN).ok); assert.strictEqual(g.inv.manestra, 1);
   console.log('stancija: sadržaj za više razine i dodatna mjesta za narudžbe ok');
 }
+{ // v2.31.1 (prijedlog #42): popis otključanog za svaku razinu
+  for (let L = 2; L <= F.LV_MAX; L++) {
+    const u = F.unlocksAt(L);
+    assert.strictEqual(u.reward.length, 3); assert(u.reward[0].n.includes(String(F.lvCoins(L))));
+    for (const x of u.open) assert(x.e && x.n, 'razina ' + L);
+  }
+  const n = L => F.unlocksAt(L).open.map(x => x.n).join('|');
+  assert(/Mlin/.test(n(3)) && /Pecanje/.test(n(3)), n(3));
+  assert(/Vinova loza/.test(n(4)) && /voćnjak/.test(n(4)), n(4));
+  assert(/Razmjena/.test(n(12)) && /Kaštel/.test(n(12)), n(12));
+  assert(!/Mlin/.test(n(4)));
+  console.log('stancija: popis otključanog po razinama ok');
+}
 { // v2.27: jeftinija polja i posebne narudžbe (riba, divljač)
   const t = 1e12;
   assert(F.plotCost(F.MAX.plots - 1) <= 600, 'zadnje polje nije preskupo');

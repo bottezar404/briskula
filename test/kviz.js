@@ -34,7 +34,7 @@ const KP = require('../public/kviz-pitanja.js');
       for (const o of im) { assert(KS.isImg(o), 'nema slike ' + o + ': ' + q.text); assert(/^<svg viewBox/.test(KS.svg(o.slice(1)))); assert(KS.label(o) && KS.label(o) !== o, 'ime slike ' + o); }
     }
     assert(n >= 120, 'barem 120 pitanja sa slikama, ima ' + n);
-    for (const c of KP.CATS) if (c.id !== 'sti') assert(K.hasImgs(c.id), 'slike u kategoriji ' + c.name);
+    for (const c of KP.CATS) if (!K.STIH_CATS.includes(c.id)) assert(K.hasImgs(c.id), 'slike u kategoriji ' + c.name);
     for (let i = 0; i < 40; i++) { // kviz s prijateljima: točno 3 pitanja sa slikama, nikad prvo u rundi
       const g = K.newGame(2, {}); const im = g.qs.filter(q => q.opts && String(q.opts[0]).startsWith('#'));
       assert.strictEqual(im.length, 3, 'tri slike u partiji'); assert(im.every(q => q.k > 0), 'slika nije prvo pitanje runde');
@@ -177,8 +177,8 @@ const wrong = (q, k) => q.type === 'w' ? 't:krivo' + k : 'a:' + ((q.ans + k) % 4
     const isI = q => q.type !== 'w' && String(q.opts[0]).startsWith('#');
     const nW = pool.filter(q => q.type === 'w').length, nI = K.hasImgs(cat) ? pool.filter(isI).length : 0, nC = pool.length - nW - pool.filter(isI).length;
     const perC = K.KRUG - 3 - (nI ? 3 : 0);
-    const stiK = cat === 'sti' ? Math.min(...K.STI_KRUG.map(([o, c, w]) => Math.min(pool.filter(q => q.org === o && q.type !== 'w').length / c, pool.filter(q => q.org === o && q.type === 'w').length / (w + 0.5)))) : Infinity;
-    const krugs = Math.floor(Math.min(stiK, cat === 'sti' ? Infinity : nW / 3, nI ? nI / 3 : Infinity, cat === 'mix' ? Math.min(...KP.CATS.map(c => pool.filter(q => q.cat === c.id && q.type !== 'w' && !isI(q)).length)) : nC / perC));
+    const stiK = K.STIH_CATS.includes(cat) ? Math.min(nC / K.STI_KRUG[0], nW / K.STI_KRUG[1]) : Infinity;
+    const krugs = Math.floor(Math.min(stiK, K.STIH_CATS.includes(cat) ? Infinity : nW / 3, nI ? nI / 3 : Infinity, cat === 'mix' ? Math.min(...KP.CATS.map(c => pool.filter(q => q.cat === c.id && q.type !== 'w' && !isI(q)).length)) : nC / perC));
     const seen = new Set();
     for (let k = 0; k < krugs; k++) {
       K.newKrug(r);
@@ -195,22 +195,21 @@ const wrong = (q, k) => q.type === 'w' ? 't:krivo' + k : 'a:' + ((q.ans + k) % 4
     const S = require('../public/kviz-slike.js');
     const pics = KP.ALL.filter(q => q.opts && String(q.opts[0]).startsWith('#'));
     assert(!pics.some(q => /^Kojom se loptom igra (košarka|nogomet)\?|gricka u kinu|Koji je simbol za pauzu/.test(q.text)), 'nema prelaganih slikovnih pitanja');
-    for (const c of KP.CATS) if (c.id !== 'sti') assert(pics.filter(q => q.cat === c.id).length >= 12, 'slikovna pitanja: ' + c.id);
+    for (const c of KP.CATS) if (!K.STIH_CATS.includes(c.id)) assert(pics.filter(q => q.cat === c.id).length >= 12, 'slikovna pitanja: ' + c.id);
     for (const q of pics) assert(q.opts.every(o => S.has(o.slice(1))) && new Set(q.opts).size === 4, 'slike postoje: ' + q.text);
   }
-  { // Nastavi stihove (prijedlog #44): samo domaće i strane, krug = 10 s ponuđenim + 5 na pisanje
-    const r = K.newEndless('sti'); K.addPlayer(r, 'S');
-    const org = new Map(KP.ALL.map(q => [q.id, q.org]));
-    for (let k = 0; k < 6; k++) {
-      K.newKrug(r);
-      const n = (o, w) => r.qs.filter(q => org.get(q.id) === o && (q.type === 'w') === w).length;
-      assert.deepStrictEqual([r.qs.length, r.qs.filter(q => q.type === 'w').length, n('dom', false), n('str', false)], [15, 5, 5, 5], 'sastav kruga stihova');
-      assert.strictEqual(n('dom', true) + n('str', true), 5);
-      assert(n('dom', true) >= 2 && n('str', true) >= 2, 'pisanje i domaće i strano');
+  { // prijedlog #44: dvije sobe, Stihovi – domaće i Stihovi – strane; krug = 10 s ponuđenim + 5 na pisanje
+    for (const cat of K.STIH_CATS) {
+      const r = K.newEndless(cat); K.addPlayer(r, 'S');
+      for (let k = 0; k < 4; k++) {
+        K.newKrug(r);
+        assert.deepStrictEqual([r.qs.length, r.qs.filter(q => q.type === 'w').length], [15, 5], 'sastav kruga: ' + cat);
+        assert(r.qs.every(q => q.cat === cat), 'samo svoja skupina: ' + cat);
+      }
     }
-    const st = KP.ALL.filter(q => q.cat === 'sti');
-    for (const [t, o] of [['Svake noći prije zore', 'dom'], ['Hello darkness', 'str'], ['Lasciatemi cantare', 'str'], ['Celebrate good times', 'str']]) assert.strictEqual(st.find(q => q.text.includes(t)).org, o, 'podrijetlo: ' + t);
-    assert(st.every(q => q.org === 'dom' || q.org === 'str'), 'samo dvije skupine');
+    const st = KP.ALL.filter(q => K.STIH_CATS.includes(q.cat));
+    for (const [t, c] of [['Svake noći prije zore', 'sti'], ['Hello darkness', 'stx'], ['Lasciatemi cantare', 'stx'], ['Celebrate good times', 'stx']]) assert.strictEqual(st.find(q => q.text.includes(t)).cat, c, 'skupina: ' + t);
+    assert(st.every(q => (q.cat === 'stx') === (q.org === 'str')), 'strane u strane, domaće u domaće');
     assert(!st.some(q => /Cetinski|Picinić/.test(q.song.a)), 'bez Cetinskog i Gine');
     assert(!st.some(q => /Himna|dječja|božićna|opera/i.test(q.song.a)), 'samo hitovi');
     // prijedlog #14: uz svaki stih piše pjesma i izvođač, a odgovor nikad ne dovršava naziv pjesme
@@ -223,7 +222,7 @@ const wrong = (q, k) => q.type === 'w' ? 't:krivo' + k : 'a:' + ((q.ans + k) % 4
     // prijedlog #23: stih ima barem 4 riječi, da se igrač lakše snađe
     for (const q of st) assert(q.text.match(/„(.*)”/)[1].replace(/…/g, ' ').trim().split(/\s+/).length >= 4, 'prekratak stih: ' + q.text);
     for (const a of ['Oliver Dragojević', 'Mišo Kovač', 'Mladen Grdović']) assert(st.filter(q => q.song.a.startsWith(a)).length >= 8, 'dovoljno pjesama: ' + a);
-    K.newKrug(r); assert(r.qs.every(q => q.song && q.song.s), 'pjesma ide u igru');
+    const r = K.newEndless('sti'); K.addPlayer(r, 'S'); K.newKrug(r); assert(r.qs.every(q => q.song && q.song.s), 'pjesma ide u igru');
     const v = K.viewFor(r, 0, Date.now()); assert(!v.q || v.q.song, 'pjesma u prikazu');
     // prijedlog #32: kod pisanja se izostavlja svaki put druga riječ (nije iz naziva pjesme), a upisana riječ je točna
     const forms = {};

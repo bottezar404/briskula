@@ -90,10 +90,8 @@
   }
   const isW = q => q.type === 'w';
   const isI = q => !isW(q) && q.opts && String(q.opts[0]).startsWith('#'); // odgovori su slike
-  // krug u sobi Nastavi stihove (prijedlog #44): 10 s ponuđenim odgovorima + 5 na pisanje, pola domaće, pola strane.
-  // [podrijetlo, s ponuđenim, na pisanje]; peto pitanje na pisanje se izmjenjuje (neparni krug domaće, parni strano)
-  const STI_KRUG = [['dom', 5, 2], ['str', 5, 2]];
-  const stiKrug = no => STI_KRUG.map(([o, c, w], i) => [o, c, w + (i === no % 2 ? 0 : 1)]);
+  // sobe Stihovi – domaće ('sti') i Stihovi – strane ('stx'), prijedlog #44: krug = 10 s ponuđenim odgovorima + 5 na pisanje
+  const STIH_CATS = ['sti', 'stx'], STI_KRUG = [10, 5];
   const IMG_MIN = 6, GAME_IMG = 3; // slike u kategoriji tek kad ih ima barem IMG_MIN; u kvizu s prijateljima GAME_IMG po partiji
   // pitanja jedne skupine: n ukupno, od toga w na pisanje (na nasumičnom mjestu, ne na prvom)
   // i (najviše) im pitanja sa slikama, ako ih u skupini ima dovoljno
@@ -318,15 +316,10 @@
     // slike: koliko ih ima u kategoriji (u nekim ih nema, pa umjesto njih idu obična pitanja)
     const imgs = hasImgs(g.cat) ? draw(g, 'i', pool.filter(isI), KRUG_IMG) : [];
     const nC = KRUG - KRUG_WRITE - imgs.length;
-    const sti = g.cat === 'sti' && pool.some(q => q.org);
+    const sti = STIH_CATS.includes(g.cat);
     if (sti) {
-      // Nastavi stihove: domaće i strane, točno po STI_KRUG
-      const by = o => pool.filter(q => q.org === o);
-      const ws = [];
-      qs = [];
-      for (const [o, nc, nw] of stiKrug(g.krugNo + 1)) { qs.push(...draw(g, 's' + o, by(o).filter(q => !isW(q)), nc)); ws.push(...draw(g, 'w' + o, by(o).filter(isW), nw)); }
-      shuffle(qs, rng);
-      for (const q of ws) qs.splice(1 + Math.floor(rng() * qs.length), 0, q);
+      qs = draw(g, 'c', pool.filter(q => !isW(q)), STI_KRUG[0]);
+      for (const q of draw(g, 'w', pool.filter(isW), STI_KRUG[1])) qs.splice(1 + Math.floor(rng() * qs.length), 0, q);
     } else if (g.cat === 'mix') {
       // miješano: kategorije se izmjenjuju
       const cats = shuffle(CATS.map(c => c.id), rng), mc = [];
@@ -387,5 +380,5 @@
   }
 
   return { NAME, QTIME, WTIME, ROUNDS, PER_ROUND, KRUG, GRACE, PAUSE, MAX_ANS, CATS, BANK, catOf, pointsFor, norm, matchText, pickQuestions, newGame, play, timeUp, collect, nextHand, legal, viewFor, standings,
-    newEndless, addPlayer, removePlayer, newKrug, pause, hasImgs, STI_KRUG, stiKrug };
+    newEndless, addPlayer, removePlayer, newKrug, pause, hasImgs, STI_KRUG, STIH_CATS };
 });

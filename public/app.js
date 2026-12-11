@@ -3067,7 +3067,7 @@
     };
     const cat = endless && g.cat === 'mix' ? { name: r.roomName || 'Miješano', icon: r.roomIcon || '🎲' } : kvCat(g.cat), qc = g.qcat ? KV.catOf(g.qcat) : null;
     const showQc = qc && (g.mult > 1 || (endless && g.cat === 'mix'));
-    const head = `<div class="kv-head"><span class="kv-cat">${showQc ? `${qc.icon} ${esc(qc.name)}` : `${cat.icon} ${esc(cat.name)}`}</span>${g.mult > 1 ? '<span class="kv-x2">×2</span>' : ''}${isW ? '<span class="kv-w">✍️<span class="kv-wt"> na pisanje</span></span>' : ''}${g.q && g.q.hard ? '<span class="kv-hard" title="Teže pitanje (istarski izvođači)">🌶️<span class="kv-wt"> teže</span></span>' : ''}<span class="kv-no">${endless ? `Krug ${g.krugNo} · ` : ''}Pitanje ${Math.min(g.qi + 1, g.total)}/${g.total}</span></div>`;
+    const head = `<div class="kv-head"><span class="kv-cat">${showQc ? `${qc.icon} ${esc(qc.name)}` : `${cat.icon} ${esc(cat.name)}`}</span>${g.mult > 1 ? '<span class="kv-x2">×2</span>' : ''}${isW ? '<span class="kv-w">✍️<span class="kv-wt"> na pisanje</span></span>' : ''}<span class="kv-no">${endless ? `Krug ${g.krugNo} · ` : ''}Pitanje ${Math.min(g.qi + 1, g.total)}/${g.total}</span></div>`;
     let card = '';
     const miniList = (ps, sc) => `<ol class="kv-mini">${ps.map(p => `<li class="${p === me ? 'mine' : ''}"><span>${p === me ? 'Ti' : esc(g.players[p].name)}${endless && g.players[p] ? kvWins(g.players[p]) : ''}</span><b>${kvPts(sc(p))}</b></li>`).join('')}</ol>`;
     if (endless && intro) {

@@ -16,7 +16,7 @@
  *   farmaTrade { id, give, gc, want, wc } → farma (ponuda u f.tout); primatelju farma + note (i Telegram)
  *   farmaTradeAns { from, tid, yes }     → farma obojici (razmjena ili odbijeno)
  *   farmaTradeCancel { tid }             → farma (ponuda povučena)
- *   farmaVb { k: 'trazi'|'gusari'|'osveta'|'susjed', id? } → farmaScout { id, name, kind, f (njegov otok), loot } (v2.37 izviđanje)
+ *   farmaVb { k: 'trazi'|'gusari'|'osveta'|'susjed', id? } → farmaScout { id, name, kind, f (njegov otok), loot } (v2.40 izviđanje)
  *   farmaAttack                          → farmaBattle { res (krugovi bitke), coins, items, du } + farma; branitelju farma + note (i Telegram)
  */
 'use strict';
@@ -100,7 +100,7 @@ function create({ store, ACC, send, toUser, userRow, newImgs, day, tg, pushAccou
     return { type: 'farmaVisit', id: fid, name: fu ? nameOf(fu) : '?', f: F.publicView(ff), now: now(), left: F.helpLeft(me, fid, day()), raid: F.raidCheck(ff, fid, me, u.id, now(), day()) };
   }
 
-  // ---------- ⚔️ v2.37: izviđanje i napad na tvrđave ----------
+  // ---------- ⚔️ v2.40: izviđanje i napad na tvrđave ----------
   // gusarsko gnijezdo izgleda kao pravo imanje (prazan glavni otok s palmama, a na Školjiću tvrđava)
   function npcView(vb) {
     const d = [];

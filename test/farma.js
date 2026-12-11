@@ -379,6 +379,14 @@ F.setWeather('oblak'); // vrijeme (kiša, sunce) se posebno provjerava
     const vt = mk(9); vt.inv = { psenica: 40, mrkva: 20 }; const n0 = F.invCount(vt); const rt = F.raid(vt, 27, mk(14), 28, 'T', 'stakori', t, d, () => 0.5);
     assert(rt.ok && F.invCount(vt) < n0 && n0 - F.invCount(vt) <= F.RAIDS.stakori.max, 'štakori pojedu dio');
     const vg = mk(9); vg.inv = { jaje: 5 }; vg.pos.d.push(['guska', 0, 0]); assert(F.raid(vg, 29, mk(14), 30, 'G', 'lisica', t, d, () => 0.1).blocked, 'guska otjera lisicu');
+    // v2.37 (prijedlog #45): raštika i nutrije
+    assert(F.CROPS.rastika && F.ITEMS.rastika && F.CROPS.rastika.lv === 8, 'raštika postoji');
+    const vn = mk(12); vn.plots = vn.plots.map((p, i) => i < 3 ? { c: 'psenica', t: t - F.H } : { c: 'lubenica', t: t - 1000 });
+    assert(/razini 10/.test(F.raid(mk(12), 31, mk(9), 32, 'X', 'nutrije', t, d).err));
+    const rn = F.raid(vn, 33, mk(14), 34, 'N', 'nutrije', t, d, () => 0.5);
+    assert(rn.ok && rn.n === Math.min(F.RAIDS.nutrije.kill, vn.plots.length) && rn.n > 3, 'nutrije pojedu polja');
+    assert(vn.plots.slice(0, 3).every(p => p.r === 'n'), 'nutrije najprije pojedu zrele usjeve');
+    const vo = mk(12); vo.pos.d.push(['ograda', 0, 0]); assert(F.raid(vo, 35, mk(14), 36, 'O', 'nutrije', t, d, () => 0.1).blocked, 'ograda otjera nutrije');
   }
   console.log('stancija: nepodopštine, zaštita i popravci ok');
 }
@@ -590,14 +598,14 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   const T = 1e12, f = F.newFarm(T); f.inv = { mrkva: 300, kukuruz: 10 }; const c0 = f.c;
   assert(F.act(f, { type: 'sell', it: 'mrkva', n: 1 }, T).ok); assert.strictEqual(f.c, c0 + F.ITEMS.mrkva.p, 'prvi komad puna cijena');
   F.act(f, { type: 'sell', it: 'mrkva', n: 200 }, T); assert(Math.abs(F.priceMul(f, 'mrkva', T) - F.MARKET.min) < 1e-9, 'zasićeno');
-  assert(f.c - c0 < 201 * F.ITEMS.mrkva.p * 0.5, 'mrkva se ne isplati u nedogled');
+  assert(f.c - c0 < 201 * F.ITEMS.mrkva.p * 0.8, 'mrkva se ne isplati u nedogled'); assert(F.MARKET.min >= 0.5, 'v2.38: blaži pad');
   assert.strictEqual(F.priceMul(f, 'kukuruz', T), 1, 'druga namirnica puna cijena');
   assert(F.priceMul(f, 'mrkva', T + 6 * F.H) > F.priceMul(f, 'mrkva', T + 4 * F.H), 'oporavlja se');
   assert.strictEqual(F.priceMul(f, 'mrkva', T + 30 * F.H), 1, 'nakon dovoljno vremena opet puna');
   const c1 = f.c; F.act(f, { type: 'sell', it: 'kukuruz', n: 2 }, T + 30 * F.H); assert.strictEqual(f.c, c1 + F.sellValue({ mk: {} }, 'kukuruz', 2, T)); assert(!f.mk.mrkva, 'staro se pobriše');
   console.log('stancija: tržnica se zasiti i oporavi ok');
 }
-{ // v2.37 (Ivan): vojna baza na Školjiću – tvrđava, vojnici, obrane, bitka, plijen, štit, gusari
+{ // v2.40 (Ivan): vojna baza na Školjiću – tvrđava, vojnici, obrane, bitka, plijen, štit, gusari
   const t = 1e12, I = F.ISLE, day = '2026-12-11';
   const mk = () => { const f = F.newFarm(t); f.c = 1e6; f.lv = 16; f.xp = F.xpAt(16); F.migrate(f); return f; };
   const a = mk();
@@ -673,7 +681,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   const pv = F.publicView(a); assert(pv.vb && pv.vb.l === 2 && !pv.vb.tr && typeof pv.vb.n === 'number');
   console.log('stancija: tvrđava, vojska, obrane, bitke, plijen, štit, osveta i gusari ok');
 }
-{ // v2.37 na serveru: izviđanje, napad, obavijest branitelju
+{ // v2.40 na serveru: izviđanje, napad, obavijest branitelju
   const FS = require('../server/farma.js');
   const docs = new Map(), users = { 1: { id: 1, uname: 'a', friends: { 2: 'ok' } }, 2: { id: 2, uname: 'b', friends: { 1: 'ok' } }, 3: { id: 3, uname: 'c' } }, out = [], pushed = [];
   const fm = FS.create({ store: { docs, get: k => docs.get(k), put: (k, v) => docs.set(k, v) }, ACC: { user: id => users[id], addDuk: () => 0 }, send: (ws, m) => out.push(m), toUser: (uid, m) => pushed.push([uid, m]), userRow: x => x, newImgs: () => ({}), day: () => '2026-12-11' });

@@ -175,7 +175,7 @@
         <div class="fm-row"><span class="muted">${f.capLv >= F.MAX.capLv ? 'Spremište je najveće.' : `Proširenje: +${F.CAP_STEP} mjesta`}</span>${f.capLv >= F.MAX.capLv ? '' : `<button class="small" data-a="upCap" ${f.c < F.capCost(f.capLv) ? 'disabled' : ''}>Proširi · ${num(F.capCost(f.capLv))} 🪙</button>`}</div></section>`;
       if (f.box.length) h += `<section class="fm-sec fm-gifts">${secH('🎁 Darovi od susjeda')}<p>${f.box.slice(0, 6).map(b => esc(b.f)).filter((x, i, a) => a.indexOf(x) === i).join(', ')} ${f.box.length === 1 ? 'ti je poslao/la dar' : `ti šalju darove (${f.box.length})`}.</p><button data-a="openBox" style="width:100%">Otvori ${f.box.length === 1 ? 'dar' : 'sve darove'} 🎁</button></section>`;
       const tS = nowS(), pc = it => Math.round(F.priceMul(f, it, tS) * 100), cur = it => Math.max(1, Math.round(I[it].p * F.priceMul(f, it, tS)));
-      h += `<section class="fm-sec">${its.length ? `<p class="muted fm-note">🏪 Tržnica: što više prodaš iste stvari, to manje plaća. Cijena se sama vraća i za najviše 9 h opet je puna. Narudžbe uvijek plaćaju punu cijenu.</p><div class="fm-inv">${its.map(it => `<div class="fm-it"><span class="fm-ie">${I[it].e}</span><span class="fm-in"><b>${I[it].n}</b><small>${pc(it) < 100 ? `<s>${I[it].p}</s> <span class="fm-mk${pc(it) < 50 ? ' lo' : ''}">${cur(it)} 🪙 (${pc(it)} %)</span>` : `${I[it].p} 🪙`} / kom</small></span><b class="fm-ic">${f.inv[it]}</b>
+      h += `<section class="fm-sec">${its.length ? `<p class="muted fm-note">🏪 Tržnica: što više prodaš iste stvari, to manje plaća. Cijena se sama vraća i za najviše 4,5 h opet je puna. Narudžbe uvijek plaćaju punu cijenu.</p><div class="fm-inv">${its.map(it => `<div class="fm-it"><span class="fm-ie">${I[it].e}</span><span class="fm-in"><b>${I[it].n}</b><small>${pc(it) < 100 ? `<s>${I[it].p}</s> <span class="fm-mk${pc(it) < 50 ? ' lo' : ''}">${cur(it)} 🪙 (${pc(it)} %)</span>` : `${I[it].p} 🪙`} / kom</small></span><b class="fm-ic">${f.inv[it]}</b>
           <button class="small ghost" data-sell="${it}" data-n="1">Prodaj 1</button>${f.inv[it] > 1 ? `<button class="small ghost" data-sell="${it}" data-n="${f.inv[it]}">Sve · ${num(F.sellValue(f, it, f.inv[it], tS))}</button>` : ''}</div>`).join('')}</div>` : '<p class="muted">Spremište je prazno. Uberi nešto na poljima!</p>'}</section>`;
       return h + albumHtml();
     }
@@ -361,7 +361,7 @@
       if (o.w === 'p') {
         const p = F0.plots[o.i], st = F.plotState(p, t);
         if (st === 'empty') return '🟫 Prazno polje';
-        if (st === 'ruin') return `${p.r === 'v' ? '🐗' : p.r === 't' ? '🧊' : p.r === 's' ? '🦗' : p.r === 'o' ? '⛈️' : '🐦'} <b>Uništeno polje</b> · dodirni da ga urediš`;
+        if (st === 'ruin') return `${p.r === 'v' ? '🐗' : p.r === 't' ? '🧊' : p.r === 's' ? '🦗' : p.r === 'n' ? '🦫' : p.r === 'o' ? '⛈️' : '🐦'} <b>Uništeno polje</b> · dodirni da ga urediš`;
         const I0 = I[p.c] || { e: '🌱', n: p.c };
         return `${I0.e} <b>${esc(I0.n)}</b> · ` + (st === 'grow' ? `⏱ još ${left(F.readyAt(p))}${p.w ? ' 💧' : ''}${p.g ? ' 🧪' : ''}` : st === 'ready' ? '✨ zrelo' : '🥀 uvenulo');
       }
@@ -487,7 +487,7 @@
           list += `<p class="muted fm-note">${L < F.SELO.lv ? `🔒 Selo se otvara na razini ${F.SELO.lv}.` : `U kuće se useljavaju stanovnici: plaćaju porez i pomažu imanju. Sad ima mjesta za ${F.housing(f)} ljudi.`}</p>`;
           list += Object.keys(F.DECOS).filter(k => F.DECOS[k].st).map(k => { const D = F.DECOS[k]; return row(`data-shop="d:${k}"`, D.e, D.n, D.lv, `🏠 ${D.st} stanovnika`, D.c, false, f.c < D.c); }).join('');
         } else if (cat === 'vojska') {
-          // ⚔️ v2.37: tvrđava i obrane (samo na Školjiću)
+          // ⚔️ v2.40: tvrđava i obrane (samo na Školjiću)
           if (!f.vb) {
             const T1 = F.TVR[1];
             list += `<p class="muted fm-note">${!f.i2 ? '🏝️ Tvrđava se gradi na otoku Školjiću: prvo ga kupi (🗺️ Zemlja).' : 'Na Školjiću izgradi tvrđavu: u njoj obučavaš vojnike i s njima napadaš tvrđave drugih igrača i gusara te otimaš novčiće i stvari. Napasti te mogu samo kad i sam/a imaš tvrđavu.'}</p>`;
@@ -661,7 +661,7 @@
         const lock = f.lv < R.lv, poor = f.c < R.c;
         return `<button class="fm-opt" data-raid="${k}" ${why || lock || poor ? 'disabled' : ''}><span class="fm-oe">${R.e}</span><span class="fm-ot"><b>${R.n}</b><small>${lock ? '🔒 razina ' + R.lv : `${R.txt}${R.kill ? ` (do ${R.kill} polja)` : R.all ? ` (do ${R.all} polja)` : R.steal ? ` (do ${R.steal} komada)` : ''}${has ? ` · ${G.e} susjed ima ${G.n.toLowerCase()}!` : ''}`}</small></span><span class="fm-oc">${R.c} 🪙</span></button>`;
       }).join('');
-      const list = (why ? `<p class="fm-left">🙅 ${esc(why)}</p>` : '<p class="muted fm-note">Malo zezancije za novčiće. Susjed dobije obavijest tko je to bio. Zaštita (strašilo, pas, gromobran, guska, kućica za ptice, mačka) otjera nepodopštinu u 60 % slučajeva, a novčići su onda bačeni. Nakon obrane se zaštita odmara nekoliko sati.</p>') + (V.zid ? `<p class="fm-left">🧱 Susjed ima obrambeni zid (razina ${V.zid}): sam zaustavi ${Math.round(F.ZID[V.zid].b * 100)} % nepodopština.</p>` : '') + rows
+      const list = (why ? `<p class="fm-left">🙅 ${esc(why)}</p>` : '<p class="muted fm-note">Malo zezancije za novčiće. Susjed dobije obavijest tko je to bio. Zaštita (strašilo, pas, gromobran, guska, kućica za ptice, mačka, žičana ograda) otjera nepodopštinu u 60 % slučajeva, a novčići su onda bačeni. Nakon obrane se zaštita odmara nekoliko sati.</p>') + (V.zid ? `<p class="fm-left">🧱 Susjed ima obrambeni zid (razina ${V.zid}): sam zaustavi ${Math.round(F.ZID[V.zid].b * 100)} % nepodopština.</p>` : '') + rows
         + `<p class="muted fm-note">Najviše ${F.RAID.perDay} na dan, jednom po susjedu. Početnici (ispod razine ${F.RAID.minLv}) su zaštićeni.</p>`;
       return `<div class="fm-sbg" data-a="closeSheet"></div><div class="fm-sp"><div class="fm-sph"><b>😈 Nepodopština · ${esc(visit.name)}</b><button class="fm-ib" data-a="closeSheet" aria-label="Zatvori">✕</button></div><div class="fm-spl">${list}</div></div>`;
     }
@@ -712,7 +712,7 @@
         `<button class="fm-opt" data-a="isle" ${L < need || f.c < cost ? 'disabled' : ''}><span class="fm-oe">🏝️</span><span class="fm-ot"><b>${n ? `Proširi Školjić na ${n + I.step} × ${n + I.step}` : `Kupi Školjić (${I.start} × ${I.start})`}</b><small>${L < need ? '🔒 razina ' + need : n ? 'više mjesta na otoku' : 'nova zemlja + most'}</small></span><span class="fm-oc">${num(cost)} 🪙</span></button>`;
     }
 
-    // ---------- ⚔️ v2.37: tvrđava, vojska i napadi (Školjić) ----------
+    // ---------- ⚔️ v2.40: tvrđava, vojska i napadi (Školjić) ----------
     const T_ = F.TROOPS, D_ = F.DEF;
     const zvj = z => '⭐'.repeat(z) + '☆'.repeat(3 - z);
     const lootLine = (c, it) => [c ? num(c) + ' 🪙' : '', ...Object.keys(it || {}).map(k => `${it[k]} ${I[k] ? I[k].e : ''}`)].filter(Boolean).join(', ');

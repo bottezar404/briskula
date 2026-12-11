@@ -210,7 +210,7 @@
       if (st === 'ruin') { // uništeno: rupe i perje (vrane) ili tragovi (vepar)
         ctx.fillStyle = 'rgba(40,22,8,.55)';
         for (const [ox, oy, r] of [[-10, -1, 5], [8, -3, 4], [1, 5, 6]]) { ctx.beginPath(); ctx.ellipse(cx + ox, cy + oy, r, r / 2, 0, 0, Math.PI * 2); ctx.fill(); }
-        ctx.drawImage(emo(p.r === 'v' ? '🐾' : p.r === 't' ? '🧊' : p.r === 's' ? '🦗' : p.r === 'o' ? '🌪️' : '🪶'), cx - 8, cy - 14, 16, 16);
+        ctx.drawImage(emo(p.r === 'v' ? '🐾' : p.r === 't' ? '🧊' : p.r === 's' ? '🦗' : p.r === 'n' ? '🐾' : p.r === 'o' ? '🌪️' : '🪶'), cx - 8, cy - 14, 16, 16);
         return;
       }
       if (st === 'empty') {
@@ -516,7 +516,7 @@
       for (let i = 0; i < Math.min(4, l); i++) { const x0 = bcx + 26 + (i % 2) * 9, y0 = bcy + 10 - Math.floor(i / 2) * 8 + (i % 2) * 4; ctx.fillStyle = '#b07a43'; ctx.fillRect(x0 - 5, y0 - 8, 10, 8); ctx.strokeStyle = '#7a5230'; ctx.strokeRect(x0 - 5, y0 - 8, 10, 8); }
       if (u) { bar(g.cx, g.cy + 14, 1 - (u.e - now) / Math.max(1, u.e - (u.s || u.e - 60e3)), '#7fb04a'); if (!ro) bubble(g.cx, g.apex[1] + 4, '👷', t); }
     }
-    // ---------- ⚔️ v2.37: tvrđava, obrane i bitka ----------
+    // ---------- ⚔️ v2.40: tvrđava, obrane i bitka ----------
     let bat = null; // { res, t0, onEnd, idx: { 'x,y': i }, ended }
     const RT = 800;  // trajanje jednog kruga bitke (ms)
     const batR = () => bat ? Math.min(bat.res.rounds.length - 1, (performance.now() - bat.t0) / RT) : 0;

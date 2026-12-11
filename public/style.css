@@ -1611,6 +1611,9 @@ body.fm-on .chat { z-index: 60; } /* chat i poruke iznad Stancije */
 .fm-ib { width: 40px; height: 40px; padding: 0; border-radius: 50%; background: rgba(0,0,0,.25); color: var(--cream); font-size: 20px; flex: 0 0 auto; }
 .fm-ttl { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .fm-ttl > b { color: var(--gold); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fm-nm { all: unset; cursor: pointer; display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: inherit; font-weight: inherit; }
+.fm-nm small { opacity: .6; font-size: .75em; }
+.fm-nm:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 .fm-lv { display: flex; align-items: center; gap: 6px; font-size: 11px; }
 .fm-lvb { min-width: 22px; height: 22px; border-radius: 50%; background: var(--gold); color: #3a2a08; font-weight: 800; font-size: 12px; display: grid; place-items: center; box-shadow: 0 0 0 2px rgba(0,0,0,.2); }
 .fm-xp { flex: 1; max-width: 160px; height: 8px; border-radius: 4px; background: rgba(0,0,0,.3); overflow: hidden; }

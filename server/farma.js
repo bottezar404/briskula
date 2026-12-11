@@ -70,7 +70,7 @@ function create({ store, ACC, send, toUser, userRow, newImgs, day, tg, pushAccou
       const gifted = me.gift && me.gift.d === d && me.gift.to.includes(+fid);
       if (!ff) { list.push({ id: +fid, lv: 0, w: 0, left: F.HELP_DAY, gift: false }); continue; }
       const left = F.helpLeft(me, +fid, d);
-      list.push({ id: +fid, lv: ff.lv, xp: ff.xp, w: Math.min(left, F.waterable(ff, t).length), left, gift: !gifted });
+      list.push({ id: +fid, lv: ff.lv, xp: ff.xp, w: Math.min(left, F.waterable(ff, t).length), left, gift: !gifted, nm: ff.nm || '' });
     }
     return { type: 'farmaFriends', list };
   }

@@ -63,6 +63,7 @@
     const fHold = on => { if (fg && fg.st === 'reel') fg.hold = on; };
     wrap.addEventListener('pointerdown', e => { if (e.target.closest('[data-a="fhold"]')) { e.preventDefault(); fHold(true); } });
     window.addEventListener('pointerup', () => fHold(false)); window.addEventListener('pointercancel', () => fHold(false));
+    wrap.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.classList && e.target.classList.contains('fm-nmi')) { e.preventDefault(); const s = wrap.querySelector('[data-a="nmSave"]'); if (s) s.click(); } });
     window.addEventListener('keydown', e => { if (e.code === 'Space' && fg && fg.st === 'reel') { e.preventDefault(); fHold(true); } });
     window.addEventListener('keyup', e => { if (e.code === 'Space') fHold(false); });
 
@@ -72,7 +73,7 @@
       if (!f) { el.innerHTML = `<button class="fm-ib" data-a="exit" aria-label="Natrag">←</button><div class="fm-ttl"><b>🌾 ${F.NAME}</b></div>`; return; }
       const a = F.xpAt(f.lv), b = F.xpAt(f.lv + 1), pct = f.lv >= F.LV_MAX ? 100 : Math.round(100 * (f.xp - a) / (b - a));
       el.innerHTML = `<button class="fm-ib" data-a="${visit ? 'home' : 'exit'}" aria-label="Natrag">←</button>
-        <div class="fm-ttl"><b>${visit ? (visit.scout ? '⚔️ ' : '🏡 ') + esc(visit.name) : '🌾 ' + F.NAME}</b>
+        <div class="fm-ttl"><b>${visit ? (visit.scout ? '⚔️ ' : '🏡 ') + (visit.f.nm ? esc(visit.f.nm) + ' · ' : '') + esc(visit.name) : `<button class="fm-nm" data-a="rename" title="Promijeni ime imanja">🌾 ${esc(f.nm || F.NAME)} <small>✏️</small></button>`}</b>
           <div class="fm-lv"><span class="fm-lvb">${visit ? (visit.f.lv || '☠') : f.lv}</span><span class="fm-xp"><i style="width:${visit ? 100 : pct}%"></i></span>${visit ? '' : `<small>${num(f.xp)} / ${f.lv >= F.LV_MAX ? 'max' : num(b)}</small>`}</div></div>
         ${musBtn()}${chatBtn()}<div class="fm-res"><span title="Novčići">🪙 <b>${num(f.c)}</b></span><span title="Spremište" class="${F.invCount(f) >= f.cap ? 'full' : ''}">📦 <b>${F.invCount(f)}</b>/${f.cap}</span></div>`;
     }
@@ -158,7 +159,7 @@
       const ups = F.upsOf(f), n = F.builders(f);
       let h = `<p class="fm-left">👷 Majstori: <b>${n - ups.length} od ${n}</b> slobodno${ups.length ? ` · gradi: ${ups.map(u => esc(F.upName(u.k))).join(', ')}` : ''}</p>`;
       if (!f.mj) h += `<button class="fm-opt" data-a="hire" ${f.lv < F.UP.mj.lv || f.c < F.UP.mj.c ? 'disabled' : ''}><span class="fm-oe">👷</span><span class="fm-ot"><b>Zaposli drugog majstora</b><small>${f.lv < F.UP.mj.lv ? '🔒 razina ' + F.UP.mj.lv : 'dvije nadogradnje odjednom'}</small></span><span class="fm-oc">${num(F.UP.mj.c)} 🪙</span></button>`;
-      h += `<h4 class="fm-th">📦 Skladište ${f.skl ? '· razina ' + f.skl : ''}</h4>` + (f.skl || f.pos.s ? upRow('s') : `<button class="fm-opt" data-shop="s:skladiste" ${f.lv < F.UP.skl || F.upsOf(f).length >= n || f.c < F.SKL[1].c ? 'disabled' : ''}><span class="fm-oe">📦</span><span class="fm-ot"><b>Izgradi skladište (2 × 2)</b><small>${f.lv < F.UP.skl ? '🔒 razina ' + F.UP.skl : `📦 +${F.SKL[1].cap} mjesta, nadograđuje se do +${F.SKL[5].cap}`}</small></span><span class="fm-oc">${num(F.SKL[1].c)} 🪙</span></button>`);
+      h += `<h4 class="fm-th">📦 Skladište ${f.skl ? '· razina ' + f.skl : ''}</h4>` + (f.skl || f.pos.s ? upRow('s') : `<button class="fm-opt" data-shop="s:skladiste" ${f.lv < F.UP.skl || F.upsOf(f).length >= n || f.c < F.SKL[1].c ? 'disabled' : ''}><span class="fm-oe">📦</span><span class="fm-ot"><b>Izgradi skladište (2 × 2)</b><small>${f.lv < F.UP.skl ? '🔒 razina ' + F.UP.skl : `📦 +${F.SKL[1].cap} mjesta, nadograđuje se do +${F.SKL[F.SKL.length - 1].cap}`}</small></span><span class="fm-oc">${num(F.SKL[1].c)} 🪙</span></button>`);
       h += `<h4 class="fm-th">🧱 Obrambeni zid ${f.zid ? '· razina ' + f.zid : ''}</h4>` + upRow('z');
       h += `<h4 class="fm-th">💧 Cisterna ${f.bun ? '· razina ' + f.bun : ''}</h4><p class="muted fm-note">Kamena cisterna za kišnicu: usjevi posađeni nakon nadogradnje rastu brže.</p>` + upRow('n');
       h += `<h4 class="fm-th">⚓ Lučica ${f.luk ? '· razina ' + f.luk : ''}</h4><p class="muted fm-note">Mul i kućica za alat: više mamaca za pecanje i brže se obnavljaju.</p>` + upRow('l');
@@ -280,7 +281,7 @@
       let h = `<section class="fm-sec">${secH('👥 Susjedi', '<span class="muted">tvoji prijatelji</span>')}`;
       if (!friends.length) h += '<p class="muted">Još nemaš prijatelja. Dodaj ih u izborniku (Prijatelji) pa im posjeti imanja: zalij im usjeve i pošalji dar.</p>';
       else h += `<div class="fm-nb">${friends.map(x => { const k = d[x.id];
-        return `<div class="fm-nbr">${opts.avatar(x, 'sm')}<span class="fm-nn"><b>${esc(x.name)}</b><small>${!k ? '…' : k.lv ? `Razina ${k.lv}${k.w ? ` · 💧 može ${k.w}` : k.left <= 0 ? ' · danas si pomogao/la' : ''}` : 'Još nema stanciju'}</small></span>
+        return `<div class="fm-nbr">${opts.avatar(x, 'sm')}<span class="fm-nn"><b>${esc(x.name)}</b><small>${!k ? '…' : k.lv ? `${k.nm ? '🏡 ' + esc(k.nm) + ' · ' : ''}Razina ${k.lv}${k.w ? ` · 💧 može ${k.w}` : k.left <= 0 ? ' · danas si pomogao/la' : ''}` : 'Još nema stanciju'}</small></span>
           ${opts.dm ? `<button class="small ghost" data-dm="${x.id}" title="Pošalji poruku" aria-label="Pošalji poruku">💬</button>` : ''}
           <button class="small ghost" data-gift="${x.id}" ${k && k.gift ? '' : 'disabled'} title="Pošalji dar (jednom na dan)">🎁</button>
           ${f.lv >= F.TRADE.lv ? `<button class="small ghost" data-trade="${x.id}" ${k && k.lv >= F.TRADE.lv ? '' : `disabled title="Susjed mora biti na razini ${F.TRADE.lv}"`} title="Razmjena" aria-label="Razmjena">🔄</button>` : ''}
@@ -459,6 +460,7 @@
       if (sheet.k === 'lvup') return lvUpSheet();
       if (sheet.k === 'selo') return `<div class="fm-sbg" data-a="closeSheet"></div><div class="fm-sp"><div class="fm-sph"><b>🏘️ Selo i vijeće</b><button class="fm-ib" data-a="closeSheet" aria-label="Zatvori">✕</button></div><div class="fm-spl">${seloHtml()}</div></div>`;
       if (sheet.k === 'majstor') return `<div class="fm-sbg" data-a="closeSheet"></div><div class="fm-sp"><div class="fm-sph"><b>👷 Majstor i nadogradnje</b><button class="fm-ib" data-a="closeSheet" aria-label="Zatvori">✕</button></div><div class="fm-spl">${majstorHtml()}</div></div>`;
+      if (sheet.k === 'name') return `<div class="fm-sbg" data-a="closeSheet"></div><div class="fm-sp"><div class="fm-sph"><b>🏷️ Ime imanja</b><button class="fm-ib" data-a="closeSheet" aria-label="Zatvori">✕</button></div><div class="fm-spl"><p class="muted fm-note">Daj svom imanju ime, kao da osnivaš svoje selo ili grad. Vide ga i susjedi kad te posjete.</p><div class="fm-row"><input class="fm-nmi" maxlength="${F.NAME_MAX}" placeholder="${F.NAME}" value="${esc(f.nm || '')}" style="flex:1;min-width:0"><button class="small" data-a="nmSave">Spremi</button></div>${f.nm ? `<div class="fm-row"><button class="ghost" data-a="nmReset" style="flex:1">Vrati na ${F.NAME}</button></div>` : ''}</div></div>`;
       if (sheet.k === 'skl') return `<div class="fm-sbg" data-a="closeSheet"></div><div class="fm-sp"><div class="fm-sph"><b>📦 Skladište${f.skl ? ' · razina ' + f.skl : ' (gradi se)'}</b><button class="fm-ib" data-a="closeSheet" aria-label="Zatvori">✕</button></div><div class="fm-spl"><p class="muted fm-note">Spremište: <b>${F.invCount(f)} / ${f.cap}</b>. Skladište daje ${f.skl ? `+${F.SKL[f.skl].cap}` : 'još ništa'} mjesta.</p>${upRow('s')}<div class="fm-row"><button class="ghost" data-a="move" style="flex:1">✋ Premjesti</button></div></div></div>`;
       const L = f.lv;
       const row = (data, e, n, lv, sub, cost, on, off) => `<button class="fm-opt${on ? ' on' : ''}" ${data} ${lv > L || off ? 'disabled' : ''}><span class="fm-oe">${e}</span><span class="fm-ot"><b>${n}</b><small>${lv > L ? '🔒 razina ' + lv : sub}</small></span>${cost != null ? `<span class="fm-oc">${num(cost)} 🪙</span>` : ''}</button>`;
@@ -886,6 +888,8 @@
       }
       if (d.a === 'throw') return throwNet();
       if (d.a === 'fishSheet') { sheet = { k: 'fish' }; return render(true); }
+      if (d.a === 'rename') { if (visit) return; sheet = sheet && sheet.k === 'name' ? null : { k: 'name' }; render(true); const i = wrap.querySelector('.fm-nmi'); if (i) { i.focus(); i.select(); } return; }
+      if (d.a === 'nmSave' || d.a === 'nmReset') { const i = wrap.querySelector('.fm-nmi'), n = d.a === 'nmReset' ? '' : F.farmName(i ? i.value : ''); sheet = null; render(true); if (n !== (f.nm || '')) send({ type: 'name', n }); return; }
       if (d.a === 'weather') { sheet = sheet && sheet.k === 'weather' ? null : { k: 'weather' }; return render(true); }
       if (d.a === 'cast') { fg = null; return send({ type: 'cast' }); }
       if (d.a === 'fhold') return;

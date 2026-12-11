@@ -350,7 +350,7 @@
       if (o.w === 'p') {
         const p = F0.plots[o.i], st = F.plotState(p, t);
         if (st === 'empty') return '🟫 Prazno polje';
-        if (st === 'ruin') return `${p.r === 'v' ? '🐗' : p.r === 't' ? '🧊' : p.r === 's' ? '🦗' : p.r === 'o' ? '⛈️' : '🐦'} <b>Uništeno polje</b> · dodirni da ga urediš`;
+        if (st === 'ruin') return `${p.r === 'v' ? '🐗' : p.r === 't' ? '🧊' : p.r === 's' ? '🦗' : p.r === 'n' ? '🦫' : p.r === 'o' ? '⛈️' : '🐦'} <b>Uništeno polje</b> · dodirni da ga urediš`;
         const I0 = I[p.c] || { e: '🌱', n: p.c };
         return `${I0.e} <b>${esc(I0.n)}</b> · ` + (st === 'grow' ? `⏱ još ${left(F.readyAt(p))}${p.w ? ' 💧' : ''}${p.g ? ' 🧪' : ''}` : st === 'ready' ? '✨ zrelo' : '🥀 uvenulo');
       }
@@ -631,7 +631,7 @@
         const lock = f.lv < R.lv, poor = f.c < R.c;
         return `<button class="fm-opt" data-raid="${k}" ${why || lock || poor ? 'disabled' : ''}><span class="fm-oe">${R.e}</span><span class="fm-ot"><b>${R.n}</b><small>${lock ? '🔒 razina ' + R.lv : `${R.txt}${R.kill ? ` (do ${R.kill} polja)` : R.all ? ` (do ${R.all} polja)` : R.steal ? ` (do ${R.steal} komada)` : ''}${has ? ` · ${G.e} susjed ima ${G.n.toLowerCase()}!` : ''}`}</small></span><span class="fm-oc">${R.c} 🪙</span></button>`;
       }).join('');
-      const list = (why ? `<p class="fm-left">🙅 ${esc(why)}</p>` : '<p class="muted fm-note">Malo zezancije za novčiće. Susjed dobije obavijest tko je to bio. Zaštita (strašilo, pas, gromobran, guska, kućica za ptice, mačka) otjera nepodopštinu u 60 % slučajeva, a novčići su onda bačeni. Nakon obrane se zaštita odmara nekoliko sati.</p>') + (V.zid ? `<p class="fm-left">🧱 Susjed ima obrambeni zid (razina ${V.zid}): sam zaustavi ${Math.round(F.ZID[V.zid].b * 100)} % nepodopština.</p>` : '') + rows
+      const list = (why ? `<p class="fm-left">🙅 ${esc(why)}</p>` : '<p class="muted fm-note">Malo zezancije za novčiće. Susjed dobije obavijest tko je to bio. Zaštita (strašilo, pas, gromobran, guska, kućica za ptice, mačka, žičana ograda) otjera nepodopštinu u 60 % slučajeva, a novčići su onda bačeni. Nakon obrane se zaštita odmara nekoliko sati.</p>') + (V.zid ? `<p class="fm-left">🧱 Susjed ima obrambeni zid (razina ${V.zid}): sam zaustavi ${Math.round(F.ZID[V.zid].b * 100)} % nepodopština.</p>` : '') + rows
         + `<p class="muted fm-note">Najviše ${F.RAID.perDay} na dan, jednom po susjedu. Početnici (ispod razine ${F.RAID.minLv}) su zaštićeni.</p>`;
       return `<div class="fm-sbg" data-a="closeSheet"></div><div class="fm-sp"><div class="fm-sph"><b>😈 Nepodopština · ${esc(visit.name)}</b><button class="fm-ib" data-a="closeSheet" aria-label="Zatvori">✕</button></div><div class="fm-spl">${list}</div></div>`;
     }

@@ -16,6 +16,8 @@
  *   farmaTrade { id, give, gc, want, wc } → farma (ponuda u f.tout); primatelju farma + note (i Telegram)
  *   farmaTradeAns { from, tid, yes }     → farma obojici (razmjena ili odbijeno)
  *   farmaTradeCancel { tid }             → farma (ponuda povučena)
+ *   farmaVb { k: 'trazi'|'gusari'|'osveta'|'susjed', id? } → farmaScout { id, name, kind, f (njegov otok), loot } (v2.40 izviđanje)
+ *   farmaAttack                          → farmaBattle { res (krugovi bitke), coins, items, du } + farma; branitelju farma + note (i Telegram)
  */
 'use strict';
 const F = require('../public/farma.js');
@@ -24,7 +26,7 @@ const F = require('../public/farma.js');
 const SCALE = +process.env.BRK_FARMA_SCALE || 1;
 const T0 = Date.now();
 const now = () => SCALE === 1 ? Date.now() : Math.round(T0 + (Date.now() - T0) * SCALE);
-const MSGS = new Set(['farmaOpen', 'farmaAct', 'farmaFriends', 'farmaVisit', 'farmaWater', 'farmaGift', 'farmaTop', 'farmaRaid', 'farmaFeed', 'farmaTrade', 'farmaTradeAns', 'farmaTradeCancel']);
+const MSGS = new Set(['farmaOpen', 'farmaAct', 'farmaFriends', 'farmaVisit', 'farmaWater', 'farmaGift', 'farmaTop', 'farmaRaid', 'farmaFeed', 'farmaTrade', 'farmaTradeAns', 'farmaTradeCancel', 'farmaVb', 'farmaAttack']);
 
 function create({ store, ACC, send, toUser, userRow, newImgs, day, tg, pushAccount, isAdmin }) {
   const key = uid => 'farma:' + uid;
@@ -42,7 +44,7 @@ function create({ store, ACC, send, toUser, userRow, newImgs, day, tg, pushAccou
   function view(uid, f, extra) {
     const d = day();
     const { help, gift, tg: _tg, ...rest } = f;
-    return Object.assign({ type: 'farma', f: rest, now: now(), giftsToday: gift && gift.d === d ? gift.to.length : 0 }, extra || {});
+    return Object.assign({ type: 'farma', f: rest, now: now(), day: d, giftsToday: gift && gift.d === d ? gift.to.length : 0 }, extra || {});
   }
   function levelReward(u, f, lvUp) {
     if (!lvUp) return '';
@@ -96,6 +98,36 @@ function create({ store, ACC, send, toUser, userRow, newImgs, day, tg, pushAccou
     const ff = theirs(fid), fu = ACC.user(fid);
     const me = mine(u.id);
     return { type: 'farmaVisit', id: fid, name: fu ? nameOf(fu) : '?', f: F.publicView(ff), now: now(), left: F.helpLeft(me, fid, day()), raid: F.raidCheck(ff, fid, me, u.id, now(), day()) };
+  }
+
+  // ---------- ⚔️ v2.40: izviđanje i napad na tvrđave ----------
+  // gusarsko gnijezdo izgleda kao pravo imanje (prazan glavni otok s palmama, a na Školjiću tvrđava)
+  function npcView(vb) {
+    const d = [];
+    for (let i = 0; i < 14; i++) d.push([i % 3 ? 'palma' : 'cempres', 2 + (i * 5) % 9, 2 + (i * 7) % 9]);
+    return { lv: 0, xp: 0, hl: 0, gcd: {}, zid: 0, skl: 0, bun: 0, luk: 0, ups: [], plots: [], trees: [], pens: [], land: 12, i2: 10, sel: null, pos: { p: [], t: [], a: [], b: {}, d, h: null }, vb: F.vbPublic(vb), bld: {} };
+  }
+  /** protivnik za "Traži": ima tvrđavu, nije pod štitom, sličnog ugleda i razine tvrđave */
+  function findFoe(u, me, skip) {
+    const t = now(), d = day(), all = [];
+    for (const [k, f] of store.docs) {
+      if (!k.startsWith('farma:') || !f || !f.vb) continue;
+      const fid = +k.slice(6);
+      if (fid === u.id || fid === skip || !ACC.user(fid)) continue;
+      F.vbTick(f, t);
+      if (F.vbCheck(f, fid, me, u.id, t, d)) continue;
+      const dl = Math.abs(f.vb.l - me.vb.l);
+      if (dl > 1) continue;
+      all.push([fid, f, Math.abs((f.vb.u || 0) - (me.vb.u || 0)) + 120 * dl + Math.random() * 60]);
+    }
+    all.sort((a, b) => a[2] - b[2]);
+    const pick = all.slice(0, 4);
+    return pick.length ? pick[Math.floor(Math.random() * pick.length)] : null;
+  }
+  function scoutMsg(c, u, me, fid, f, kind) {
+    const fu = ACC.user(fid);
+    c.vbS = { id: fid, t: Date.now(), kind };
+    return { type: 'farmaScout', id: fid, name: fu ? nameOf(fu) : '?', kind, f: F.publicView(f), loot: F.lootMax(f, me), now: now() };
   }
 
   /** obradi poruku; vraća true ako je bila za Stanciju */
@@ -226,6 +258,77 @@ function create({ store, ACC, send, toUser, userRow, newImgs, day, tg, pushAccou
         if (res.err) { send(ws, view(u.id, me, { err: res.err })); return true; }
         save(u.id, me); if (to) { save(T0.to, to); push(T0.to); }
         toUser(u.id, view(u.id, me, { msg: '🔄 Ponuda je povučena.' }));
+        return true;
+      }
+      case 'farmaVb': {
+        const me = mine(u.id), t = now(), d = day(), k = String(m.k);
+        F.vbTick(me, t);
+        if (!me.vb) { err('Prvo izgradi tvrđavu na Školjiću.'); return true; }
+        if (!F.armyCount(me.vb)) { err('Nemaš vojske. Obuči vojnike u tvrđavi.'); return true; }
+        if (k === 'gusari') {
+          const D = F.vbDay(me.vb, d);
+          if (D.g >= F.VB.gusari) { err(`Gusare možeš napasti ${F.VB.gusari} puta na dan. Dođi sutra!`); return true; }
+          const vb = F.npcBase(me.vb.l);
+          c.vbS = { npc: vb, t: Date.now(), kind: 'gusari' };
+          save(u.id, me);
+          send(ws, { type: 'farmaScout', id: 0, name: 'Gusarsko gnijezdo', kind: 'gusari', f: npcView(vb), loot: F.npcCoins(vb.l, 100), now: t });
+          return true;
+        }
+        if (k === 'trazi') {
+          const fee = F.VB.find * me.vb.l;
+          if (me.c < fee) { err(`Traženje protivnika košta ${fee} 🪙.`); return true; }
+          const D = F.vbDay(me.vb, d);
+          if (D.n >= F.VB.perDay) { err(`Danas si već napao/la ${F.VB.perDay} puta. Vojska se odmara do sutra.`); return true; }
+          const hit = findFoe(u, me, c.vbS && c.vbS.id);
+          if (!hit) { err('Trenutno nema slobodne tvrđave za napad (svi su pod štitom ili daleko jači/slabiji). Probaj gusare 🏴‍☠️ ili pokušaj kasnije.'); return true; }
+          me.c -= fee; save(u.id, me);
+          toUser(u.id, view(u.id, me));
+          send(ws, scoutMsg(c, u, me, hit[0], hit[1], 'trazi'));
+          return true;
+        }
+        const fid = Math.floor(+m.id), f = fid ? theirs(fid) : null;
+        if (!f || !ACC.user(fid)) { err('Toga igrača više nema.'); return true; }
+        let osveta = false;
+        if (k === 'osveta') {
+          const r0 = (me.vb.rp || []).find(r => !r.a && r.id === fid && !r.rv && t - r.t < F.VB.osveta);
+          if (!r0) { err('Za osvetu je prekasno (ili si se već osvetio/la).'); return true; }
+          osveta = true;
+        } else if (k === 'susjed') {
+          if (!friendsOk(u, fid)) { err('Napasti možeš samo prijatelja ili protivnika kojeg pronađeš.'); return true; }
+        } else { err('Krivo.'); return true; }
+        F.vbTick(f, t);
+        const why = F.vbCheck(f, fid, me, u.id, t, d, osveta);
+        if (why) { err(why); return true; }
+        send(ws, scoutMsg(c, u, me, fid, f, k));
+        return true;
+      }
+      case 'farmaAttack': {
+        const S = c.vbS, me = mine(u.id), t = now(), d = day();
+        if (!S || Date.now() - S.t > F.VB.scout) { c.vbS = null; err('Izviđanje je isteklo. Potraži protivnika ponovno.'); return true; }
+        c.vbS = null;
+        if (S.npc) {
+          const res = F.attackNpc(me, S.npc, t, d);
+          if (res.err) { send(ws, view(u.id, me, { err: res.err })); return true; }
+          save(u.id, me);
+          const lv = levelReward(u, me, res.lvUp);
+          send(ws, { type: 'farmaBattle', name: 'Gusarsko gnijezdo', npc: 1, res: res.res, coins: res.coins, items: {}, du: 0, xp: res.xp });
+          toUser(u.id, view(u.id, me, lv ? { msg: lv } : null));
+          return true;
+        }
+        const fid = S.id, fu = ACC.user(fid), vic = fu ? theirs(fid) : null;
+        if (!vic) { err('Toga igrača više nema.'); return true; }
+        const res = F.attack(vic, fid, nameOf(fu), me, u.id, nameOf(u), t, d, Math.random, S.kind === 'osveta');
+        if (res.err) { send(ws, view(u.id, me, { err: res.err })); return true; }
+        save(fid, vic); save(u.id, me);
+        const lv = levelReward(u, me, res.lvUp);
+        send(ws, { type: 'farmaBattle', name: nameOf(fu), id: fid, res: res.res, coins: res.coins, items: res.items, du: res.du, xp: res.xp });
+        toUser(u.id, view(u.id, me, lv ? { msg: lv } : null));
+        const R = res.res, stars = '⭐'.repeat(R.z) || 'bez zvjezdica';
+        const lootTxt = [res.coins ? res.coins + ' 🪙' : '', ...Object.keys(res.items).map(it => `${res.items[it]} ${F.ITEMS[it].e}`)].filter(Boolean).join(', ');
+        const note = R.z ? `⚔️ ${nameOf(u)} je napao/la tvoju tvrđavu na Školjiću: srušeno ${R.pct} % (${stars})${lootTxt ? `, oteto: ${lootTxt}` : ''}. Pogledaj izvještaj i osveti se!`
+          : `🛡 ${nameOf(u)} je napao/la tvoju tvrđavu, ali obrana je izdržala (${R.pct} %)! Nagrada za obranu: +${res.defPay} 🪙.`;
+        push(fid, { note });
+        if (tg && tg.can && tg.can(fu) && !tg.active(fid)) tg.send(fu, '🌾 <b>Stancija</b>: ' + note.replace(/[<>&]/g, ''));
         return true;
       }
       case 'farmaGift': {

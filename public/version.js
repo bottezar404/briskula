@@ -7,7 +7,8 @@
 // test/version.js provjerava da se broj slaže s package.json.
 (function () {
   const NOTES = [
-  { v: '2.39.2', d: '2026-12-11', t: 'Stancija: u spremištu klizačem biraš koliko komada želiš prodati odjednom, a gumb odmah pokaže koliko ćeš dobiti.' },
+  { v: '2.40.1', d: '2026-12-11', t: 'Stancija: u spremištu klizačem biraš koliko komada želiš prodati odjednom, a gumb odmah pokaže koliko ćeš dobiti.' },
+  { v: '2.40.0', d: '2026-12-11', t: 'Stancija: na Školjiću gradiš tvrđavu, obučavaš vojsku i napadaš tvrđave drugih igrača i gusara te im otimaš novčiće i stvari.' },
   { v: '2.39.1', d: '2026-12-11', t: 'Stancija: uredniji popis u spremištu, gumbi su poravnati, a na kraju svakog reda piše koliko dobiješ ako sve prodaš (s cijenom na tržnici).' },
   { v: '2.39.0', d: '2026-12-11', t: 'Nastavi stihove: samo domaći i strani hitovi, a krug ima 10 pitanja s ponuđenim odgovorima i 5 na pisanje.' },
   { v: '2.38.0', d: '2026-12-11', t: 'Stancija: sjeme je oko 40 % jeftinije, a tržnica je blaža: cijena ne pada ispod pola i vrati se za najviše 4,5 h.' },

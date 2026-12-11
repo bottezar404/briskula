@@ -516,6 +516,134 @@
       for (let i = 0; i < Math.min(4, l); i++) { const x0 = bcx + 26 + (i % 2) * 9, y0 = bcy + 10 - Math.floor(i / 2) * 8 + (i % 2) * 4; ctx.fillStyle = '#b07a43'; ctx.fillRect(x0 - 5, y0 - 8, 10, 8); ctx.strokeStyle = '#7a5230'; ctx.strokeRect(x0 - 5, y0 - 8, 10, 8); }
       if (u) { bar(g.cx, g.cy + 14, 1 - (u.e - now) / Math.max(1, u.e - (u.s || u.e - 60e3)), '#7fb04a'); if (!ro) bubble(g.cx, g.apex[1] + 4, '👷', t); }
     }
+    // ---------- ⚔️ v2.40: tvrđava, obrane i bitka ----------
+    let bat = null; // { res, t0, onEnd, idx: { 'x,y': i }, ended }
+    const RT = 800;  // trajanje jednog kruga bitke (ms)
+    const batR = () => bat ? Math.min(bat.res.rounds.length - 1, (performance.now() - bat.t0) / RT) : 0;
+    /** koliko je ostalo od zgrade (1 = cijela, 0 = srušena) ili null ako nema bitke */
+    function batHp(x, y) {
+      if (!bat) return null;
+      const i = bat.idx[x + ',' + y]; if (i == null) return null;
+      const R = bat.res.rounds, r = batR(), k = Math.floor(r), p = r - k, a = R[k].d[i], b = (R[k + 1] || R[k]).d[i];
+      return a + (b - a) * Math.min(1, p * 1.4);
+    }
+    function rubble(o, t) {
+      const [cx, cy] = iso(o.x + o.sw / 2, o.y + o.sh / 2);
+      diamond(cx, cy, o.sw * 0.8, 'rgba(110,100,85,.75)', 'rgba(60,50,40,.5)');
+      ctx.fillStyle = '#8d8576';
+      for (let i = 0; i < 5 * o.sw; i++) { const h = hash(o.x * 7 + i, o.y * 3 + i); ctx.beginPath(); ctx.ellipse(cx + (h - 0.5) * 30 * o.sw, cy + (hash(i, o.x) - 0.5) * 12 * o.sw, 3 + h * 4, 2 + h * 2, 0, 0, Math.PI * 2); ctx.fill(); }
+      ctx.globalAlpha = 0.45 + 0.2 * Math.sin(t / 400 + o.x); ctx.drawImage(emo('💨'), cx - 10, cy - 30 - (t / 60 % 10), 20, 20); ctx.globalAlpha = 1;
+    }
+    function hpBar(o, v) { if (v == null || v >= 1) return; const [cx, cy] = iso(o.x + o.sw / 2, o.y + o.sh / 2); bar(cx, cy - (o.sw > 1 ? 70 : 46), v, v > 0.5 ? '#7fd14a' : v > 0.25 ? '#ffc93c' : '#ff5a3c'); }
+    // 🏯 tvrđava: kamena utvrda sa zupcima; viša razina = viša, kule na uglovima, zastava
+    function drawTvr(o, t) {
+      const V = farm.vb || { l: 1 }, l = V.l || 1, v = batHp(o.x, o.y);
+      if (v === 0) return rubble(o, t);
+      const hgt = 26 + l * 6;
+      const g = box(o.x + 0.15, o.y + 0.15, 1.7, 1.7, ['#b9ae95', '#9d927a'], ['#6d665a', '#5a544a'], hgt, 2);
+      // zupci po gornjem rubu
+      ctx.fillStyle = '#cfc5ad';
+      const edge = (A, B) => { for (let i = 0; i <= 6; i++) { if (i % 2) continue; const px = A[0] + (B[0] - A[0]) * i / 6, py = A[1] + (B[1] - A[1]) * i / 6 - hgt; ctx.fillRect(px - 3, py - 7, 6, 7); } };
+      edge(g.Lp, g.Bp); edge(g.Bp, g.Rp);
+      // vrata
+      const dx = (g.Bp[0] + g.Rp[0]) / 2, dy = (g.Bp[1] + g.Rp[1]) / 2;
+      ctx.fillStyle = '#4a321c'; ctx.beginPath(); ctx.moveTo(dx - 7, dy + 3.5); ctx.lineTo(dx + 7, dy - 3.5); ctx.lineTo(dx + 7, dy - 18); ctx.quadraticCurveTo(dx, dy - 26, dx - 7, dy - 11); ctx.closePath(); ctx.fill();
+      const lx = (g.Lp[0] + g.Bp[0]) / 2, ly = (g.Lp[1] + g.Bp[1]) / 2;
+      ctx.fillStyle = '#2e2a24'; ctx.fillRect(lx - 2, ly - hgt * 0.7, 4, 9); ctx.fillRect(lx - 12, ly - hgt * 0.6, 3, 7); ctx.fillRect(lx + 9, ly - hgt * 0.75, 3, 7);
+      // kule na uglovima (od razine 2), središnja kula (od 4)
+      if (l >= 2) for (const [ux, uy] of [[o.x - 0.05, o.y + 1.45], [o.x + 1.45, o.y - 0.05]]) {
+        const k = box(ux, uy, 0.6, 0.6, ['#c4b99f', '#a89d84'], ['#7a3f2c', '#5e2f20'], hgt + 12, 12);
+        void k;
+      }
+      let top = g.apex;
+      if (l >= 4) { const k = box(o.x + 0.65, o.y + 0.65, 0.7, 0.7, ['#d0c6ad', '#b3a88f'], ['#7a3f2c', '#5e2f20'], hgt + 26 + (l - 4) * 10, 14); top = k.apex; }
+      // zastava
+      const fx = top[0], fy = top[1];
+      ctx.strokeStyle = '#3d2f1e'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(fx, fy); ctx.lineTo(fx, fy - 24); ctx.stroke();
+      const wv = Math.sin((t || 0) / 280) * 2.5;
+      ctx.fillStyle = ro && ro.scout ? '#222' : '#c62f2b'; ctx.beginPath(); ctx.moveTo(fx, fy - 24); ctx.quadraticCurveTo(fx + 9, fy - 22 + wv, fx + 18, fy - 20); ctx.lineTo(fx, fy - 13); ctx.fill();
+      if (ro && ro.scout) ctx.drawImage(emo('☠️'), fx + 3, fy - 24, 10, 10);
+      if (!ro && V.sh > nowFn() && !bat) { ctx.globalAlpha = 0.18 + 0.06 * Math.sin(t / 500); ctx.fillStyle = '#7fc8ff'; ctx.beginPath(); ctx.ellipse(g.cx, g.cy - hgt / 2, HW * 2, hgt + 18, 0, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1; }
+      if (!ro && (V.q || []).length && !bat) bubble(g.cx, top[1] - 18, '🪖', t);
+      hpBar(o, v);
+    }
+    function drawDef(o, t) {
+      const q = farm.vb && farm.vb.o[o.i]; if (!q) return;
+      const k = q[0], D = F.DEF[k], l = q[3] || 1, v = batHp(o.x, o.y);
+      if (!D) return;
+      if (D.trap) { if (ro && !bat) return; if (v === 0) { const [cx, cy] = iso(o.x + 0.5, o.y + 0.5); ctx.drawImage(emo('💥'), cx - 10, cy - 18, 20, 20); return; } const [cx, cy] = iso(o.x + 0.5, o.y + 0.5); ctx.fillStyle = 'rgba(40,30,20,.55)'; ctx.beginPath(); ctx.ellipse(cx, cy, 14, 7, 0, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = '#7a5532'; ctx.lineWidth = 1.5; for (let i = -1; i <= 1; i++) { ctx.beginPath(); ctx.moveTo(cx - 10, cy + i * 3); ctx.lineTo(cx + 10, cy - i * 3); ctx.stroke(); } return; }
+      if (v === 0) return rubble(o, t);
+      if (D.wall) {
+        const g = box(o.x + 0.08, o.y + 0.08, 0.84, 0.84, ['#aaa08a', '#908672'], ['#c9bfa8', '#b8ae97'], 10 + l * 2, 1);
+        ctx.fillStyle = '#cfc5ad'; ctx.fillRect(g.cx - 10, g.cy - g.hgt - 9, 6, 6); ctx.fillRect(g.cx + 4, g.cy - g.hgt - 9, 6, 6);
+      } else if (k === 'kula' || k === 'ulje') {
+        const g = box(o.x + 0.2, o.y + 0.2, 0.6, 0.6, k === 'ulje' ? ['#bfae94', '#a39276'] : ['#d6ccb4', '#bab097'], ['#7a3f2c', '#5e2f20'], 34 + l * 4, 12);
+        ctx.fillStyle = '#2e2a24'; ctx.fillRect(g.cx - 2, g.cy - g.hgt * 0.7, 4, 7);
+        if (k === 'ulje') ctx.drawImage(emo('🔥'), g.apex[0] - 8, g.apex[1] - 12 + Math.sin(t / 200) * 1.5, 16, 16);
+        else ctx.drawImage(emo('🏹'), g.apex[0] + 2, g.apex[1] + 6, 11, 11);
+      } else {
+        // top i katapult: kamena platforma i oružje na njoj
+        const g = box(o.x + 0.1, o.y + 0.1, 0.8, 0.8, ['#b0a68f', '#958b75'], ['#c9bfa8', '#b8ae97'], 8, 1);
+        if (k === 'top') {
+          ctx.fillStyle = '#2b2b2f'; ctx.save(); ctx.translate(g.cx, g.cy - 14); ctx.rotate(-0.35); ctx.fillRect(-4, -4, 20, 8); ctx.restore();
+          ctx.fillStyle = '#5a3d22'; ctx.beginPath(); ctx.arc(g.cx - 3, g.cy - 9, 5, 0, Math.PI * 2); ctx.fill();
+        } else {
+          ctx.strokeStyle = '#6e4a28'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(g.cx - 10, g.cy - 8); ctx.lineTo(g.cx + 10, g.cy - 8); ctx.stroke();
+          const sw = Math.sin(t / 600) * 0.2; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(g.cx, g.cy - 8); ctx.lineTo(g.cx - 14 + sw * 10, g.cy - 30); ctx.stroke();
+          ctx.drawImage(emo('🪨'), g.cx - 20 + sw * 10, g.cy - 38, 12, 12);
+        }
+      }
+      if (l > 1 && !bat) { const [cx, cy] = iso(o.x + 0.5, o.y + 0.5); ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.beginPath(); rrect(cx + 8, cy - 4, 14, 11, 4); ctx.fill(); ctx.fillStyle = '#ffd65a'; ctx.font = 'bold 8px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.fillText('★' + l, cx + 15, cy + 4); }
+      hpBar(o, v);
+    }
+    // vojska u bitki: skupine idu s obale prema meti, napadaju, a obrane pucaju na njih
+    function drawBattle(t) {
+      const R = bat.res.rounds, r = batR(), k = Math.min(R.length - 1, Math.floor(r) + 1), p = r - Math.floor(r);
+      const I = F.ISLE, n = farm.i2 || 10, st = bat.res.st;
+      const tv = st[0], posOf = ti => { const s = ti == null || ti < 0 ? tv : st[ti]; return [s.x + s.sw / 2, s.y + s.sw / 2]; };
+      const spawn = [I.x + n / 2, I.y + n + 1.6];
+      const prevT = k <= 1 ? null : R[k - 1].t, curT = R[k].t;
+      const from = prevT === null && k <= 1 ? spawn : posOf(prevT), to = posOf(curT);
+      const mv = bat.ended ? 1 : Math.min(1, p / 0.45), ease = mv * mv * (3 - 2 * mv);
+      const base = [from[0] + (to[0] - from[0]) * ease, from[1] + (to[1] - from[1]) * ease];
+      const A0 = R[k - 1] ? R[k - 1].a : R[0].a, A1 = R[k].a;
+      const ks = Object.keys(R[0].a);
+      const pts = [];
+      ks.forEach((kk, gi) => {
+        const T = F.TROOPS[kk]; if (!T) return;
+        const cnt = bat.ended ? A1[kk] || 0 : Math.round((A0[kk] || 0) + ((A1[kk] || 0) - (A0[kk] || 0)) * Math.min(1, p * 1.2));
+        const show = Math.min(cnt, T.sp >= 4 ? 3 : 6);
+        for (let j = 0; j < show; j++) {
+          const ang = (gi * 1.7 + j * 2.399), rad = 0.55 + (T.rng ? 1.1 : 0) + (j % 3) * 0.22;
+          const ux = base[0] + Math.cos(ang) * rad + (T.rng ? 0.6 : 0), uy = base[1] + Math.sin(ang) * rad * 0.8 + (T.rng ? 0.6 : 0);
+          const [sx, sy] = iso(ux, uy), hop = mv < 1 ? Math.abs(Math.sin(t / 120 + j + gi)) * 4 : Math.abs(Math.sin(t / 90 + j * 1.3)) * 2;
+          ctx.fillStyle = 'rgba(0,0,0,.22)'; ctx.beginPath(); ctx.ellipse(sx, sy + 2, 7, 3, 0, 0, Math.PI * 2); ctx.fill();
+          const sz = T.sp >= 10 ? 30 : T.sp >= 4 ? 22 : 17;
+          ctx.drawImage(emo(T.e), sx - sz / 2, sy - sz - hop, sz, sz);
+          pts.push([sx, sy - 10]);
+        }
+        if (cnt > 0) { const [sx, sy] = iso(base[0] + Math.cos(gi * 1.7) * 0.6, base[1] + Math.sin(gi * 1.7) * 0.5); ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.beginPath(); rrect(sx + 6, sy - 30, 20, 12, 5); ctx.fill(); ctx.fillStyle = '#fff'; ctx.font = 'bold 9px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.fillText('×' + cnt, sx + 16, sy - 21); }
+      });
+      if (bat.ended || !pts.length) return;
+      // napad na metu: iskre i strelice
+      if (mv >= 1) {
+        const [tx, ty] = iso(to[0], to[1]);
+        for (let i = 0; i < Math.min(6, pts.length); i++) { const q = ((t / 260) + i * 0.17) % 1, [sx, sy] = pts[i]; ctx.fillStyle = '#ffe28a'; ctx.beginPath(); ctx.arc(sx + (tx - sx) * q, sy + (ty - 20 - sy) * q, 2, 0, Math.PI * 2); ctx.fill(); }
+        if (Math.sin(t / 110) > 0.3) ctx.drawImage(emo('💥'), tx - 9 + Math.sin(t / 70) * 6, ty - 34, 18, 18);
+      }
+      // obrane gađaju vojsku
+      const cx0 = pts.reduce((a, q) => a + q[0], 0) / pts.length, cy0 = pts.reduce((a, q) => a + q[1], 0) / pts.length;
+      st.forEach((s, i) => {
+        const D = s.k === 'tv' ? { dps: 1 } : F.DEF[s.k];
+        if (!D || !D.dps || D.trap || D.wall) return;
+        if (((R[k - 1] || R[0]).d[i]) <= 0) return;
+        const [ax, ay] = iso(s.x + s.sw / 2, s.y + s.sw / 2), q = ((t / 420) + i * 0.29) % 1;
+        const bx = ax + (cx0 - ax) * q, by = ay - 30 + (cy0 - ay + 30) * q - Math.sin(q * Math.PI) * 30;
+        ctx.fillStyle = s.k === 'ulje' ? '#ff7a1a' : s.k === 'katapult' ? '#8d8576' : '#222'; ctx.beginPath(); ctx.arc(bx, by, s.k === 'katapult' ? 4 : 2.5, 0, Math.PI * 2); ctx.fill();
+      });
+      // zamke u prvom krugu
+      if (k === 1) st.forEach(s => { if (s.k === 'zamka' && p > 0.5) { const [ax, ay] = iso(s.x + 0.5, s.y + 0.5); ctx.drawImage(emo('💥'), ax - 14, ay - 24, 28, 28); } });
+    }
     function drawDeco(o, t) {
       const [cx, cy] = iso(o.x + 0.5, o.y + 0.5), k = o.k, D0 = F.DECOS[k];
       if (k === 'staza') {
@@ -622,6 +750,7 @@
       for (const o of objs) if (flat(o)) drawObj(o, t, true);
       for (const o of objs) if (!flat(o)) drawObj(o, t, false);
       drawWild(t);
+      if (bat) { drawBattle(t); dirty = true; if (!bat.ended && batR() >= bat.res.rounds.length - 1) { bat.ended = true; const cb = bat.onEnd; if (cb) setTimeout(cb, 400); } }
       if (mode && mode.place && hover) drawGhost(hover.x, hover.y, mode.place, t);
       drawWeather(t);
     }
@@ -692,6 +821,8 @@
       else if (o.w === 'b') drawBld(o, t);
       else if (o.w === 'h') drawHouse(o, t);
       else if (o.w === 's') drawSkl(o, t);
+      else if (o.w === 'v') drawTvr(o, t);
+      else if (o.w === 'o') drawDef(o, t);
       else if (o.w === 'd') { drawDeco(o, t); const D = F.DECOS[o.k]; if (D && D.g && farm.gcd && farm.gcd[o.k] > nowFn()) { const [cx, cy] = iso(o.x + 0.5, o.y + 0.5); ctx.globalAlpha = 0.6 + 0.4 * Math.sin(t / 500); ctx.drawImage(emo('💤'), cx + 6, cy - 44, 14, 14); ctx.globalAlpha = 1; } }
       ctx.globalAlpha = 1;
       void flatPass;
@@ -781,6 +912,7 @@
     return {
       set(f, now, r) {
         const first = !farm;
+        if (bat && f !== farm) bat = null; // novo imanje: bitka je gotova
         farm = f; nowFn = now; ro = r || null; dirty = true;
         if (first || (r && r.recenter)) center();
       },
@@ -794,6 +926,9 @@
       /** kamera na pločicu (za testove i skok na Školjić) */
       lookAt(x, y) { const [wx, wy] = iso(x + 0.5, y + 0.5); cam.x = wx; cam.y = wy; clampCam(); dirty = true; },
       redraw() { dirty = true; },
+      /** ⚔️ animacija bitke (res iz Farma.battle); onEnd kad završi */
+      battle(res, onEnd) { const idx = {}; res.st.forEach((s, i) => { idx[s.x + ',' + s.y] = i; }); bat = { res, t0: performance.now(), onEnd, idx, ended: false }; dirty = true; },
+      battleSkip() { if (bat && !bat.ended) bat.t0 = performance.now() - RT * bat.res.rounds.length; dirty = true; },
       destroy() { dead = true; ro_.disconnect(); cv.remove(); },
     };
   }

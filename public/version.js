@@ -7,6 +7,7 @@
 // test/version.js provjerava da se broj slaže s package.json.
 (function () {
   const NOTES = [
+  { v: '2.37.0', d: '2026-12-11', t: 'Stancija: nova biljka raštika (od razine 8) i nova nepodopština nutrije koje pojedu susjedove usjeve, a štiti od njih žičana ograda.' },
   { v: '2.36.2', d: '2026-12-10', t: 'Stancija: u izborniku sjemena količinu biraš klizačem, a zaslon i donji izbornik više ne trepere kad se nešto osvježi.' },
   { v: '2.36.1', d: '2026-12-10', t: 'Stancija: u izborniku sjemena vidiš koliko je praznih polja i možeš posaditi više usjeva odjednom.' },
   { v: '2.36.0', d: '2026-12-10', t: 'Stancija: tržnica se zasiti! Što više prodaš iste stvari, to manje plaća, a cijena se s vremenom vrati.' },

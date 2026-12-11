@@ -20,7 +20,8 @@
     { id: 'zna', name: 'Znanost i priroda', icon: '🔬' },
     { id: 'hrv', name: 'Hrvatska', icon: '🇭🇷' },
     { id: 'opc', name: 'Opće znanje', icon: '💡' },
-    { id: 'sti', name: 'Nastavi stihove', icon: '🎤' },
+    { id: 'sti', name: 'Stihovi – domaće', icon: '🎤' },
+    { id: 'stx', name: 'Stihovi – strane', icon: '🎸' },
   ];
   const Q = {
     geo: [
@@ -9129,13 +9130,15 @@
   const stihText = (f, pre) => pre + ': „' + f + (f.includes('…') ? '' : ' …') + '”';
   STIH_C.forEach((s, i) => {
     const [org, a, n, y, f, ...opts] = s.split('|');
-    ALL.push({ id: 'sti:' + i, cat: 'sti', text: stihText(f, 'Nastavi stih'), opts, org, song: { a, s: n, y } });
+    const cat = org === 'str' ? 'stx' : 'sti';
+    ALL.push({ id: cat + ':' + i, cat, text: stihText(f, 'Nastavi stih'), opts, org, song: { a, s: n, y } });
   });
   STIH_W.forEach((s, i) => {
     const [org, a, n, y, f, ...acc] = s.split('|');
     // cijeli stih: u igri se (prijedlog #32) svaki put izostavi druga riječ, da se odgovori ne ponavljaju
     const full = f.includes('…') ? f.replace('…', acc[0]) : f + ' ' + acc[0];
-    ALL.push({ id: 'sti:w' + i, cat: 'sti', type: 'w', text: stihText(f, 'Upiši što nedostaje'), answer: acc[0], accept: acc, org, song: { a, s: n, y }, full });
+    const cat = org === 'str' ? 'stx' : 'sti';
+    ALL.push({ id: cat + ':w' + i, cat, type: 'w', text: stihText(f, 'Upiši što nedostaje'), answer: acc[0], accept: acc, org, song: { a, s: n, y }, full });
   });
   return { CATS, ALL };
 });

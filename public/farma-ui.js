@@ -168,6 +168,14 @@
       return h;
     }
     function secH(t, right) { return `<div class="fm-sh"><h3>${t}</h3>${right || ''}</div>`; }
+    // v2.40.1 (Ivan): klizač koliko prodati odjednom, kao kod sjemena; odabir ostaje i nakon osvježavanja
+    const sellQ = {};
+    const sellN = it => { const m = f.inv[it] || 0; return Math.max(1, Math.min(m, sellQ[it] || m)); };
+    const sellLbl = (it, n, tS) => `Prodaj ${n} · ${num(F.sellValue(f, it, n, tS))} 🪙`;
+    function sellBox(it, tS) {
+      const m = f.inv[it], n = sellN(it);
+      return `<span class="fm-ibt">${m > 1 ? `<input type="range" class="fm-sl" min="1" max="${m}" step="1" value="${n}" data-ss="${it}" aria-label="Koliko prodati: ${esc(I[it].n)}"><button class="small ghost fm-sall" data-ssa="${it}">Sve</button>` : ''}<button class="small fm-sbtn" data-sell="${it}" data-n="${n}">${sellLbl(it, n, tS)}</button></span>`;
+    }
     function spremisteHtml() {
       const n = F.invCount(f), its = Object.keys(I).filter(it => f.inv[it]);
       let h = `<section class="fm-sec">${secH('📦 Spremište', `<span class="muted">${n} / ${f.cap}</span>`)}
@@ -176,7 +184,7 @@
       if (f.box.length) h += `<section class="fm-sec fm-gifts">${secH('🎁 Darovi od susjeda')}<p>${f.box.slice(0, 6).map(b => esc(b.f)).filter((x, i, a) => a.indexOf(x) === i).join(', ')} ${f.box.length === 1 ? 'ti je poslao/la dar' : `ti šalju darove (${f.box.length})`}.</p><button data-a="openBox" style="width:100%">Otvori ${f.box.length === 1 ? 'dar' : 'sve darove'} 🎁</button></section>`;
       const tS = nowS(), pc = it => Math.round(F.priceMul(f, it, tS) * 100), cur = it => Math.max(1, Math.round(I[it].p * F.priceMul(f, it, tS)));
       h += `<section class="fm-sec">${its.length ? `<p class="muted fm-note">🏪 Tržnica: što više prodaš iste stvari, to manje plaća. Cijena se sama vraća i za najviše 4,5 h opet je puna. Narudžbe uvijek plaćaju punu cijenu.</p><div class="fm-inv">${its.map(it => `<div class="fm-it"><span class="fm-ie">${I[it].e}</span><span class="fm-in"><b>${I[it].n}</b><small>${pc(it) < 100 ? `<s>${I[it].p}</s> <span class="fm-mk${pc(it) < 50 ? ' lo' : ''}">${cur(it)} 🪙 (${pc(it)} %)</span>` : `${I[it].p} 🪙`} / kom</small></span><b class="fm-ic">×${f.inv[it]}</b>
-          <span class="fm-ibt"><button class="small ghost" data-sell="${it}" data-n="1">Prodaj 1</button>${f.inv[it] > 1 ? `<button class="small ghost" data-sell="${it}" data-n="${f.inv[it]}">Prodaj sve</button>` : '<span class="fm-ibx"></span>'}</span>${(() => { const tot = F.sellValue(f, it, f.inv[it], tS), full = I[it].p * f.inv[it]; return `<span class="fm-itot" title="Koliko dobiješ ako sad prodaš sve (s cijenom na tržnici)">${tot < full ? `<small><s>${num(full)}</s></small><b class="fm-mk${pc(it) < 50 ? ' lo' : ''}">${num(tot)} 🪙</b>` : `<small>ukupno</small><b>${num(tot)} 🪙</b>`}</span>`; })()}</div>`).join('')}</div>` : '<p class="muted">Spremište je prazno. Uberi nešto na poljima!</p>'}</section>`;
+          ${sellBox(it, tS)}${(() => { const tot = F.sellValue(f, it, f.inv[it], tS), full = I[it].p * f.inv[it]; return `<span class="fm-itot" title="Koliko dobiješ ako sad prodaš sve (s cijenom na tržnici)">${tot < full ? `<small><s>${num(full)}</s></small><b class="fm-mk${pc(it) < 50 ? ' lo' : ''}">${num(tot)} 🪙</b>` : `<small>ukupno</small><b>${num(tot)} 🪙</b>`}</span>`; })()}</div>`).join('')}</div>` : '<p class="muted">Spremište je prazno. Uberi nešto na poljima!</p>'}</section>`;
       return h + albumHtml();
     }
 
@@ -916,7 +924,8 @@
       const confirm2 = key => { const ok = arm && arm.k === key && Date.now() - arm.t < 4000; arm = ok ? null : { k: key, t: Date.now() }; if (!ok) opts.toast('Dodirni još jednom za otkazivanje. Sirovine se vraćaju.'); return ok; };
       if (d.unmake) { const J = f.bld[d.unmake] && f.bld[d.unmake].q[+d.j]; if (J && confirm2(d.unmake + ':' + d.j)) return send({ type: 'unmake', b: d.unmake, j: +d.j }); return; }
       if (d.take) return send({ type: 'takeOut', b: d.take });
-      if (d.sell) return send({ type: 'sell', it: d.sell, n: +d.n });
+      if (d.ssa) { const r = b.closest('.fm-it'), sl = r && r.querySelector('[data-ss]'); if (sl) { sl.value = sl.max; sl.dispatchEvent(new Event('input', { bubbles: true })); } return; }
+      if (d.sell) { const n = Math.min(+d.n, f.inv[d.sell] || 0); if (n >= (f.inv[d.sell] || 0)) delete sellQ[d.sell]; return n > 0 && send({ type: 'sell', it: d.sell, n }); }
       if (d.deliver) return send({ type: 'deliver', id: +d.deliver });
       if (d.skip) return send({ type: 'skip', id: +d.skip });
       if (d.spdeliver) return send({ type: 'spDeliver', id: +d.spdeliver });
@@ -942,6 +951,11 @@
         const tot = Object.values(q).reduce((a, b) => a + b, 0), cost = Object.keys(q).reduce((a, x) => a + q[x] * F.CROPS[x].c, 0);
         const qt = wrap.querySelector('.fm-qt'); if (qt) qt.textContent = tot;
         const pb = wrap.querySelector('.fm-plsel'); if (pb) { pb.textContent = `🌱 Posadi odabrano (${tot}) · ${num(cost)} 🪙`; pb.disabled = !(tot && f.c >= cost); }
+        return;
+      }
+      if (el.dataset && el.dataset.ss && f) {
+        const it = el.dataset.ss, n = Math.max(1, Math.min(f.inv[it] || 0, Math.floor(+el.value) || 1)); sellQ[it] = n;
+        const b = el.closest('.fm-it') && el.closest('.fm-it').querySelector('[data-sell]'); if (b) { b.dataset.n = n; b.textContent = sellLbl(it, n, nowS()); }
         return;
       }
       if (!el.dataset || !el.dataset.tcoin || !sheet || sheet.k !== 'trade') return;

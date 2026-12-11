@@ -574,8 +574,7 @@
       if (D.trap) { if (ro && !bat) return; if (v === 0) { const [cx, cy] = iso(o.x + 0.5, o.y + 0.5); ctx.drawImage(emo('💥'), cx - 10, cy - 18, 20, 20); return; } const [cx, cy] = iso(o.x + 0.5, o.y + 0.5); ctx.fillStyle = 'rgba(40,30,20,.55)'; ctx.beginPath(); ctx.ellipse(cx, cy, 14, 7, 0, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = '#7a5532'; ctx.lineWidth = 1.5; for (let i = -1; i <= 1; i++) { ctx.beginPath(); ctx.moveTo(cx - 10, cy + i * 3); ctx.lineTo(cx + 10, cy - i * 3); ctx.stroke(); } return; }
       if (v === 0) return rubble(o, t);
       if (D.wall) {
-        const g = box(o.x + 0.08, o.y + 0.08, 0.84, 0.84, ['#aaa08a', '#908672'], ['#c9bfa8', '#b8ae97'], 10 + l * 2, 1);
-        ctx.fillStyle = '#cfc5ad'; ctx.fillRect(g.cx - 10, g.cy - g.hgt - 9, 6, 6); ctx.fillRect(g.cx + 4, g.cy - g.hgt - 9, 6, 6);
+        drawWall(o, l);
       } else if (k === 'kula' || k === 'ulje') {
         const g = box(o.x + 0.2, o.y + 0.2, 0.6, 0.6, k === 'ulje' ? ['#bfae94', '#a39276'] : ['#d6ccb4', '#bab097'], ['#7a3f2c', '#5e2f20'], 34 + l * 4, 12);
         ctx.fillStyle = '#2e2a24'; ctx.fillRect(g.cx - 2, g.cy - g.hgt * 0.7, 4, 7);
@@ -593,8 +592,93 @@
           ctx.drawImage(emo('🪨'), g.cx - 20 + sw * 10, g.cy - 38, 12, 12);
         }
       }
-      if (l > 1 && !bat) { const [cx, cy] = iso(o.x + 0.5, o.y + 0.5); ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.beginPath(); rrect(cx + 8, cy - 4, 14, 11, 4); ctx.fill(); ctx.fillStyle = '#ffd65a'; ctx.font = 'bold 8px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.fillText('★' + l, cx + 15, cy + 4); }
+      if (l > 1 && !bat && !D.wall) { const [cx, cy] = iso(o.x + 0.5, o.y + 0.5); ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.beginPath(); rrect(cx + 8, cy - 4, 14, 11, 4); ctx.fill(); ctx.fillStyle = '#ffd65a'; ctx.font = 'bold 8px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.fillText('★' + l, cx + 15, cy + 4); }
       hpBar(o, v);
+    }
+    // 🧱 v2.42: zidine se spajaju sa susjednim zidinama u neprekinut zid
+    let wallSet = null, wallKey = '';
+    function wallsOf() {
+      const o = (farm.vb && farm.vb.o) || [], key = o.length + ':' + o.map(q => q[0] === 'zid' ? q[1] + ',' + q[2] : '').join(';');
+      if (key !== wallKey) { wallKey = key; wallSet = new Set(o.filter(q => q[0] === 'zid').map(q => q[1] + ',' + q[2])); }
+      return wallSet;
+    }
+    function wallSeg(u1, v1, u2, v2, h, l) {
+      const [a, b] = iso(u1, v1), [c, d] = iso(u2, v2);
+      ctx.fillStyle = l >= 3 ? '#8f8674' : '#a39a86';
+      ctx.beginPath(); ctx.moveTo(a, b + 2); ctx.lineTo(c, d + 2); ctx.lineTo(c, d + 2 - h); ctx.lineTo(a, b + 2 - h); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = 'rgba(60,50,35,.35)'; ctx.lineWidth = 0.7;
+      for (let r = 1; r < h / 4; r++) { ctx.beginPath(); ctx.moveTo(a, b + 2 - r * 4); ctx.lineTo(c, d + 2 - r * 4); ctx.stroke(); }
+      ctx.strokeStyle = '#d8cfba'; ctx.lineWidth = 7; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(a, b - h); ctx.lineTo(c, d - h); ctx.stroke(); ctx.lineCap = 'butt';
+    }
+    function drawWall(o, l) {
+      const W = wallsOf(), h = 12 + l * 2, cx = o.x + 0.5, cy = o.y + 0.5;
+      const alive = (x, y) => W.has(x + ',' + y) && batHp(x, y) !== 0;
+      // spojevi prema susjedima straga (lijevo i gore) crtaju se prvi, da ih stup prekrije
+      if (alive(o.x - 1, o.y)) wallSeg(cx - 0.5, cy, cx, cy, h, l);
+      if (alive(o.x, o.y - 1)) wallSeg(cx, cy - 0.5, cx, cy, h, l);
+      if (alive(o.x + 1, o.y)) wallSeg(cx, cy, cx + 0.5, cy, h, l);
+      if (alive(o.x, o.y + 1)) wallSeg(cx, cy, cx, cy + 0.5, h, l);
+      const [px, py] = iso(cx, cy), r = 7;
+      ctx.fillStyle = '#9a917d'; ctx.fillRect(px - r, py - h - 4, r * 2, h + 6);
+      ctx.fillStyle = '#b9b09b'; ctx.fillRect(px - r, py - h - 4, r, h + 6);
+      ctx.fillStyle = '#e2dac6'; ctx.beginPath(); ctx.ellipse(px, py - h - 4, r, r / 2, 0, 0, Math.PI * 2); ctx.fill();
+      if (l >= 2) { ctx.fillStyle = '#cfc6b0'; ctx.fillRect(px - 6, py - h - 10, 4, 5); ctx.fillRect(px + 2, py - h - 10, 4, 5); }
+    }
+    // 🪖 vojarne (v2.42): svaka vrsta vojnika ima svoju zgradu
+    const VOJ_LOOK = {
+      seljak: { wall: ['#c9a777', '#ad8b5b'], roof: ['#8a6a3e', '#6f5330'], h: 18, rh: 16 },
+      strijelac: { wall: ['#d8cdb3', '#bdb196'], roof: ['#2f6a3f', '#245332'], h: 22, rh: 12 },
+      uskok: { wall: ['#b9ae95', '#9d927a'], roof: ['#8e2f1f', '#6e2318'], h: 34, rh: 18 },
+      konjanik: { wall: ['#a8835a', '#8c6a45'], roof: ['#c8553b', '#a3402b'], h: 20, rh: 10 },
+      topnik: { wall: ['#8d8576', '#736c5f'], roof: ['#3d3a36', '#2b2926'], h: 24, rh: 6 },
+      galija: { wall: ['#c7b28d', '#ab9670'], roof: ['#2f6fa0', '#245a84'], h: 20, rh: 14 },
+    };
+    function drawVoj(o, t) {
+      const k = o.i, V = F.VOJARNE[k], L = VOJ_LOOK[k] || VOJ_LOOK.seljak, v = batHp(o.x, o.y);
+      if (!V) return;
+      if (v === 0) return rubble(o, t);
+      const g = box(o.x + 0.15, o.y + 0.15, 1.7, 1.7, L.wall, L.roof, L.h, L.rh);
+      const dx = (g.Bp[0] + g.Rp[0]) / 2, dy = (g.Bp[1] + g.Rp[1]) / 2;
+      ctx.fillStyle = '#4a321c'; ctx.beginPath(); ctx.moveTo(dx - 6, dy + 3); ctx.lineTo(dx + 6, dy - 3); ctx.lineTo(dx + 6, dy - 15); ctx.lineTo(dx - 6, dy - 9); ctx.closePath(); ctx.fill();
+      const lx = (g.Lp[0] + g.Bp[0]) / 2, ly = (g.Lp[1] + g.Bp[1]) / 2;
+      ctx.fillStyle = 'rgba(255,250,235,.85)'; ctx.beginPath(); ctx.arc(lx, ly - L.h * 0.55, 9, 0, Math.PI * 2); ctx.fill();
+      ctx.drawImage(emo(F.TROOPS[k].e), lx - 8, ly - L.h * 0.55 - 8, 16, 16);
+      const B = farm.vb && farm.vb.b && farm.vb.b[k], q = (B && B.q) || [], now = nowFn();
+      if (!ro && !bat && q.length) { const e0 = q[0], d0 = F.TROOPS[k].m * F.MIN; bar(g.cx, g.cy + 14, 1 - (e0 - now) / d0, '#ffd65a'); bubble(g.cx, g.apex[1] + 2, F.TROOPS[k].e, t); }
+      hpBar(o, v);
+    }
+    // 🚶 v2.42 (Ivan): mapa je živa – stanovnici šeću imanjem i ulaze u svoje kuće, a vojnici šeću po Školjiću
+    const PEOPLE = ['🧑', '👩', '👨‍🌾', '👵', '🧒', '👴', '👩‍🌾', '🧔'];
+    function walker(i, t, P, period, emoji, sz, hideAt) {
+      const T = t / 1000 + i * 7.3, s = Math.floor(T / period), p = T / period - s;
+      const A = P(i, s), B = P(i, s + 1), walk = Math.min(1, p / 0.65), e = walk * walk * (3 - 2 * walk);
+      if (p > 0.65 && hideAt && hideAt(B)) return; // ušao/la je u kuću
+      const ux = A[0] + (B[0] - A[0]) * e, uy = A[1] + (B[1] - A[1]) * e, [sx, sy] = iso(ux, uy);
+      const hop = walk < 1 ? Math.abs(Math.sin(t / 140 + i)) * 2.5 : 0;
+      ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.beginPath(); ctx.ellipse(sx, sy + 1, 5, 2.2, 0, 0, Math.PI * 2); ctx.fill();
+      const flip = B[0] - A[0] - (B[1] - A[1]) < 0 && walk < 1;
+      if (flip) { ctx.save(); ctx.translate(sx, 0); ctx.scale(-1, 1); ctx.drawImage(emo(emoji), -sz / 2, sy - sz - hop, sz, sz); ctx.restore(); }
+      else ctx.drawImage(emo(emoji), sx - sz / 2, sy - sz - hop, sz, sz);
+    }
+    function drawWalkers(t) {
+      if (!farm.pos) return;
+      // stanovnici sela
+      const n = Math.min(12, Math.floor((farm.sel && farm.sel.n) || 0)), land = farm.land || 12;
+      if (n > 0) {
+        const houses = farm.pos.d.filter(d => F.DECOS[d[0]] && F.DECOS[d[0]].st).map(d => [d[1] + 0.5, d[2] + 0.9, 1]);
+        const P = (i, s) => { const h = hash(i * 31 + 7, s * 17 + 3); if (houses.length && h < 0.4) return houses[Math.floor(hash(i, s) * houses.length) % houses.length]; return [0.5 + Math.floor(hash(s * 5 + 1, i * 9) * land), 0.5 + Math.floor(hash(i * 3 + 2, s * 11) * land), 0]; };
+        for (let i = 0; i < n; i++) walker(i, t, P, 16 + (i % 4) * 3, PEOPLE[i % PEOPLE.length], 15, q => q[2] === 1);
+      }
+      // vojnici na Školjiću
+      const V = farm.vb, i2 = farm.i2 || 0;
+      if (V && i2 && !bat) {
+        const kinds = [];
+        if (V.tr) for (const k in V.tr) for (let j = 0; j < V.tr[k]; j++) kinds.push(k);
+        else for (let j = 0; j < (V.n || 0); j++) kinds.push(j % 3 ? 'seljak' : 'strijelac');
+        const m = Math.min(14, kinds.length), I = F.ISLE, spots = [[V.p[0] + 1, V.p[1] + 2.2, 0], ...Object.values(V.b || {}).map(B => [B.p[0] + 1, B.p[1] + 2.2, 0])];
+        const P = (i, s) => { const h = hash(i * 13 + 5, s * 7 + 1); if (h < 0.35) { const q = spots[Math.floor(hash(s, i) * spots.length) % spots.length]; return [q[0] + hash(i, s * 3) - 0.5, q[1] + hash(s * 3, i) * 0.5, 0]; } return [I.x + 0.5 + Math.floor(hash(s * 5 + 2, i * 9 + 1) * i2), I.y + 0.5 + Math.floor(hash(i * 3 + 4, s * 11 + 2) * i2), 0]; };
+        for (let i = 0; i < m; i++) { const k = kinds[Math.floor(i * kinds.length / m)], T = F.TROOPS[k]; if (T) walker(100 + i, t, P, 12 + (i % 3) * 3, T.e, T.sp >= 4 ? 20 : 15); }
+      }
     }
     // vojska u bitki: skupine idu s obale prema meti, napadaju, a obrane pucaju na njih
     function drawBattle(t) {
@@ -749,6 +833,7 @@
       const flat = o => o.w === 'p' || (o.w === 'd' && (o.k === 'staza' || o.k === 'cvijece'));
       for (const o of objs) if (flat(o)) drawObj(o, t, true);
       for (const o of objs) if (!flat(o)) drawObj(o, t, false);
+      drawWalkers(t); dirty = true;
       drawWild(t);
       if (bat) { drawBattle(t); dirty = true; if (!bat.ended && batR() >= bat.res.rounds.length - 1) { bat.ended = true; const cb = bat.onEnd; if (cb) setTimeout(cb, 400); } }
       if (mode && mode.place && hover) drawGhost(hover.x, hover.y, mode.place, t);
@@ -823,6 +908,7 @@
       else if (o.w === 's') drawSkl(o, t);
       else if (o.w === 'v') drawTvr(o, t);
       else if (o.w === 'o') drawDef(o, t);
+      else if (o.w === 'k') drawVoj(o, t);
       else if (o.w === 'd') { drawDeco(o, t); const D = F.DECOS[o.k]; if (D && D.g && farm.gcd && farm.gcd[o.k] > nowFn()) { const [cx, cy] = iso(o.x + 0.5, o.y + 0.5); ctx.globalAlpha = 0.6 + 0.4 * Math.sin(t / 500); ctx.drawImage(emo('💤'), cx + 6, cy - 44, 14, 14); ctx.globalAlpha = 1; } }
       ctx.globalAlpha = 1;
       void flatPass;

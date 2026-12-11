@@ -817,14 +817,26 @@
   // ---------- 🏪 tržnica (v2.35.2, Ivan): što više prodaješ istu stvar, to manje vrijedi; cijena se polako vraća ----------
   // mkCap = koliko komada tržnica "proguta" dok cijena ne padne na najnižu; za MARKET.rec se potpuno oporavi
   // v2.38 (Ivan): blaže — tržnica proguta više komada, cijena ne pada ispod 50 % i vrati se za najviše 4,5 h (prije 20 % i 9 h)
-  const MARKET = { base: 60, full: 400, min: 0.5, rec: 3 * H };
+  // v2.44 (Ivan): jedna berba svih tvojih polja / stabala / životinja tržnica uvijek plati punom cijenom (free),
+  // pada tek višak (drop komada od 100 % do 50 %); oporavak traje otprilike koliko raste usjev (najmanje 1 h)
+  const MARKET = { base: 60, full: 400, min: 0.5, rec: 3 * H, recMin: 1 * H, grow: 0.6 };
   const mkCap = it => Math.round(MARKET.base + MARKET.full / ITEMS[it].p); // mrkva ~117, pšenica 193, lubenica 64 komada
-  function mkSat(f, it, now) { const m = f.mk && f.mk[it]; return m ? Math.max(0, m.s - mkCap(it) * (now - m.t) / MARKET.rec) : 0; }
-  const mkMul = (it, s) => Math.max(MARKET.min, 1 - (1 - MARKET.min) * s / mkCap(it));
+  /** koliko tržnica plaća punom cijenom (free), na koliko komada se cijena spusti do najniže (drop) i za koliko se sve oporavi (rec) */
+  function mkSrc(f, it) {
+    let n = 0, ms = 0;
+    if (CROPS[it]) { n += (f.plots || []).length * CROPS[it].y; ms = CROPS[it].m * MIN * MARKET.grow; } // gnojivo/kiša skrate rast
+    for (const t of f.trees || []) if (t && TREES[t.k] && TREES[t.k].it === it) { n += TREES[t.k].y; ms = Math.max(ms, TREES[t.k].h * H); }
+    for (const a of f.pens || []) if (a && ANIMALS[a.k] && ANIMALS[a.k].it === it) { n += ANIMALS[a.k].y; ms = Math.max(ms, ANIMALS[a.k].m * MIN); }
+    return n ? { free: n, drop: Math.max(n, mkCap(it)), rec: Math.max(MARKET.recMin, ms) } : { free: 0, drop: mkCap(it), rec: MARKET.rec };
+  }
+  function mkSat(f, it, now, q) { const m = f.mk && f.mk[it]; if (!m) return 0; q = q || mkSrc(f, it); return Math.max(0, m.s - (q.free + q.drop) * (now - m.t) / q.rec); }
+  const mkMul = (q, s) => s < q.free ? 1 : Math.max(MARKET.min, 1 - (1 - MARKET.min) * (s - q.free) / q.drop);
   /** trenutni dio pune cijene (0,5–1) */
-  const priceMul = (f, it, now) => mkMul(it, mkSat(f, it, now));
-  /** koliko se dobije za n komada sada (svaki sljedeći komad je malo jeftiniji) */
-  function sellValue(f, it, n, now) { let s = mkSat(f, it, now), c = 0; for (let i = 0; i < n; i++, s++) c += ITEMS[it].p * mkMul(it, s); return Math.max(n ? 1 : 0, Math.round(c)); }
+  const priceMul = (f, it, now) => { const q = mkSrc(f, it); return mkMul(q, mkSat(f, it, now, q)); };
+  /** koliko još komada sada ide po punoj cijeni */
+  const mkFullLeft = (f, it, now) => { const q = mkSrc(f, it); return Math.max(0, Math.ceil(q.free - mkSat(f, it, now, q))); };
+  /** koliko se dobije za n komada sada (svaki sljedeći komad iznad pune berbe je malo jeftiniji) */
+  function sellValue(f, it, n, now) { const q = mkSrc(f, it); let s = mkSat(f, it, now, q), c = 0; for (let i = 0; i < n; i++, s++) c += ITEMS[it].p * mkMul(q, s); return Math.max(n ? 1 : 0, Math.round(c)); }
   const invCount = f => Object.values(f.inv).reduce((a, b) => a + b, 0);
   const has = (f, need, k) => Object.keys(need).every(it => (f.inv[it] || 0) >= need[it] * (k || 1));
   const take = (f, need) => { for (const it in need) { f.inv[it] -= need[it]; if (!f.inv[it]) delete f.inv[it]; } };
@@ -1429,7 +1441,7 @@
         if ((f.inv[it] || 0) < n) return { err: 'Nemaš toliko.' };
         const c = sellValue(f, it, n, now);
         take(f, { [it]: n }); f.c += c; f.st.s += c;
-        const mk = f.mk || (f.mk = {}); mk[it] = { s: Math.min(mkCap(it) * 1.5, mkSat(f, it, now) + n), t: now }; // najviše ~4,5 h do pune cijene
+        const mk = f.mk || (f.mk = {}); const q = mkSrc(f, it); mk[it] = { s: Math.min(q.free + q.drop, mkSat(f, it, now, q) + n), t: now }; // najviše q.rec do pune cijene
         for (const k in mk) if (k !== it && mkSat(f, k, now) <= 0) delete mk[k];
         const after = Math.round(priceMul(f, it, now) * 100);
         return done(`Prodano ${n} ${ITEMS[it].e} za ${c} 🪙${after < 100 ? ` · tržnica je zasićena, ${ITEMS[it].n.toLowerCase()} sad vrijedi ${after} % cijene` : ''}${after < 50 ? '. Probaj prodati nešto drugo!' : ''}`);
@@ -1752,7 +1764,7 @@
   }
 
   const api = {
-    NAME, NAME_MAX, farmName, feedFor, WEATHER, weatherAt, setWeather: k => { fixedW = k || null; }, GUARD_REST, guardReady, RAIN, HAIL, hailTick, GROW_RATE, FERT, fertCost, lvCoins, LEVEL_DUK_OLD, DAILY, WILD, RARITY, HUNT, wildTick, wildTier, wildCoins, FISH, FISHING, baitOf, TRADE, tradeOffer, tradeAnswer, tradeCancel, tradeClean, tradeTxt, tradeWhy, RAIDS, RAID, raid, ORDER_SLOTS, ordersOf, SPECIAL, makeSpecial, raidCheck, repairCost, HOUSE, houseOf, houseUp, capOf, ITEMS, CROPS, TREES, ANIMALS, BUILDINGS, RECIPES, DECOS, DECO_MAX, LAND, SIZE, landCost, landLv, ISLE, isleCost, isleLv, MARKET, mkCap, mkSat, priceMul, sellValue, SLOW, SELO, RANKS, TAX, LAWS, selOf, housing, prosperity, popWant, rankOf, happy, taxRate, selTick, supplyMax, orderBonus, BUNAR, LUKA, baitMax, lands, inLand, onIsle, PLOT5, freePlots, objects, fits, freeSpot, migrate, QMAX, LV_MAX, START, MAX, CAP_STEP, WATER, HELP_DAY, HELP_PAY, GIFT_RCV, BOX_MAX, ORDERS, LEVEL_DUK, MIN, H,
+    NAME, NAME_MAX, farmName, feedFor, WEATHER, weatherAt, setWeather: k => { fixedW = k || null; }, GUARD_REST, guardReady, RAIN, HAIL, hailTick, GROW_RATE, FERT, fertCost, lvCoins, LEVEL_DUK_OLD, DAILY, WILD, RARITY, HUNT, wildTick, wildTier, wildCoins, FISH, FISHING, baitOf, TRADE, tradeOffer, tradeAnswer, tradeCancel, tradeClean, tradeTxt, tradeWhy, RAIDS, RAID, raid, ORDER_SLOTS, ordersOf, SPECIAL, makeSpecial, raidCheck, repairCost, HOUSE, houseOf, houseUp, capOf, ITEMS, CROPS, TREES, ANIMALS, BUILDINGS, RECIPES, DECOS, DECO_MAX, LAND, SIZE, landCost, landLv, ISLE, isleCost, isleLv, MARKET, mkCap, mkSrc, mkSat, mkFullLeft, priceMul, sellValue, SLOW, SELO, RANKS, TAX, LAWS, selOf, housing, prosperity, popWant, rankOf, happy, taxRate, selTick, supplyMax, orderBonus, BUNAR, LUKA, baitMax, lands, inLand, onIsle, PLOT5, freePlots, objects, fits, freeSpot, migrate, QMAX, LV_MAX, START, MAX, CAP_STEP, WATER, HELP_DAY, HELP_PAY, GIFT_RCV, BOX_MAX, ORDERS, LEVEL_DUK, MIN, H,
     xpAt, levelOf, cropMs, wiltMs, readyAt, plotState, treeReady, penReady, plotsMax, treesMax, pensMax, plotCost, treeSlotCost, penCost, capCost,
     invCount, has, fmtNeed, producible, newFarm, tick, act, bldJobs, helpLeft, waterable, water, gift, publicView, addXp, unlocksAt,
     VB, TVR, TROOPS, DEF, VOJARNE, vojQMax, vbClosed, vbClosedCount, defMul, defUpCost, TV_UPTIME, vbLv, onIsleRect, armySpace, queueSpace, armyCount, defCount, vbTick, vbDay, vbHits, vbStructs, posada, battle, vbCheck, lootMax, ugledDelta, attack, npcBase, npcCoins, attackNpc, vbPublic,

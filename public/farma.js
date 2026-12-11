@@ -234,6 +234,7 @@
     for (const k in f.bld) p += 8 * bLv(f.bld[k]);
     p += 5 * ((f.skl || 0) + (f.zid || 0) + (f.bun || 0) + (f.luk || 0));
     if (f.i2) p += 10 + f.i2;
+    if (f.vb) p += 6 * f.vb.l;
     return p;
   }
   const popWant = f => Math.min(housing(f), Math.floor(prosperity(f) / 2));
@@ -363,6 +364,219 @@
     f.fp = (f.fp || 0) + want - got; f.fpg = want;
     return want - got;
   }
+  // ---------- ⚔️ v2.40 (Ivan): vojna baza na Školjiću ----------
+  // Glavni otok ostaje za resurse. Na Školjiću se gradi 🏯 Tvrđava: u njoj se obučavaju vojnici (plaćaju se novčićima i
+  // hranom s glavnog otoka), a oko nje se slažu obrane. S vojskom se napada tvrđava drugog igrača (ili gusarsko gnijezdo)
+  // i otme dio njegovih novčića i spremišta. Napasti se može samo onaj tko i sam ima tvrđavu.
+  // Stanje: f.vb = { l (razina tvrđave), p: [x, y], o: [[obrana, x, y, razina]], tr: { vojnik: broj }, q: [{ k, e }],
+  //   u (ugled), sh (štit do), d: { d (dan), n (napada), g (gusara), to: [uid] }, hit: { d, n }, rp: [izvještaji] }
+  const VB = { lv: ISLE.lv, perDay: 8, gusari: 3, hitDay: 3, find: 30, shieldNew: 24 * H, scout: 10 * MIN, posada: 0.5, rounds: 12, loot: 0.2, items: 14, rpMax: 12, osveta: 24 * H };
+  const TVR = [null,
+    { lv: 14, c: 3000, m: 0, hp: 1400, dps: 22, cap: 20, q: 12, safe: 1500, maxLoot: 900 },
+    { lv: 16, c: 6000, m: 30, hp: 2000, dps: 28, cap: 35, q: 16, safe: 2500, maxLoot: 1600 },
+    { lv: 18, c: 11000, m: 60, hp: 2700, dps: 34, cap: 58, q: 20, safe: 4000, maxLoot: 2600 },
+    { lv: 21, c: 19000, m: 120, hp: 3500, dps: 40, cap: 95, q: 24, safe: 6000, maxLoot: 4000 },
+    { lv: 24, c: 32000, m: 240, hp: 4500, dps: 48, cap: 135, q: 28, safe: 9000, maxLoot: 6000 },
+  ];
+  // vojnici: vl = od koje razine tvrđave, sp = mjesta u vojsci, f = hrana s imanja, m = minute obuke, rng = gađa iz daljine (štiti ga prednji red)
+  // str = množitelj štete na zgrade (topnik ruši zidove)
+  const TROOPS = {
+    seljak: { n: 'Seljak s vilama', e: '🧑‍🌾', vl: 1, sp: 1, atk: 8, hp: 40, c: 10, f: { krumpir: 2 }, m: 0.5 },
+    strijelac: { n: 'Strijelac', e: '🏹', vl: 1, sp: 1, atk: 12, hp: 22, c: 15, f: { kukuruz: 2 }, m: 1, rng: 1 },
+    uskok: { n: 'Uskok', e: '🗡️', vl: 2, sp: 2, atk: 26, hp: 100, c: 30, f: { kruh: 1 }, m: 2 },
+    konjanik: { n: 'Konjanik', e: '🐎', vl: 3, sp: 4, atk: 48, hp: 210, c: 70, f: { kukuruz: 5, mrkva: 3 }, m: 4 },
+    topnik: { n: 'Topnik', e: '💣', vl: 4, sp: 5, atk: 34, hp: 80, c: 120, f: { ulje: 1 }, m: 5, rng: 1, str: 3 },
+    galija: { n: 'Galija', e: '⛵', vl: 5, sp: 12, atk: 120, hp: 750, c: 350, f: { vino: 2, kruh: 2 }, m: 12 },
+  };
+  // obrane (1 × 1, samo na Školjiću): max[l] = koliko ih smije biti uz tvrđavu razine l; trap = zamka (jednom opali, ne broji se u rušenje)
+  // spl = šteta ide svim skupinama vojske; melee = gađa samo prednji red
+  const DEF = {
+    zid: { n: 'Zidine', e: '🧱', vl: 1, c: 60, hp: 260, dps: 0, max: [0, 8, 12, 16, 20, 26], wall: 1 },
+    kula: { n: 'Stražarska kula', e: '🗼', vl: 1, c: 600, hp: 380, dps: 18, max: [0, 2, 3, 4, 5, 6] },
+    zamka: { n: 'Zamka', e: '🕳️', vl: 2, c: 300, hp: 1, dps: 130, max: [0, 0, 2, 3, 4, 5], trap: 1 },
+    top: { n: 'Top', e: '🎯', vl: 2, c: 1200, hp: 480, dps: 22, max: [0, 0, 1, 2, 3, 4] },
+    katapult: { n: 'Katapult', e: '🪨', vl: 3, c: 2000, hp: 420, dps: 8, max: [0, 0, 0, 1, 2, 3], spl: 1 },
+    ulje: { n: 'Kula s vrelim uljem', e: '🔥', vl: 4, c: 3500, hp: 520, dps: 32, max: [0, 0, 0, 0, 1, 2], melee: 1 },
+  };
+  const defMul = l => 1 + 0.2 * ((l || 1) - 1);
+  const defUpCost = (k, l) => Math.round(DEF[k].c * 0.7 * l); // za prelazak s razine l na l + 1
+  const TV_UPTIME = TVR.map(t => t ? t.m : 0); // minute nadogradnje (majstor)
+  const vbLv = f => (f.vb && f.vb.l) || 0;
+  const onIsleRect = (x, y, sw, sh) => onIsle(x, y) && onIsle(x + sw - 1, y + sh - 1);
+  const armyOf = vb => vb.tr || {};
+  const armySpace = vb => Object.keys(armyOf(vb)).reduce((a, k) => a + (TROOPS[k] ? TROOPS[k].sp * vb.tr[k] : 0), 0);
+  const queueSpace = vb => (vb.q || []).reduce((a, j) => a + TROOPS[j.k].sp, 0);
+  const armyCount = vb => Object.values(armyOf(vb)).reduce((a, b) => a + b, 0);
+  const defCount = (vb, k) => (vb.o || []).filter(o => o[0] === k).length;
+  // obuka: gotovi vojnici iz reda idu u vojsku
+  function vbTick(f, now) {
+    const vb = f.vb; if (!vb || !vb.q || !vb.q.length) return;
+    while (vb.q.length && now >= vb.q[0].e) { const k = vb.q.shift().k; vb.tr[k] = (vb.tr[k] || 0) + 1; }
+  }
+  const vbDay = (vb, day) => vb.d && vb.d.d === day ? vb.d : (vb.d = { d: day, n: 0, g: 0, to: [] });
+  const vbHits = (vb, day) => vb.hit && vb.hit.d === day ? vb.hit.n : 0;
+  /** zgrade koje se brane: [{ k, x, y, sw, hp, dps, ... }]; prva je tvrđava */
+  function vbStructs(vb) {
+    const T = TVR[vb.l], out = [{ k: 'tv', x: vb.p[0], y: vb.p[1], sw: 2, hp: T.hp, dps: T.dps }];
+    for (const o of vb.o || []) { const D = DEF[o[0]]; if (!D) continue; const m = defMul(o[3]); out.push({ k: o[0], x: o[1], y: o[2], sw: 1, hp: Math.round(D.hp * m), dps: Math.round(D.dps * m), wall: D.wall, trap: D.trap, spl: D.spl, melee: D.melee }); }
+    return out;
+  }
+  /** posada: vojnici koji su kod kuće brane tvrđavu upola snage (i ne ginu, samo se ranjeni oporave) */
+  function posada(vb) {
+    let hp = 0, atk = 0;
+    for (const k in armyOf(vb)) { const T = TROOPS[k]; if (!T) continue; hp += vb.tr[k] * T.hp * VB.posada; atk += vb.tr[k] * T.atk * VB.posada; }
+    return { hp: Math.round(hp), atk: Math.round(atk) };
+  }
+  // red napada: prvo posada, pa zidine, pa obrane, a tvrđava zadnja
+  const MELEE_ORDER = ['galija', 'konjanik', 'uskok', 'seljak', 'strijelac', 'topnik'];
+  /** bitka (čista funkcija): army = { vojnik: broj }, vb = braniteljeva baza → { st, rounds, pct, tv, z, sent, lost, back } */
+  function battle(army, vb, rnd) {
+    rnd = rnd || Math.random;
+    const st = vbStructs(vb), hp = st.map(s => s.hp), P = posada(vb);
+    let gh = P.hp;
+    const grp = MELEE_ORDER.filter(k => army[k] > 0).map(k => ({ k, n: army[k], cur: TROOPS[k].hp }));
+    const sent = Object.fromEntries(grp.map(g => [g.k, g.n]));
+    // zamke se ne broje, a zidine su samo prepreka: ruše se prve, ali se ne broje u postotak
+    const counted = st.map((s, i) => s.trap ? -1 : i).filter(i => i >= 0), scored = counted.filter(i => !st[i].wall), tot = scored.reduce((a, i) => a + st[i].hp, 0);
+    const order = [...counted.filter(i => i && !st[i].wall), 0];
+    const snap = t => ({ a: Object.fromEntries(grp.map(g => [g.k, g.n])), d: hp.map((h, i) => Math.round(1000 * h / st[i].hp) / 1000), g: P.hp ? Math.round(100 * gh / P.hp) / 100 : 0, t });
+    const rounds = [snap(gh > 0 ? -1 : order[0])];
+    const hurt = (g, dmg) => { // šteta skupini: ubija vojnika po vojnika
+      while (dmg > 0 && g.n > 0) { if (dmg >= g.cur) { dmg -= g.cur; g.n--; g.cur = TROOPS[g.k].hp; } else { g.cur -= dmg; dmg = 0; } }
+      return dmg;
+    };
+    for (let r = 1; r <= VB.rounds; r++) {
+      const alive = grp.filter(g => g.n > 0);
+      if (!alive.length || scored.every(i => hp[i] <= 0)) break;
+      const k0 = 0.88 + 0.24 * rnd(), k1 = 0.88 + 0.24 * rnd();
+      // napad: šteta se troši redom na mete (najviše 3 mete po krugu, da bitka ne bude gotova odmah).
+      // Dok zidine stoje, pješaci pola snage troše na njih; strijelci i topnici gađaju preko zidina.
+      let t = gh > 0 ? -1 : order.find(i => hp[i] > 0), hits = 0;
+      const tgt0 = t;
+      const walls = counted.filter(i => st[i].wall && hp[i] > 0);
+      const hitW = (d, mul) => { for (const i of walls) { if (d <= 0) break; if (hp[i] <= 0) continue; const x = Math.min(hp[i], d * mul); hp[i] -= x; d -= x / mul; if (hp[i] <= 0.5) hp[i] = 0; } return d; };
+      for (const g of alive) {
+        const T = TROOPS[g.k], mul = T.str || 1;
+        let d = g.n * T.atk * k0;
+        if (!T.rng && walls.some(i => hp[i] > 0)) { const w = d * 0.5; d = d - w + hitW(w, 1); }
+        while (d > 0 && hits < 3) {
+          if (t === -1) { const x = Math.min(gh, d); gh -= x; d -= x; if (gh <= 0) { t = order.find(i => hp[i] > 0); hits++; } continue; }
+          if (t == null) break;
+          const x = Math.min(hp[t], d * mul); hp[t] -= x; d -= x / mul;
+          if (hp[t] <= 0.5) { hp[t] = 0; t = order.find(i => hp[i] > 0); hits++; }
+        }
+      }
+      // obrana: sve što stoji gađa (zamke samo u prvom krugu); prvo prednji red, strijelci i topnici zadnji
+      let dd = 0, spl = 0, mel = 0;
+      st.forEach((s, i) => {
+        if (s.trap) { if (r === 1 && hp[i] > 0) { dd += s.dps; hp[i] = 0; } return; }
+        if (hp[i] <= 0 || !s.dps) return;
+        // tvrđava i obrane koje su već oštećene gađaju razmjerno (malo slabije)
+        const p = 0.6 + 0.4 * hp[i] / s.hp;
+        if (s.spl) spl += s.dps * p; else if (s.melee) mel += s.dps * p; else dd += s.dps * p;
+      });
+      if (P.hp) dd += P.atk * (gh / P.hp);
+      dd *= k1; spl *= k1; mel *= k1;
+      const live = grp.filter(g => g.n > 0);
+      if (spl && live.length) { const part = spl / live.length; for (const g of live) hurt(g, part); }
+      const front = grp.filter(g => g.n > 0 && !TROOPS[g.k].rng);
+      if (mel) for (const g of front) { mel = hurt(g, mel); if (mel <= 0) break; }
+      dd += mel; // ako nema prednjeg reda, vrelo ulje pada na ostale
+      for (const g of [...grp.filter(g => g.n > 0 && !TROOPS[g.k].rng), ...grp.filter(g => g.n > 0 && TROOPS[g.k].rng)]) { dd = hurt(g, dd); if (dd <= 0) break; }
+      rounds.push(snap(tgt0));
+    }
+    const left = scored.reduce((a, i) => a + hp[i], 0);
+    const pct = Math.max(0, Math.min(100, Math.round(100 * (1 - left / tot))));
+    const tv = hp[0] <= 0;
+    const z = (pct >= 50 ? 1 : 0) + (tv ? 1 : 0) + (pct >= 100 ? 1 : 0);
+    const back = Object.fromEntries(grp.filter(g => g.n > 0).map(g => [g.k, g.n]));
+    const lost = Object.fromEntries(grp.filter(g => sent[g.k] - g.n > 0).map(g => [g.k, sent[g.k] - g.n]));
+    return { st: st.map(s => ({ k: s.k, x: s.x, y: s.y, sw: s.sw })), rounds, pct, tv, z, sent, lost, back };
+  }
+  /** zašto att (uid aid) sad ne može napasti vic (uid vid); null ako može. osveta = preko štita */
+  function vbCheck(vic, vid, att, aid, now, day, osveta) {
+    if (aid === vid) return 'Sebe ne možeš napasti.';
+    if (!att.vb) return 'Prvo izgradi tvrđavu na Školjiću.';
+    if (!vic || !vic.vb) return 'Taj igrač nema tvrđavu (napasti se mogu samo tvrđave).';
+    if (!armyCount(att.vb)) return 'Nemaš vojske. Obuči vojnike u tvrđavi.';
+    const D = vbDay(att.vb, day);
+    if (D.n >= VB.perDay) return `Danas si već napao/la ${VB.perDay} puta. Vojska se odmara do sutra.`;
+    if (D.to.includes(vid)) return 'Ovu tvrđavu si danas već napao/la.';
+    if (vbHits(vic.vb, day) >= VB.hitDay) return 'Ova tvrđava je danas već dovoljno puta napadnuta.';
+    if (!osveta && vic.vb.sh > now) return 'Tvrđava je pod štitom 🛡. Pokušaj kasnije.';
+    return null;
+  }
+  /** koliko se novčića može oteti (prije bitke, za izviđanje): sve iznad riznice × VB.loot, ograničeno razinom napadačeve tvrđave */
+  const lootMax = (vic, att) => Math.min(TVR[vbLv(att)].maxLoot, Math.floor(Math.max(0, vic.c - TVR[vbLv(vic)].safe) * VB.loot));
+  /** ugled: koliko napadač dobije (i branitelj izgubi) */
+  const ugledDelta = (z, ua, ud) => z ? Math.max(4, Math.min(30, Math.round(6 + 5 * z + (ud - ua) / 25))) : -Math.max(3, Math.min(20, Math.round(6 + (ua - ud) / 30)));
+  const vbRp = (vb, e) => { (vb.rp || (vb.rp = [])).unshift(e); if (vb.rp.length > VB.rpMax) vb.rp.length = VB.rpMax; };
+  /** napad na igrača: bitka + plijen + izvještaji obojici. vraća { err } ili { ok, res, coins, items, du } */
+  function attack(vic, vid, vname, att, aid, aname, now, day, rnd, osveta) {
+    rnd = rnd || Math.random;
+    vbTick(att, now); vbTick(vic, now);
+    const why = vbCheck(vic, vid, att, aid, now, day, osveta); if (why) return { err: why };
+    const A = att.vb, V = vic.vb, army = Object.assign({}, A.tr);
+    const res = battle(army, V, rnd), p = res.pct / 100;
+    // plijen: novčići iznad riznice i dio najvrjednijih stvari iz spremišta (ide u darove 🎁)
+    const coins = res.pct ? Math.min(vic.c, Math.round(lootMax(vic, att) * p)) : 0;
+    const items = {};
+    let left = Math.round(VB.items * p);
+    const stock = Object.keys(vic.inv).filter(it => vic.inv[it] > 0 && !it.startsWith('r_')).sort((a, b) => ITEMS[b].p - ITEMS[a].p);
+    for (const it of stock) { if (left <= 0) break; const n = Math.min(left, Math.max(1, Math.floor(vic.inv[it] * 0.25))); if (vic.inv[it] < 2) continue; take(vic, { [it]: n }); items[it] = n; left -= n; }
+    vic.c -= coins; att.c += coins;
+    for (const it in items) { if (att.box.length < BOX_MAX + 5) att.box.push({ f: '⚔️ ' + vname, it, n: items[it] }); else put(att, it, items[it]); }
+    A.tr = res.back;
+    const du = ugledDelta(res.z, A.u || 0, V.u || 0);
+    A.u = Math.max(0, (A.u || 0) + du); V.u = Math.max(0, (V.u || 0) - du);
+    const D = vbDay(A, day); D.n++; D.to.push(vid);
+    V.hit = { d: day, n: vbHits(V, day) + 1 };
+    A.sh = 0; // tko napada, gubi svoj štit
+    if (res.pct >= 40) V.sh = Math.max(V.sh || 0, now + (res.pct >= 80 ? 14 : 8) * H);
+    // obrana se isplati: ako napad nije uspio, branitelj dobije nagradu
+    const defPay = res.z ? 0 : 40 * V.l;
+    vic.c += defPay;
+    const xp = 3 + 4 * res.z;
+    vbRp(A, { t: now, a: 1, id: vid, n: String(vname).slice(0, 40), z: res.z, pct: res.pct, c: coins, it: items, lost: res.lost, du });
+    vbRp(V, { t: now, a: 0, id: aid, n: String(aname).slice(0, 40), z: res.z, pct: res.pct, c: coins, it: items, du: -du, dp: defPay, rv: 0 });
+    if (osveta) { const r0 = (A.rp || []).find(r => !r.a && r.id === vid && !r.rv); if (r0) r0.rv = 1; }
+    const lvUp = addXp(att, xp);
+    return { ok: true, res, coins, items, du, xp, lvUp, defPay };
+  }
+  // 🏴‍☠️ gusarsko gnijezdo: vježba protiv izmišljene tvrđave (plijen su samo novčići i nitko ništa ne gubi)
+  function npcBase(l, rnd) {
+    l = Math.max(1, Math.min(5, l)); rnd = rnd || Math.random;
+    const n = 10, x0 = ISLE.x, y0 = ISLE.y, cx = x0 + 4, cy = y0 + 4, o = [], used = new Set([`${cx},${cy}`, `${cx + 1},${cy}`, `${cx},${cy + 1}`, `${cx + 1},${cy + 1}`]);
+    const put1 = (k, x, y, lv) => { const key = `${x},${y}`; if (used.has(key) || x < x0 || y < y0 || x >= x0 + n || y >= y0 + n) return false; used.add(key); o.push([k, x, y, lv]); return true; };
+    // zidine u prsten oko tvrđave
+    const ring = []; for (let x = cx - 1; x <= cx + 2; x++) ring.push([x, cy - 1], [x, cy + 2]); for (let y = cy; y <= cy + 1; y++) ring.push([cx - 1, y], [cx + 2, y]);
+    ring.slice(0, DEF.zid.max[l]).forEach(([x, y]) => put1('zid', x, y, Math.max(1, l - (rnd() < 0.5 ? 1 : 0))));
+    for (const k of ['kula', 'top', 'katapult', 'ulje', 'zamka']) {
+      let m = Math.max(0, DEF[k].max[l] - (rnd() < 0.4 ? 1 : 0));
+      for (let g = 0; m > 0 && g < 60; g++) if (put1(k, x0 + 1 + Math.floor(rnd() * (n - 2)), y0 + 1 + Math.floor(rnd() * (n - 2)), Math.max(1, l - (rnd() < 0.6 ? 1 : 0)))) m--;
+    }
+    const tr = {}; let sp = Math.round(TVR[l].cap * 0.4);
+    const pool = Object.keys(TROOPS).filter(k => TROOPS[k].vl <= l && TROOPS[k].sp <= 4);
+    for (let g = 0; sp > 0 && g < 40; g++) { const k = pool[Math.floor(rnd() * pool.length)]; if (TROOPS[k].sp > sp) continue; tr[k] = (tr[k] || 0) + 1; sp -= TROOPS[k].sp; }
+    return { l, p: [cx, cy], o, tr, u: 0 };
+  }
+  const npcCoins = (l, pct) => Math.round((150 + 180 * l) * pct / 100);
+  /** napad na gusare (vb = baza iz npcBase) */
+  function attackNpc(att, vb, now, day, rnd) {
+    vbTick(att, now);
+    if (!att.vb) return { err: 'Prvo izgradi tvrđavu na Školjiću.' };
+    if (!armyCount(att.vb)) return { err: 'Nemaš vojske. Obuči vojnike u tvrđavi.' };
+    const D = vbDay(att.vb, day);
+    if (D.g >= VB.gusari) return { err: `Gusare možeš napasti ${VB.gusari} puta na dan. Dođi sutra!` };
+    const res = battle(Object.assign({}, att.vb.tr), vb, rnd);
+    const coins = npcCoins(vb.l, res.pct);
+    att.c += coins; att.vb.tr = res.back; D.g++;
+    const xp = 2 + 3 * res.z;
+    vbRp(att.vb, { t: now, a: 1, npc: 1, n: 'Gusarsko gnijezdo', z: res.z, pct: res.pct, c: coins, it: {}, lost: res.lost, du: 0 });
+    return { ok: true, res, coins, items: {}, du: 0, xp, lvUp: addXp(att, xp) };
+  }
+  /** dio baze koji vide drugi (bez vojske po vrstama, samo veličina posade) */
+  const vbPublic = vb => vb ? { l: vb.l, p: vb.p, o: vb.o || [], u: vb.u || 0, sh: vb.sh || 0, n: armyCount(vb) } : null;
   const QMAX = 3;
   const LV_MAX = 30;
   const START = { c: 150, plots: 6, trees: 2, pens: 2, cap: 160 }; // v2.25.6: početno spremište 160 (prije 100)
@@ -420,6 +634,12 @@
   const upsOf = f => f.ups || [];
   /** što nadogradnja k ('b:<radionica>', 's' skladište, 'z' zid) traži za sljedeću razinu → { l, c, m (min), lock?, max? } */
   function upInfo(f, k) {
+    if (k === 'v') { // 🏯 tvrđava (v2.40): razine 1–5, svaka traži razinu igrača
+      if (!f.vb) return null;
+      const l = f.vb.l + 1;
+      if (l > TVR.length - 1) return { l: f.vb.l, max: true };
+      return { l, c: TVR[l].c, m: TV_UPTIME[l], lock: f.lv < TVR[l].lv ? `razina ${TVR[l].lv}` : null };
+    }
     if (k === 's' || UPS_PLAIN[k]) {
       const T = { s: SKL, z: ZID, n: BUNAR, l: LUKA }[k], cur = f[k === 's' ? 'skl' : UPS_PLAIN[k][1]] || 0, l = cur + 1, need = k === 's' ? UP.skl : UP[UPS_PLAIN[k][2]];
       if (l > UP.max) return { l: cur, max: true };
@@ -437,13 +657,14 @@
     f.ups = f.ups.filter(u => {
       if (now < u.e) return true;
       if (u.k === 's') { f.cap += SKL[u.l].cap - SKL[u.l - 1].cap; f.skl = u.l; }
+      else if (u.k === 'v') { if (f.vb) f.vb.l = u.l; }
       else if (UPS_PLAIN[u.k]) f[UPS_PLAIN[u.k][1]] = u.l;
       else { const b = f.bld[u.k.slice(2)]; if (b) b.l = u.l; }
       (f.upd || (f.upd = [])).push({ k: u.k, l: u.l, t: u.e }); if (f.upd.length > 5) f.upd.shift();
       return false;
     });
   }
-  const upName = k => k === 's' ? 'Skladište' : k === 'z' ? 'Obrambeni zid' : k === 'n' ? 'Cisterna' : k === 'l' ? 'Lučica' : (BUILDINGS[k.slice(2)] || { n: '' }).n;
+  const upName = k => k === 'v' ? 'Tvrđava' : k === 's' ? 'Skladište' : k === 'z' ? 'Obrambeni zid' : k === 'n' ? 'Cisterna' : k === 'l' ? 'Lučica' : (BUILDINGS[k.slice(2)] || { n: '' }).n;
   const WATER = 0.25;        // susjed zalije: usjev raste 25 % brže
   const HELP_DAY = 5;        // koliko polja jedan susjed smije zaliti jednom imanju na dan
   const HELP_PAY = { c: 3, xp: 1 }; // nagrada susjedu za svako zalijevanje
@@ -572,7 +793,7 @@
   }
 
   // ---------- karta ----------
-  const SIZE = { p: [1, 1], t: [1, 1], a: [1, 1], d: [1, 1], b: [2, 2], h: [2, 2], s: [2, 2] };
+  const SIZE = { p: [1, 1], t: [1, 1], a: [1, 1], d: [1, 1], b: [2, 2], h: [2, 2], s: [2, 2], v: [2, 2], o: [1, 1] };
   // svi zauzeti komadi: [{ w (vrsta), i, x, y, sw, sh }]
   function objects(f) {
     const P = f.pos, out = [];
@@ -583,6 +804,7 @@
     for (const k in P.b) out.push({ w: 'b', i: k, x: P.b[k][0], y: P.b[k][1], sw: 2, sh: 2 });
     if (P.h) out.push({ w: 'h', i: 0, x: P.h[0], y: P.h[1], sw: 2, sh: 2 });
     if (P.s) out.push({ w: 's', i: 0, x: P.s[0], y: P.s[1], sw: 2, sh: 2 }); // v2.32 skladište
+    if (f.vb && f.vb.p) { out.push({ w: 'v', i: 0, x: f.vb.p[0], y: f.vb.p[1], sw: 2, sh: 2 }); (f.vb.o || []).forEach((q, i) => out.push({ w: 'o', i, k: q[0], x: q[1], y: q[2], sw: 1, sh: 1 })); } // v2.40 tvrđava i obrane
     return out;
   }
   // je li pravokutnik slobodan (ign = komad koji se premješta)
@@ -667,6 +889,7 @@
     hailTick(f, now, rnd);
     upTick(f, now);
     selTick(f, now);
+    vbTick(f, now);
   }
   // 🧊 tuča: svaka tuča koja je počela nakon zadnje provjere (f.hz) jednom pogodi imanje
   function hailTick(f, now, rnd) {
@@ -779,10 +1002,13 @@
         const w = a.what, sz = SIZE[w];
         if (!sz) return { err: 'Krivo.' };
         const i = w === 'b' ? String(a.i) : Math.floor(+a.i);
-        const cur = w === 'h' ? f.pos.h : w === 's' ? f.pos.s : w === 'b' ? f.pos.b[i] : w === 'd' ? f.pos.d[i] : f.pos[w][i];
+        const cur = w === 'h' ? f.pos.h : w === 's' ? f.pos.s : w === 'b' ? f.pos.b[i] : w === 'd' ? f.pos.d[i] : w === 'v' ? f.vb && f.vb.p : w === 'o' ? f.vb && f.vb.o && f.vb.o[i] : f.pos[w][i];
         if (!cur) return { err: 'Toga više nema.' };
-        if (!fits(f, a.x, a.y, sz[0], sz[1], { w, i: w === 'h' || w === 's' ? 0 : i })) return { err: 'Tu nema mjesta.' };
+        if (!fits(f, a.x, a.y, sz[0], sz[1], { w, i: w === 'h' || w === 's' || w === 'v' ? 0 : i })) return { err: 'Tu nema mjesta.' };
+        if ((w === 'v' || w === 'o') && !onIsleRect(a.x, a.y, sz[0], sz[1])) return { err: 'Tvrđava i obrane stoje samo na Školjiću.' };
         if (w === 'h') f.pos.h = [a.x, a.y];
+        else if (w === 'v') f.vb.p = [a.x, a.y];
+        else if (w === 'o') { cur[1] = a.x; cur[2] = a.y; }
         else if (w === 's') f.pos.s = [a.x, a.y];
         else if (w === 'b') f.pos.b[i] = [a.x, a.y];
         else if (w === 'd') { cur[1] = a.x; cur[2] = a.y; }
@@ -834,6 +1060,69 @@
         if (f.c < cost) return { err: 'Nemaš dovoljno novčića.' };
         f.c -= cost; f.i2 = n ? n + ISLE.step : ISLE.start;
         return done(n ? `🏝️ Školjić je proširen na ${f.i2} × ${f.i2}!` : '🏝️ Školjić je tvoj! Preko mosta imaš novu zemlju za polja, stabla i zgrade.');
+      }
+      // ---------- ⚔️ tvrđava i vojska (v2.40) ----------
+      case 'tvrdava': {
+        if (f.vb) return { err: 'Tvrđavu već imaš.' };
+        if (!f.i2) return { err: 'Tvrđava se gradi na Školjiću: prvo kupi otok.' };
+        if (L < TVR[1].lv) return { err: `Tvrđava se otključava na razini ${TVR[1].lv}.` };
+        if (!fits(f, a.x, a.y, 2, 2) || !onIsleRect(a.x, a.y, 2, 2)) return { err: 'Tvrđava treba 2 × 2 slobodne zemlje na Školjiću.' };
+        if (f.c < TVR[1].c) return { err: `Za tvrđavu treba ${TVR[1].c} 🪙.` };
+        f.c -= TVR[1].c;
+        f.vb = { l: 1, p: [a.x, a.y], o: [], tr: {}, q: [], u: 0, sh: now + VB.shieldNew, rp: [] };
+        xp += 20;
+        return done('🏯 Tvrđava je izgrađena! Obuči vojnike i postavi obrane. Prva 24 sata te štiti štit 🛡.');
+      }
+      case 'obrana': {
+        const D = DEF[a.k], vb = f.vb;
+        if (!D) return { err: 'Nepoznato.' };
+        if (!vb) return { err: 'Prvo izgradi tvrđavu.' };
+        if (vb.l < D.vl) return { err: `${D.n}: treba tvrđava razine ${D.vl}.` };
+        if (defCount(vb, a.k) >= D.max[vb.l]) return { err: `Imaš najviše (${D.max[vb.l]}) za ovu razinu tvrđave.` };
+        if (!fits(f, a.x, a.y, 1, 1) || !onIsleRect(a.x, a.y, 1, 1)) return { err: 'Obrane stoje samo na slobodnoj zemlji Školjića.' };
+        if (f.c < D.c) return { err: 'Nemaš dovoljno novčića.' };
+        f.c -= D.c; vb.o.push([a.k, a.x, a.y, 1]); xp += Math.max(1, Math.round(D.c / 200));
+        return done();
+      }
+      case 'obranaUp': {
+        const vb = f.vb, o = vb && vb.o && vb.o[Math.floor(+a.i)];
+        if (!o) return { err: 'Toga više nema.' };
+        const D = DEF[o[0]], l = o[3] || 1;
+        if (l >= 5) return { err: `${D.n} je već na najvišoj razini.` };
+        if (l >= vb.l) return { err: `Za razinu ${l + 1} treba tvrđava razine ${l + 1}.` };
+        const c = defUpCost(o[0], l);
+        if (f.c < c) return { err: `Za to treba ${c} 🪙.` };
+        f.c -= c; o[3] = l + 1; xp += Math.max(1, Math.round(c / 200));
+        return done(`⬆️ ${D.e} ${D.n} je sad na razini ${l + 1}.`);
+      }
+      case 'vojnik': {
+        const T = TROOPS[a.k], vb = f.vb;
+        if (!T) return { err: 'Nepoznato.' };
+        if (!vb) return { err: 'Prvo izgradi tvrđavu.' };
+        if (vb.l < T.vl) return { err: `${T.n}: treba tvrđava razine ${T.vl}.` };
+        vbTick(f, now);
+        let n = Math.max(1, Math.min(20, Math.floor(+a.n) || 1)), done0 = 0;
+        const cap = TVR[vb.l].cap;
+        for (; done0 < n; done0++) {
+          if (armySpace(vb) + queueSpace(vb) + T.sp > cap) break;
+          if (vb.q.length >= TVR[vb.l].q) break;
+          if (f.c < T.c || !has(f, T.f)) break;
+          f.c -= T.c; take(f, T.f);
+          const last = vb.q.length ? vb.q[vb.q.length - 1].e : now;
+          vb.q.push({ k: a.k, e: Math.max(now, last) + Math.round(T.m * MIN) });
+        }
+        if (!done0) return { err: armySpace(vb) + queueSpace(vb) + T.sp > cap ? 'Vojska je puna (nadogradi tvrđavu za više mjesta).' : vb.q.length >= TVR[vb.l].q ? 'Red za obuku je pun.' : `Za vojnika treba ${T.c} 🪙 + ${fmtNeed(T.f)}.` };
+        return done(done0 < n ? `Na obuku je otišlo ${done0} (za više nema mjesta, hrane ili novčića).` : null);
+      }
+      case 'vojnikX': {
+        // otkaži zadnjeg vojnika u redu: hrana i novčići se vraćaju
+        const vb = f.vb;
+        if (!vb || !vb.q || !vb.q.length) return { err: 'Nitko se ne obučava.' };
+        vbTick(f, now);
+        if (!vb.q.length) return { err: 'Svi su već obučeni.' };
+        const j = vb.q.pop(), T = TROOPS[j.k];
+        f.c += T.c; for (const it in T.f) put(f, it, T.f[it]);
+        return done(`Otkazano: ${T.e} ${T.n}.`);
       }
       case 'expand': {
         if (f.land >= LAND.max) return { err: 'Zemlja je najveća moguća.' };
@@ -916,6 +1205,7 @@
       case 'remove': {
         // makni stablo, životinju, ukras ili prazno polje (bez povrata novca)
         const w = a.what, i = Math.floor(+a.i);
+        if (w === 'o') { if (!f.vb || !f.vb.o || !f.vb.o[i]) return { err: 'Toga više nema.' }; f.vb.o.splice(i, 1); return done(); }
         const arr = w === 't' ? f.trees : w === 'a' ? f.pens : w === 'p' ? f.plots : w === 'd' ? f.pos.d : null;
         if (!arr || !arr[i]) return { err: 'Toga više nema.' };
         if (w === 'p' && arr[i].c) return { err: 'Prvo poberi ili iskopaj usjev.' };
@@ -1031,9 +1321,9 @@
       case 'up': {
         // 👷 nadogradnja (ili gradnja skladišta): k = 'b:<radionica>' | 's' | 'z'
         const k = String(a.k || '');
-        if (!(k === 's' || UPS_PLAIN[k] || (k.startsWith('b:') && BUILDINGS[k.slice(2)]))) return { err: 'Krivo.' };
+        if (!(k === 's' || k === 'v' || UPS_PLAIN[k] || (k.startsWith('b:') && BUILDINGS[k.slice(2)]))) return { err: 'Krivo.' };
         const U = upInfo(f, k);
-        if (!U) return { err: 'Prvo izgradi radionicu.' };
+        if (!U) return { err: k === 'v' ? 'Prvo izgradi tvrđavu.' : 'Prvo izgradi radionicu.' };
         if (U.max) return { err: `${upName(k)} je već na najvišoj razini.` };
         if (U.lock) return { err: U.lock === 'veća kuća' ? `Za razinu ${U.l} treba veća kuća (nadogradi kuću).` : `${upName(k)} se otključava na ${U.lock}.` };
         const ups = upsOf(f);
@@ -1380,6 +1670,8 @@
     if (L === UP.luk) open.push({ e: '⚓', n: 'Lučica', s: 'nadogradnja kod majstora: više mamaca za pecanje' });
     if (L === ISLE.lv) open.push({ e: '🏝️', n: 'Otok Školjić', s: 'nova zemlja preko mosta, u 🛒 Gradi → Zemlja' });
     for (let n = ISLE.start; n < ISLE.max; n += ISLE.step) if (isleLv(n) === L) open.push({ e: '🏝️', n: `Školjić ${n + ISLE.step} × ${n + ISLE.step}`, s: 'u 🛒 Gradi → Zemlja' });
+    if (L === VB.lv) open.push({ e: '🏯', n: 'Tvrđava na Školjiću', s: 'vojska, obrane i napadi na tuđe tvrđave' });
+    TVR.forEach((T, l) => { if (T && l > 1 && T.lv === L) open.push({ e: '🏯', n: `Tvrđava razine ${l}`, s: 'nadogradnja kod majstora' }); });
     if (L % 5 === 0) reward.push({ e: '🟫', n: `${PLOT5} besplatnih polja`, s: 'postavi ih u 🛒 Gradi' });
     for (let n = LAND.start; n < LAND.max; n += LAND.step) if (landLv(n) === L) open.push({ e: '🗺️', n: `Proširenje zemlje na ${n + LAND.step} × ${n + LAND.step}`, s: 'u 🛒 Gradi → Zemlja' });
     return { reward, open };
@@ -1387,13 +1679,14 @@
 
   /** dio imanja koji vidi susjed */
   function publicView(f) {
-    return { lv: f.lv, xp: f.xp, hl: f.hl || 0, gcd: f.gcd || {}, zid: f.zid || 0, skl: f.skl || 0, bun: f.bun || 0, luk: f.luk || 0, ups: f.ups || [], plots: f.plots, trees: f.trees, pens: f.pens, land: f.land, i2: f.i2 || 0, sel: f.sel ? { n: Math.floor(f.sel.n), z: f.sel.z } : null, pos: f.pos, bld: Object.fromEntries(Object.keys(f.bld).map(k => [k, { l: f.bld[k].l, q: f.bld[k].q.map(j => ({ r: j.r, e: j.e })) }])) };
+    return { lv: f.lv, xp: f.xp, hl: f.hl || 0, gcd: f.gcd || {}, zid: f.zid || 0, skl: f.skl || 0, bun: f.bun || 0, luk: f.luk || 0, ups: f.ups || [], plots: f.plots, trees: f.trees, pens: f.pens, land: f.land, i2: f.i2 || 0, sel: f.sel ? { n: Math.floor(f.sel.n), z: f.sel.z } : null, pos: f.pos, vb: vbPublic(f.vb), bld: Object.fromEntries(Object.keys(f.bld).map(k => [k, { l: f.bld[k].l, q: f.bld[k].q.map(j => ({ r: j.r, e: j.e })) }])) };
   }
 
   const api = {
     NAME, feedFor, WEATHER, weatherAt, setWeather: k => { fixedW = k || null; }, GUARD_REST, guardReady, RAIN, HAIL, hailTick, GROW_RATE, FERT, fertCost, lvCoins, LEVEL_DUK_OLD, DAILY, WILD, RARITY, HUNT, wildTick, wildTier, wildCoins, FISH, FISHING, baitOf, TRADE, tradeOffer, tradeAnswer, tradeCancel, tradeClean, tradeTxt, tradeWhy, RAIDS, RAID, raid, ORDER_SLOTS, ordersOf, SPECIAL, makeSpecial, raidCheck, repairCost, HOUSE, houseOf, houseUp, capOf, ITEMS, CROPS, TREES, ANIMALS, BUILDINGS, RECIPES, DECOS, DECO_MAX, LAND, SIZE, landCost, landLv, ISLE, isleCost, isleLv, MARKET, mkCap, mkSat, priceMul, sellValue, SLOW, SELO, RANKS, TAX, LAWS, selOf, housing, prosperity, popWant, rankOf, happy, taxRate, selTick, supplyMax, orderBonus, BUNAR, LUKA, baitMax, lands, inLand, onIsle, PLOT5, freePlots, objects, fits, freeSpot, migrate, QMAX, LV_MAX, START, MAX, CAP_STEP, WATER, HELP_DAY, HELP_PAY, GIFT_RCV, BOX_MAX, ORDERS, LEVEL_DUK, MIN, H,
     xpAt, levelOf, cropMs, wiltMs, readyAt, plotState, treeReady, penReady, plotsMax, treesMax, pensMax, plotCost, treeSlotCost, penCost, capCost,
     invCount, has, fmtNeed, producible, newFarm, tick, act, bldJobs, helpLeft, waterable, water, gift, publicView, addXp, unlocksAt,
+    VB, TVR, TROOPS, DEF, defMul, defUpCost, TV_UPTIME, vbLv, onIsleRect, armySpace, queueSpace, armyCount, defCount, vbTick, vbDay, vbHits, vbStructs, posada, battle, vbCheck, lootMax, ugledDelta, attack, npcBase, npcCoins, attackNpc, vbPublic,
     B_SPEED, B_UPTIME, SKL, ZID, UP, upMax, bLv, bSpeed, qMaxOf, bUpCost, builders, upsOf, upInfo, upTick, upName,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

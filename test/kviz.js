@@ -177,8 +177,8 @@ const wrong = (q, k) => q.type === 'w' ? 't:krivo' + k : 'a:' + ((q.ans + k) % 4
     const isI = q => q.type !== 'w' && String(q.opts[0]).startsWith('#');
     const nW = pool.filter(q => q.type === 'w').length, nI = K.hasImgs(cat) ? pool.filter(isI).length : 0, nC = pool.length - nW - pool.filter(isI).length;
     const perC = K.KRUG - 3 - (nI ? 3 : 0);
-    const stiK = cat === 'sti' ? Math.min(...K.STI_KRUG.map(([o, c, w]) => Math.min(pool.filter(q => q.org === o && q.type !== 'w').length / c, w ? pool.filter(q => q.org === o && q.type === 'w').length / w : Infinity))) : Infinity;
-    const krugs = Math.floor(Math.min(stiK, nW / 3, nI ? nI / 3 : Infinity, cat === 'mix' ? Math.min(...KP.CATS.map(c => pool.filter(q => q.cat === c.id && q.type !== 'w' && !isI(q)).length)) : nC / perC));
+    const stiK = cat === 'sti' ? Math.min(...K.STI_KRUG.map(([o, c, w]) => Math.min(pool.filter(q => q.org === o && q.type !== 'w').length / c, pool.filter(q => q.org === o && q.type === 'w').length / (w + 0.5)))) : Infinity;
+    const krugs = Math.floor(Math.min(stiK, cat === 'sti' ? Infinity : nW / 3, nI ? nI / 3 : Infinity, cat === 'mix' ? Math.min(...KP.CATS.map(c => pool.filter(q => q.cat === c.id && q.type !== 'w' && !isI(q)).length)) : nC / perC));
     const seen = new Set();
     for (let k = 0; k < krugs; k++) {
       K.newKrug(r);
@@ -198,18 +198,21 @@ const wrong = (q, k) => q.type === 'w' ? 't:krivo' + k : 'a:' + ((q.ans + k) % 4
     for (const c of KP.CATS) if (c.id !== 'sti') assert(pics.filter(q => q.cat === c.id).length >= 12, 'slikovna pitanja: ' + c.id);
     for (const q of pics) assert(q.opts.every(o => S.has(o.slice(1))) && new Set(q.opts).size === 4, 'slike postoje: ' + q.text);
   }
-  { // Nastavi stihove: 8 domaćih, 2 teže istarske, 5 stranih; istarske označene kao teže
+  { // Nastavi stihove (prijedlog #44): samo domaće i strane, krug = 10 s ponuđenim + 5 na pisanje
     const r = K.newEndless('sti'); K.addPlayer(r, 'S');
     const org = new Map(KP.ALL.map(q => [q.id, q.org]));
-    for (let k = 0; k < 5; k++) {
+    for (let k = 0; k < 6; k++) {
       K.newKrug(r);
-      const n = o => r.qs.filter(q => org.get(q.id) === o).length;
-      assert.deepStrictEqual([r.qs.length, n('dom'), n('ist'), n('str')], [15, 8, 2, 5], 'sastav kruga stihova');
-      assert(r.qs.every(q => q.hard === (org.get(q.id) === 'ist')), 'istarske su teže');
+      const n = (o, w) => r.qs.filter(q => org.get(q.id) === o && (q.type === 'w') === w).length;
+      assert.deepStrictEqual([r.qs.length, r.qs.filter(q => q.type === 'w').length, n('dom', false), n('str', false)], [15, 5, 5, 5], 'sastav kruga stihova');
+      assert.strictEqual(n('dom', true) + n('str', true), 5);
+      assert(n('dom', true) >= 2 && n('str', true) >= 2, 'pisanje i domaće i strano');
     }
     const st = KP.ALL.filter(q => q.cat === 'sti');
-    for (const [t, o] of [['Lijepa naša domovino', 'dom'], ['Svake noći prije zore', 'dom'], ['Hello darkness', 'str'], ['Lasciatemi cantare', 'str'], ['Celebrate good times', 'str']]) assert.strictEqual(st.find(q => q.text.includes(t)).org, o, 'podrijetlo: ' + t);
-    assert(st.some(q => q.org === 'ist'), 'ima istarskih');
+    for (const [t, o] of [['Svake noći prije zore', 'dom'], ['Hello darkness', 'str'], ['Lasciatemi cantare', 'str'], ['Celebrate good times', 'str']]) assert.strictEqual(st.find(q => q.text.includes(t)).org, o, 'podrijetlo: ' + t);
+    assert(st.every(q => q.org === 'dom' || q.org === 'str'), 'samo dvije skupine');
+    assert(!st.some(q => /Cetinski|Picinić/.test(q.song.a)), 'bez Cetinskog i Gine');
+    assert(!st.some(q => /Himna|dječja|božićna|opera/i.test(q.song.a)), 'samo hitovi');
     // prijedlog #14: uz svaki stih piše pjesma i izvođač, a odgovor nikad ne dovršava naziv pjesme
     const words = t => K.norm(t).split(/[^a-z0-9]+/).filter(Boolean);
     for (const q of st) {

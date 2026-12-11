@@ -598,7 +598,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   const T = 1e12, f = F.newFarm(T); f.inv = { mrkva: 300, kukuruz: 10 }; const c0 = f.c;
   assert(F.act(f, { type: 'sell', it: 'mrkva', n: 1 }, T).ok); assert.strictEqual(f.c, c0 + F.ITEMS.mrkva.p, 'prvi komad puna cijena');
   F.act(f, { type: 'sell', it: 'mrkva', n: 200 }, T); assert(Math.abs(F.priceMul(f, 'mrkva', T) - F.MARKET.min) < 1e-9, 'zasićeno');
-  assert(f.c - c0 < 201 * F.ITEMS.mrkva.p * 0.5, 'mrkva se ne isplati u nedogled');
+  assert(f.c - c0 < 201 * F.ITEMS.mrkva.p * 0.8, 'mrkva se ne isplati u nedogled'); assert(F.MARKET.min >= 0.5, 'v2.38: blaži pad');
   assert.strictEqual(F.priceMul(f, 'kukuruz', T), 1, 'druga namirnica puna cijena');
   assert(F.priceMul(f, 'mrkva', T + 6 * F.H) > F.priceMul(f, 'mrkva', T + 4 * F.H), 'oporavlja se');
   assert.strictEqual(F.priceMul(f, 'mrkva', T + 30 * F.H), 1, 'nakon dovoljno vremena opet puna');

@@ -600,10 +600,26 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   F.act(f, { type: 'sell', it: 'mrkva', n: 200 }, T); assert(Math.abs(F.priceMul(f, 'mrkva', T) - F.MARKET.min) < 1e-9, 'zasićeno');
   assert(f.c - c0 < 201 * F.ITEMS.mrkva.p * 0.8, 'mrkva se ne isplati u nedogled'); assert(F.MARKET.min >= 0.5, 'v2.38: blaži pad');
   assert.strictEqual(F.priceMul(f, 'kukuruz', T), 1, 'druga namirnica puna cijena');
-  assert(F.priceMul(f, 'mrkva', T + 6 * F.H) > F.priceMul(f, 'mrkva', T + 4 * F.H), 'oporavlja se');
+  assert(F.priceMul(f, 'mrkva', T + 40 * F.MIN) > F.priceMul(f, 'mrkva', T + 20 * F.MIN), 'oporavlja se');
+  assert.strictEqual(F.priceMul(f, 'mrkva', T + 61 * F.MIN), 1, 'v2.44: mrkva se oporavi za 1 h');
   assert.strictEqual(F.priceMul(f, 'mrkva', T + 30 * F.H), 1, 'nakon dovoljno vremena opet puna');
   const c1 = f.c; F.act(f, { type: 'sell', it: 'kukuruz', n: 2 }, T + 30 * F.H); assert.strictEqual(f.c, c1 + F.sellValue({ mk: {} }, 'kukuruz', 2, T)); assert(!f.mk.mrkva, 'staro se pobriše');
   console.log('stancija: tržnica se zasiti i oporavi ok');
+}
+{ // v2.44 (Ivan): jedna berba svih polja uvijek po punoj cijeni, pada tek višak
+  const T = 1e12, f = F.newFarm(T); for (let i = 0; i < 54; i++) f.plots.push({}); // 60 polja
+  const y = F.CROPS.dinja.y * 60; f.inv = { dinja: 3 * y }; const c0 = f.c;
+  assert.strictEqual(F.mkFullLeft(f, 'dinja', T), y);
+  assert(F.act(f, { type: 'sell', it: 'dinja', n: y }, T).ok); assert.strictEqual(f.c - c0, y * F.ITEMS.dinja.p, 'cijela berba puna cijena');
+  assert.strictEqual(F.priceMul(f, 'dinja', T + F.CROPS.dinja.m * F.MIN), 1, 'do sljedeće berbe opet puna');
+  const c1 = f.c; F.act(f, { type: 'sell', it: 'dinja', n: 2 * y }, T + F.CROPS.dinja.m * F.MIN);
+  const got = f.c - c1, full = 2 * y * F.ITEMS.dinja.p; assert(got < full * 0.9 && got > full * 0.7, 'višak (zaliha) jeftiniji: ' + got / full);
+  // stabla: berba svih stabala iste vrste puna cijena
+  const g = F.newFarm(T); g.trees = [{ k: 'jabuka', t: 0 }, { k: 'jabuka', t: 0 }, null]; g.inv = { jabuke: 10 };
+  assert.strictEqual(F.mkFullLeft(g, 'jabuke', T), 2 * F.TREES.jabuka.y);
+  // stvari bez izvora (ribe, radionice) kao prije
+  assert.strictEqual(F.mkFullLeft(g, 'vino', T), 0); assert.strictEqual(F.priceMul(g, 'vino', T), 1);
+  console.log('stancija: v2.44 puna berba po punoj cijeni ok');
 }
 { // v2.40 (Ivan): vojna baza na Školjiću – tvrđava, vojnici, obrane, bitka, plijen, štit, gusari
   const t = 1e12, I = F.ISLE, day = '2026-12-11';

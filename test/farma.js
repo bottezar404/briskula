@@ -630,14 +630,33 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   assert(F.act(a, { type: 'obranaUp', i: 0 }, t).ok); assert.strictEqual(a.vb.o[0][3], 2);
   assert(F.act(a, { type: 'remove', what: 'o', i: 1 }, t).ok); assert.strictEqual(a.vb.o.length, 1);
   // vojnici: novčići + hrana s imanja, red, mjesto u vojsci
+  // svaka vrsta vojnika ima svoju zgradu (vojarnu) na Školjiću
+  assert(/Kasarn/.test(F.act(a, { type: 'vojnik', k: 'seljak', n: 1 }, t).err), 'bez kasarne nema seljaka');
+  assert(F.act(a, { type: 'vojarna', k: 'seljak', x: 3, y: 9 }, t).err, 'vojarna ne na glavnom otoku');
+  const vc = a.c; assert(F.act(a, { type: 'vojarna', k: 'seljak', x: I.x + 6, y: I.y + 1 }, t).ok); assert.strictEqual(a.c, vc - F.VOJARNE.seljak.c);
+  assert(F.act(a, { type: 'vojarna', k: 'seljak', x: I.x + 6, y: I.y + 4 }, t).err, 'jedna kasarna');
+  assert(F.objects(a).some(o => o.w === 'k' && o.i === 'seljak'), 'kasarna je na karti');
+  assert(F.act(a, { type: 'vojarna', k: 'uskok', x: I.x + 6, y: I.y + 4 }, t).ok);
+  assert(F.act(a, { type: 'move', what: 'k', i: 'uskok', x: 2, y: 2 }, t).err, 'vojarna se ne seli na glavni otok');
   assert(/krumpir|🥔/.test(F.act(a, { type: 'vojnik', k: 'seljak', n: 1 }, t).err), 'bez hrane nema vojnika');
   a.inv.krumpir = 100; a.inv.kukuruz = 100; a.inv.kruh = 40; a.cap = 1000;
   assert(/razine 3/.test(F.act(a, { type: 'vojnik', k: 'konjanik' }, t).err));
-  assert(F.act(a, { type: 'vojnik', k: 'seljak', n: 5 }, t).ok); assert.strictEqual(a.inv.krumpir, 90); assert.strictEqual(a.vb.q.length, 5);
-  assert(F.act(a, { type: 'vojnikX' }, t).ok); assert.strictEqual(a.inv.krumpir, 92, 'otkazivanje vraća hranu');
+  assert(F.act(a, { type: 'vojnik', k: 'seljak', n: 5 }, t).ok); assert.strictEqual(a.inv.krumpir, 90); assert.strictEqual(a.vb.b.seljak.q.length, 5);
+  assert(F.act(a, { type: 'vojnikX', k: 'seljak' }, t).ok); assert.strictEqual(a.inv.krumpir, 92, 'otkazivanje vraća hranu');
   assert(F.act(a, { type: 'vojnik', k: 'uskok', n: 20 }, t).ok);
   assert(F.armySpace(a.vb) + F.queueSpace(a.vb) <= F.TVR[2].cap, 'ne preko kapaciteta');
-  F.tick(a, t + 2 * F.H); assert(!a.vb.q.length && a.vb.tr.seljak === 4 && a.vb.tr.uskok > 0, 'obučeni ulaze u vojsku');
+  assert(a.vb.b.uskok.q.length <= F.vojQMax(a.vb), 'red vojarne ograničen');
+  F.tick(a, t + 2 * F.H); assert(!a.vb.b.seljak.q.length && !a.vb.b.uskok.q.length && a.vb.tr.seljak === 4 && a.vb.tr.uskok > 0, 'obučeni ulaze u vojsku');
+  // zidine: zatvoreni krug štiti ono unutra, otvoren ne štiti ništa
+  { const vb = { l: 2, p: [I.x + 5, I.y + 5], o: [], tr: {} };
+    assert.strictEqual(F.vbClosedCount(vb).n, 0);
+    for (let x = I.x + 4; x <= I.x + 7; x++) for (let y = I.y + 4; y <= I.y + 7; y++) if (x === I.x + 4 || x === I.x + 7 || y === I.y + 4 || y === I.y + 7) vb.o.push(['zid', x, y, 1]);
+    const cl = F.vbClosed(vb); assert(cl.has((I.x + 5) + ',' + (I.y + 5)) && cl.has((I.x + 6) + ',' + (I.y + 6)), 'tvrđava unutar zidina');
+    assert(!cl.has((I.x + 4) + ',' + (I.y + 4)) && !cl.has((I.x + 1) + ',' + (I.y + 1)));
+    const open = JSON.parse(JSON.stringify(vb)); open.o.splice(1, 1); assert.strictEqual(F.vbClosed(open).size, 0, 'rupa u zidu = ništa zatvoreno');
+    const rc = F.battle({ seljak: 6 }, vb, () => 0.5), ro = F.battle({ seljak: 6 }, open, () => 0.5);
+    assert(rc.pct <= ro.pct, 'zatvorene zidine usporavaju pješake: ' + rc.pct + ' / ' + ro.pct);
+    const rs = F.battle({ strijelac: 6 }, vb, () => 0.5); assert(rs.pct > 0, 'strijelci gađaju preko zidina'); }
   // bitka: čista funkcija, slabija baza pada, jaka izdrži; zamke se ne broje
   const weak = F.npcBase(1, () => 0.3); weak.o = weak.o.filter(o => o[0] === 'zid'); weak.tr = {};
   const r1 = F.battle({ uskok: 15, seljak: 5 }, weak, () => 0.5);

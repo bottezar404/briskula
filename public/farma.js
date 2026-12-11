@@ -621,9 +621,9 @@
   const vbPublic = vb => vb ? { l: vb.l, p: vb.p, o: vb.o || [], b: Object.fromEntries(Object.keys(vb.b || {}).map(k => [k, { p: vb.b[k].p }])), u: vb.u || 0, sh: vb.sh || 0, n: armyCount(vb) } : null;
   const QMAX = 3;
   const LV_MAX = 30;
-  const START = { c: 150, plots: 6, trees: 2, pens: 2, cap: 160 }; // v2.25.6: početno spremište 160 (prije 100)
-  const MAX = { plots: 86, trees: 24, pens: 30, capLv: 20 }; // v2.33: +5 polja svakih 5 razina (prije 56)
-  const CAP_STEP = 40;
+  const START = { c: 150, plots: 6, trees: 2, pens: 2, cap: 200 }; // v2.43.1 (prijedlog #46): početno spremište 200 (prije 160, još prije 100)
+  const MAX = { plots: 86, trees: 24, pens: 30, capLv: 40 }; // v2.43.1: 40 proširenja (prije 20) // v2.33: +5 polja svakih 5 razina (prije 56)
+  const CAP_STEP = 60; // v2.43.1: +60 po proširenju (prije 40)
   // ---------- kuća: nadogradnja za novčiće Stancije (prijedlog #37; od v2.24 ne za dukate) ----------
   // luck = šansa za duplu berbu / plodove / proizvod; find = šansa za vrećicu novčića; cap = dodatna mjesta u spremištu
   const HOUSE = [
@@ -635,6 +635,9 @@
   const houseOf = f => HOUSE[Math.min(HOUSE.length - 1, f.hl || 0)];
   const capOf = (lv, hl, skl) => START.cap + lv * CAP_STEP + HOUSE[Math.min(HOUSE.length - 1, hl || 0)].cap + (skl ? SKL[skl].cap : 0); // v2.21: veće spremište (prije 60 + 30 po proširenju)
   /** nadogradnja kuće za novčiće; vraća { err } ili { ok, msg } */
+  /** ime imanja: bez kontrolnih znakova i < >, razmaci stisnuti, najviše NAME_MAX znakova */
+  const NAME_MAX = 24;
+  const farmName = s => Array.from(String(s == null ? '' : s).replace(/[\u0000-\u001f\u007f-\u009f<>]/g, '').replace(/\s+/g, ' ').trim()).slice(0, NAME_MAX).join('').trim();
   function houseUp(f) {
     const nx = HOUSE[(f.hl || 0) + 1];
     if (!nx) return { err: 'Kuća je već najveća.' };
@@ -650,7 +653,9 @@
   // Obrambeni zid (razine 1–5): sam otjera dio nepodopština susjeda, uvijek, bez odmora.
   const B_SPEED = [1, 1, 0.85, 0.72, 0.6, 0.5];          // po razini radionice: koliki dio vremena treba
   const B_UPTIME = [0, 0, 5, 20, 60, 120];               // minute nadogradnje na tu razinu
-  const SKL = [{ cap: 0 }, { cap: 80, c: 600, m: 2 }, { cap: 180, c: 1500, m: 10 }, { cap: 320, c: 3000, m: 30 }, { cap: 500, c: 5500, m: 60 }, { cap: 750, c: 9000, m: 120 }];
+  // v2.43.1 (prijedlog #46): skladište daje puno više mjesta i ima razine 6–8 (traže kaštel i razinu igrača lv)
+  const SKL = [{ cap: 0 }, { cap: 120, c: 600, m: 2 }, { cap: 280, c: 1500, m: 10 }, { cap: 500, c: 3000, m: 30 }, { cap: 800, c: 5500, m: 60 }, { cap: 1200, c: 9000, m: 120 },
+    { cap: 1700, c: 14000, m: 180, lv: 15 }, { cap: 2300, c: 20000, m: 240, lv: 18 }, { cap: 3000, c: 28000, m: 300, lv: 21 }];
   const ZID = [{ b: 0 }, { b: 0.08, c: 300, m: 2 }, { b: 0.16, c: 900, m: 10 }, { b: 0.24, c: 2000, m: 30 }, { b: 0.32, c: 4000, m: 60 }, { b: 0.4, c: 7000, m: 120 }];
   const UP = { max: 5, skl: 4, zid: 5, bun: 6, luk: 7, mj: { lv: 10, c: 3000 } }; // od koje razine igrača: skladište, zid, bunar, lučica, drugi majstor
   // v2.33 (prijedlog #43): 💧 cisterna (usjevi posađeni poslije rastu brže) i ⚓ lučica (više mamaca, brže se obnavljaju)
@@ -683,9 +688,11 @@
       return { l, c: TVR[l].c, m: TV_UPTIME[l], lock: f.lv < TVR[l].lv ? `razina ${TVR[l].lv}` : null };
     }
     if (k === 's' || UPS_PLAIN[k]) {
-      const T = { s: SKL, z: ZID, n: BUNAR, l: LUKA }[k], cur = f[k === 's' ? 'skl' : UPS_PLAIN[k][1]] || 0, l = cur + 1, need = k === 's' ? UP.skl : UP[UPS_PLAIN[k][2]];
-      if (l > UP.max) return { l: cur, max: true };
-      return { l, c: T[l].c, m: T[l].m, lock: f.lv < need ? `razina ${need}` : l > upMax(f) ? 'veća kuća' : null };
+      const T = { s: SKL, z: ZID, n: BUNAR, l: LUKA }[k], cur = f[k === 's' ? 'skl' : UPS_PLAIN[k][1]] || 0, l = cur + 1;
+      let need = k === 's' ? UP.skl : UP[UPS_PLAIN[k][2]];
+      if (l > (k === 's' ? SKL.length - 1 : UP.max)) return { l: cur, max: true };
+      if (l > UP.max) need = Math.max(need, T[l].lv || 0); // skladište 6–8: treba kaštel i višu razinu igrača
+      return { l, c: T[l].c, m: T[l].m, lock: f.lv < need ? `razina ${need}` : Math.min(l, UP.max) > upMax(f) ? 'veća kuća' : null };
     }
     const bk = k.slice(2), b = f.bld[bk];
     if (!b || !BUILDINGS[bk]) return null;
@@ -1378,6 +1385,12 @@
         r.fish = h.k; r.l = h.l; return r;
       }
       case 'house': { const r = houseUp(f); return r.err ? r : done(r.msg); }
+      case 'name': { // v2.44 (Ivan): svoje ime imanja, kao da osnuješ selo ili grad
+        const n = farmName(a.n);
+        if (n === (f.nm || '')) return { err: 'Imanje se već tako zove.' };
+        if (n) f.nm = n; else delete f.nm;
+        return done(n ? `🏷️ Imanje se sad zove ${n}!` : `🏷️ Imanje se opet zove ${NAME}.`);
+      }
       case 'orderSlot': {
         const S = ORDER_SLOTS[f.os || 0];
         if (!S) return { err: 'Imaš sva mjesta za narudžbe.' };
@@ -1747,11 +1760,11 @@
 
   /** dio imanja koji vidi susjed */
   function publicView(f) {
-    return { lv: f.lv, xp: f.xp, hl: f.hl || 0, gcd: f.gcd || {}, zid: f.zid || 0, skl: f.skl || 0, bun: f.bun || 0, luk: f.luk || 0, ups: f.ups || [], plots: f.plots, trees: f.trees, pens: f.pens, land: f.land, i2: f.i2 || 0, sel: f.sel ? { n: Math.floor(f.sel.n), z: f.sel.z } : null, pos: f.pos, vb: vbPublic(f.vb), bld: Object.fromEntries(Object.keys(f.bld).map(k => [k, { l: f.bld[k].l, q: f.bld[k].q.map(j => ({ r: j.r, e: j.e })) }])) };
+    return { nm: f.nm || '', lv: f.lv, xp: f.xp, hl: f.hl || 0, gcd: f.gcd || {}, zid: f.zid || 0, skl: f.skl || 0, bun: f.bun || 0, luk: f.luk || 0, ups: f.ups || [], plots: f.plots, trees: f.trees, pens: f.pens, land: f.land, i2: f.i2 || 0, sel: f.sel ? { n: Math.floor(f.sel.n), z: f.sel.z } : null, pos: f.pos, vb: vbPublic(f.vb), bld: Object.fromEntries(Object.keys(f.bld).map(k => [k, { l: f.bld[k].l, q: f.bld[k].q.map(j => ({ r: j.r, e: j.e })) }])) };
   }
 
   const api = {
-    NAME, feedFor, WEATHER, weatherAt, setWeather: k => { fixedW = k || null; }, GUARD_REST, guardReady, RAIN, HAIL, hailTick, GROW_RATE, FERT, fertCost, lvCoins, LEVEL_DUK_OLD, DAILY, WILD, RARITY, HUNT, wildTick, wildTier, wildCoins, FISH, FISHING, baitOf, TRADE, tradeOffer, tradeAnswer, tradeCancel, tradeClean, tradeTxt, tradeWhy, RAIDS, RAID, raid, ORDER_SLOTS, ordersOf, SPECIAL, makeSpecial, raidCheck, repairCost, HOUSE, houseOf, houseUp, capOf, ITEMS, CROPS, TREES, ANIMALS, BUILDINGS, RECIPES, DECOS, DECO_MAX, LAND, SIZE, landCost, landLv, ISLE, isleCost, isleLv, MARKET, mkCap, mkSrc, mkSat, mkFullLeft, priceMul, sellValue, SLOW, SELO, RANKS, TAX, LAWS, selOf, housing, prosperity, popWant, rankOf, happy, taxRate, selTick, supplyMax, orderBonus, BUNAR, LUKA, baitMax, lands, inLand, onIsle, PLOT5, freePlots, objects, fits, freeSpot, migrate, QMAX, LV_MAX, START, MAX, CAP_STEP, WATER, HELP_DAY, HELP_PAY, GIFT_RCV, BOX_MAX, ORDERS, LEVEL_DUK, MIN, H,
+    NAME, NAME_MAX, farmName, feedFor, WEATHER, weatherAt, setWeather: k => { fixedW = k || null; }, GUARD_REST, guardReady, RAIN, HAIL, hailTick, GROW_RATE, FERT, fertCost, lvCoins, LEVEL_DUK_OLD, DAILY, WILD, RARITY, HUNT, wildTick, wildTier, wildCoins, FISH, FISHING, baitOf, TRADE, tradeOffer, tradeAnswer, tradeCancel, tradeClean, tradeTxt, tradeWhy, RAIDS, RAID, raid, ORDER_SLOTS, ordersOf, SPECIAL, makeSpecial, raidCheck, repairCost, HOUSE, houseOf, houseUp, capOf, ITEMS, CROPS, TREES, ANIMALS, BUILDINGS, RECIPES, DECOS, DECO_MAX, LAND, SIZE, landCost, landLv, ISLE, isleCost, isleLv, MARKET, mkCap, mkSrc, mkSat, mkFullLeft, priceMul, sellValue, SLOW, SELO, RANKS, TAX, LAWS, selOf, housing, prosperity, popWant, rankOf, happy, taxRate, selTick, supplyMax, orderBonus, BUNAR, LUKA, baitMax, lands, inLand, onIsle, PLOT5, freePlots, objects, fits, freeSpot, migrate, QMAX, LV_MAX, START, MAX, CAP_STEP, WATER, HELP_DAY, HELP_PAY, GIFT_RCV, BOX_MAX, ORDERS, LEVEL_DUK, MIN, H,
     xpAt, levelOf, cropMs, wiltMs, readyAt, plotState, treeReady, penReady, plotsMax, treesMax, pensMax, plotCost, treeSlotCost, penCost, capCost,
     invCount, has, fmtNeed, producible, newFarm, tick, act, bldJobs, helpLeft, waterable, water, gift, publicView, addXp, unlocksAt,
     VB, TVR, TROOPS, DEF, VOJARNE, vojQMax, vbClosed, vbClosedCount, defMul, defUpCost, TV_UPTIME, vbLv, onIsleRect, armySpace, queueSpace, armyCount, defCount, vbTick, vbDay, vbHits, vbStructs, posada, battle, vbCheck, lootMax, ugledDelta, attack, npcBase, npcCoins, attackNpc, vbPublic,

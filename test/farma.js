@@ -328,7 +328,31 @@ F.setWeather('oblak'); // vrijeme (kiša, sunce) se posebno provjerava
   const g = F.newFarm(t); g.lv = 3; g.c = 9999; F.tick(g, t);
   assert(/razina 4/.test(F.act(g, { type: 'up', k: 's', x: 6, y: 6 }, t).err)); assert(/razina 5/.test(F.act(g, { type: 'up', k: 'z' }, t).err));
   assert(/razini 10/.test(F.act(g, { type: 'majstor' }, t).err));
+  // v2.43.1 (prijedlog #46): skladište ide do razine 8 (6–8 traže kaštel i razinu igrača)
+  {
+    const h = F.newFarm(t); h.lv = 14; h.c = 999999; h.hl = 3; h.skl = 5; h.pos.s = F.freeSpot(h, 2, 2); h.mj = 1; F.migrate(h);
+    assert.strictEqual(h.cap, F.capOf(0, 3, 5));
+    assert(/razina 15/.test(F.act(h, { type: 'up', k: 's' }, t).err));
+    h.lv = 21; h.xp = F.xpAt(21); const c0 = h.cap; let tt = t;
+    for (let l = 6; l <= 8; l++) { assert(F.act(h, { type: 'up', k: 's' }, tt).ok, 'skl ' + l); tt += F.SKL[l].m * MIN; F.tick(h, tt); assert.strictEqual(h.skl, l); }
+    assert.strictEqual(h.cap, c0 + F.SKL[8].cap - F.SKL[5].cap);
+    assert(/najvišoj/.test(F.act(h, { type: 'up', k: 's' }, tt).err));
+    const k2 = F.newFarm(t); k2.lv = 21; k2.c = 999999; k2.hl = 2; k2.skl = 5; k2.pos.s = F.freeSpot(k2, 2, 2);
+    assert(/veća kuća/.test(F.act(k2, { type: 'up', k: 's' }, t).err), 'bez kaštela nema razine 6');
+    // staro imanje (manje spremište) dobije novo veće
+    const o = F.newFarm(t); o.capLv = 3; o.cap = 160 + 3 * 40; F.migrate(o); assert.strictEqual(o.cap, F.START.cap + 3 * F.CAP_STEP);
+  }
   console.log('stancija: majstor, nadogradnje radionica, skladište i zid ok');
+}
+// ---------- v2.44: svoje ime imanja ----------
+{
+  const t = Date.now(), f = F.newFarm(t);
+  assert(F.act(f, { type: 'name', n: '  Selo   <b>Bobovo</b>\n ' }, t).ok); assert.strictEqual(f.nm, 'Selo bBobovo/b');
+  assert.strictEqual(F.publicView(f).nm, 'Selo bBobovo/b');
+  assert(/već/.test(F.act(f, { type: 'name', n: 'Selo bBobovo/b' }, t).err));
+  F.act(f, { type: 'name', n: 'x'.repeat(60) }, t); assert.strictEqual(f.nm.length, F.NAME_MAX);
+  assert(F.act(f, { type: 'name', n: '   ' }, t).ok); assert(!('nm' in f)); assert.strictEqual(F.publicView(f).nm, '');
+  console.log('stancija: ime imanja ok');
 }
 
 // ---------- nepodopštine ----------

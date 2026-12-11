@@ -105,6 +105,8 @@
     ruzmarin: { lv: 24, c: 70, m: 150, y: 4, xp: 16 },
     feferoni: { lv: 27, c: 150, m: 160, y: 3, xp: 18 },
   };
+  // v2.38 (Ivan, igrači se bune): sjeme oko 40 % jeftinije, da se sadnja opet isplati i uz tržnicu
+  for (const k in CROPS) CROPS[k].c = Math.max(2, Math.round(CROPS[k].c * 0.6));
   // ---------- voćnjak: stabla daju plod svakih h sati (i ne propadaju) ----------
   // v2.24: stabla daju plod dvaput češće (prijedlog #40)
   const TREES = {
@@ -544,11 +546,12 @@
   const capCost = lv => Math.round(100 * Math.pow(lv + 1, 1.5));
   // ---------- 🏪 tržnica (v2.35.2, Ivan): što više prodaješ istu stvar, to manje vrijedi; cijena se polako vraća ----------
   // mkCap = koliko komada tržnica "proguta" dok cijena ne padne na najnižu; za MARKET.rec se potpuno oporavi
-  const MARKET = { base: 25, full: 180, min: 0.2, rec: 6 * H };
-  const mkCap = it => Math.round(MARKET.base + MARKET.full / ITEMS[it].p); // mrkva ~51, pšenica 85, lubenica 27 komada
+  // v2.38 (Ivan): blaže — tržnica proguta više komada, cijena ne pada ispod 50 % i vrati se za najviše 4,5 h (prije 20 % i 9 h)
+  const MARKET = { base: 60, full: 400, min: 0.5, rec: 3 * H };
+  const mkCap = it => Math.round(MARKET.base + MARKET.full / ITEMS[it].p); // mrkva ~117, pšenica 193, lubenica 64 komada
   function mkSat(f, it, now) { const m = f.mk && f.mk[it]; return m ? Math.max(0, m.s - mkCap(it) * (now - m.t) / MARKET.rec) : 0; }
   const mkMul = (it, s) => Math.max(MARKET.min, 1 - (1 - MARKET.min) * s / mkCap(it));
-  /** trenutni dio pune cijene (0,2–1) */
+  /** trenutni dio pune cijene (0,5–1) */
   const priceMul = (f, it, now) => mkMul(it, mkSat(f, it, now));
   /** koliko se dobije za n komada sada (svaki sljedeći komad je malo jeftiniji) */
   function sellValue(f, it, n, now) { let s = mkSat(f, it, now), c = 0; for (let i = 0; i < n; i++, s++) c += ITEMS[it].p * mkMul(it, s); return Math.max(n ? 1 : 0, Math.round(c)); }
@@ -1067,7 +1070,7 @@
         if ((f.inv[it] || 0) < n) return { err: 'Nemaš toliko.' };
         const c = sellValue(f, it, n, now);
         take(f, { [it]: n }); f.c += c; f.st.s += c;
-        const mk = f.mk || (f.mk = {}); mk[it] = { s: Math.min(mkCap(it) * 1.5, mkSat(f, it, now) + n), t: now }; // najviše ~9 h do pune cijene
+        const mk = f.mk || (f.mk = {}); mk[it] = { s: Math.min(mkCap(it) * 1.5, mkSat(f, it, now) + n), t: now }; // najviše ~4,5 h do pune cijene
         for (const k in mk) if (k !== it && mkSat(f, k, now) <= 0) delete mk[k];
         const after = Math.round(priceMul(f, it, now) * 100);
         return done(`Prodano ${n} ${ITEMS[it].e} za ${c} 🪙${after < 100 ? ` · tržnica je zasićena, ${ITEMS[it].n.toLowerCase()} sad vrijedi ${after} % cijene` : ''}${after < 50 ? '. Probaj prodati nešto drugo!' : ''}`);

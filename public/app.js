@@ -479,7 +479,7 @@
         else if (m.type === 'watchEnd') { if (ctrl === this && room && room.spec) { room = null; chat.open = false; if (modal !== 'live') modal = null; render(); } if (m.msg) toast(m.msg, 3500); }
         else if (m.type === 'skokTop') { if (m.imgs) Object.assign(imgCache, m.imgs); skTop = m; skTopAt = Date.now(); skTopPaint(); }
         else if (m.type === 'kriz') krizOpen(m);
-        else if (m.type === 'farma' || m.type === 'farmaFriends' || m.type === 'farmaVisit' || m.type === 'farmaTop' || m.type === 'farmaErr') {
+        else if (m.type === 'farma' || m.type === 'farmaFriends' || m.type === 'farmaVisit' || m.type === 'farmaTop' || m.type === 'farmaErr' || m.type === 'farmaScout' || m.type === 'farmaBattle') {
           if (m.imgs) Object.assign(imgCache, m.imgs);
           if (m.type === 'farma' && acc.user) { const f = m.f, fm = acc.user.fm || {}; acc.user.fm = Object.assign({}, fm, { lv: f.lv, xp: f.xp, c: f.c, box: f.box.length, h: f.st.h }); }
           if (farmaRun) farmaRun.msg(m);

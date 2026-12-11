@@ -597,6 +597,113 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   const c1 = f.c; F.act(f, { type: 'sell', it: 'kukuruz', n: 2 }, T + 30 * F.H); assert.strictEqual(f.c, c1 + F.sellValue({ mk: {} }, 'kukuruz', 2, T)); assert(!f.mk.mrkva, 'staro se pobriše');
   console.log('stancija: tržnica se zasiti i oporavi ok');
 }
+{ // v2.37 (Ivan): vojna baza na Školjiću – tvrđava, vojnici, obrane, bitka, plijen, štit, gusari
+  const t = 1e12, I = F.ISLE, day = '2026-12-11';
+  const mk = () => { const f = F.newFarm(t); f.c = 1e6; f.lv = 16; f.xp = F.xpAt(16); F.migrate(f); return f; };
+  const a = mk();
+  assert(/Školjić/.test(F.act(a, { type: 'tvrdava', x: I.x, y: I.y }, t).err), 'tvrđava traži Školjić');
+  assert(F.act(a, { type: 'isle' }, t).ok);
+  assert(F.act(a, { type: 'tvrdava', x: 2, y: 9 }, t).err, 'ne na glavnom otoku');
+  const c0 = a.c; assert(F.act(a, { type: 'tvrdava', x: I.x + 3, y: I.y + 3 }, t).ok); assert.strictEqual(a.c, c0 - F.TVR[1].c);
+  assert.strictEqual(a.vb.l, 1); assert(a.vb.sh > t, 'novi štit'); assert(F.act(a, { type: 'tvrdava', x: I.x, y: I.y }, t).err, 'samo jedna');
+  assert(F.objects(a).some(o => o.w === 'v'), 'tvrđava je na karti');
+  assert(!F.fits(a, I.x + 3, I.y + 3, 1, 1), 'zauzima mjesto');
+  // obrane: samo na Školjiću, broj ovisi o razini tvrđave
+  assert(F.act(a, { type: 'obrana', k: 'kula', x: 3, y: 9 }, t).err, 'obrana ne na glavnom otoku');
+  assert(F.act(a, { type: 'obrana', k: 'kula', x: I.x, y: I.y }, t).ok);
+  assert(F.act(a, { type: 'obrana', k: 'kula', x: I.x + 1, y: I.y }, t).ok);
+  assert(/najviše/.test(F.act(a, { type: 'obrana', k: 'kula', x: I.x + 2, y: I.y }, t).err), 'najviše 2 kule na razini 1');
+  assert(/razine 2/.test(F.act(a, { type: 'obrana', k: 'top', x: I.x + 2, y: I.y }, t).err), 'top od razine 2');
+  assert(/razine 2/.test(F.act(a, { type: 'obranaUp', i: 0 }, t).err), 'obrana ne nadmašuje tvrđavu');
+  assert(F.act(a, { type: 'move', what: 'o', i: 0, x: 2, y: 2 }, t).err, 'obrana se ne seli na glavni otok');
+  assert(F.act(a, { type: 'move', what: 'v', i: 0, x: I.x + 4, y: I.y + 4 }, t).ok, 'tvrđava se seli po Školjiću');
+  // nadogradnja tvrđave kod majstora
+  assert(F.act(a, { type: 'up', k: 'v' }, t).ok); F.upTick(a, t + F.TV_UPTIME[2] * MIN); assert.strictEqual(a.vb.l, 2);
+  assert(F.act(a, { type: 'obranaUp', i: 0 }, t).ok); assert.strictEqual(a.vb.o[0][3], 2);
+  assert(F.act(a, { type: 'remove', what: 'o', i: 1 }, t).ok); assert.strictEqual(a.vb.o.length, 1);
+  // vojnici: novčići + hrana s imanja, red, mjesto u vojsci
+  assert(/krumpir|🥔/.test(F.act(a, { type: 'vojnik', k: 'seljak', n: 1 }, t).err), 'bez hrane nema vojnika');
+  a.inv.krumpir = 100; a.inv.kukuruz = 100; a.inv.kruh = 40; a.cap = 1000;
+  assert(/razine 3/.test(F.act(a, { type: 'vojnik', k: 'konjanik' }, t).err));
+  assert(F.act(a, { type: 'vojnik', k: 'seljak', n: 5 }, t).ok); assert.strictEqual(a.inv.krumpir, 90); assert.strictEqual(a.vb.q.length, 5);
+  assert(F.act(a, { type: 'vojnikX' }, t).ok); assert.strictEqual(a.inv.krumpir, 92, 'otkazivanje vraća hranu');
+  assert(F.act(a, { type: 'vojnik', k: 'uskok', n: 20 }, t).ok);
+  assert(F.armySpace(a.vb) + F.queueSpace(a.vb) <= F.TVR[2].cap, 'ne preko kapaciteta');
+  F.tick(a, t + 2 * F.H); assert(!a.vb.q.length && a.vb.tr.seljak === 4 && a.vb.tr.uskok > 0, 'obučeni ulaze u vojsku');
+  // bitka: čista funkcija, slabija baza pada, jaka izdrži; zamke se ne broje
+  const weak = F.npcBase(1, () => 0.3); weak.o = weak.o.filter(o => o[0] === 'zid'); weak.tr = {};
+  const r1 = F.battle({ uskok: 15, seljak: 5 }, weak, () => 0.5);
+  assert.strictEqual(r1.pct, 100); assert.strictEqual(r1.z, 3); assert(r1.tv); assert(r1.rounds.length >= 2);
+  const strong = F.npcBase(5, () => 0.4);
+  const r2 = F.battle({ seljak: 10 }, strong, () => 0.5);
+  assert(r2.pct < 50 && r2.z === 0 && !r2.back.seljak, 'slaba vojska propadne');
+  assert.deepStrictEqual(r2.lost, { seljak: 10 });
+  // napad na igrača: plijen iznad riznice, izvještaji, štit, ugled, granice
+  const b = mk(); F.act(b, { type: 'isle' }, t); F.act(b, { type: 'tvrdava', x: I.x + 1, y: I.y + 1 }, t);
+  b.c = 20000; b.inv = { vino: 40, sir: 30 }; b.vb.u = 100;
+  assert(/štitom/.test(F.vbCheck(b, 2, a, 1, t, day)), 'novi igrač ima štit');
+  b.vb.sh = 0;
+  assert(/sebe/i.test(F.vbCheck(a, 1, a, 1, t, day)));
+  const lm = F.lootMax(b, a); assert.strictEqual(lm, Math.min(F.TVR[2].maxLoot, Math.floor((20000 - F.TVR[1].safe) * F.VB.loot)));
+  const ac = a.c, bc = b.c;
+  const R = F.attack(b, 2, 'Bero', a, 1, 'Ana', t, day, () => 0.5);
+  assert(R.ok, R.err); assert(R.res.pct >= 50, 'jaka vojska ruši slabu tvrđavu: ' + R.res.pct);
+  assert(R.coins > 0 && a.c === ac + R.coins && b.c === bc - R.coins, 'novčići prelaze');
+  assert(Object.keys(R.items).length && a.box.some(x => x.f === '⚔️ Bero'), 'stvari idu napadaču u darove');
+  assert(b.vb.sh > t, 'napadnuti dobije štit'); assert.strictEqual(a.vb.sh, 0, 'napadač gubi štit');
+  assert(a.vb.u > 0 && b.vb.u < 100, 'ugled');
+  assert.strictEqual(a.vb.rp[0].a, 1); assert.strictEqual(b.vb.rp[0].a, 0); assert.strictEqual(b.vb.rp[0].id, 1);
+  assert(/danas|štit/.test(F.vbCheck(b, 2, a, 1, t + 1, day)), 'isti protivnik ne opet isti dan');
+  // osveta ide preko štita
+  b.vb.tr = { seljak: 20 };
+  assert(F.vbCheck(a, 1, b, 2, t, day) === null || /štit/.test(F.vbCheck(a, 1, b, 2, t, day)));
+  a.vb.sh = t + F.H; assert(/štit/.test(F.vbCheck(a, 1, b, 2, t, day))); assert.strictEqual(F.vbCheck(a, 1, b, 2, t, day, true), null, 'osveta preko štita');
+  const R2 = F.attack(a, 1, 'Ana', b, 2, 'Bero', t + 10, day, () => 0.5, true); assert(R2.ok);
+  assert.strictEqual(b.vb.rp.find(r => !r.a).rv, 1, 'osveta je iskorištena');
+  // obrana koja izdrži donese nagradu
+  if (!R2.res.z) assert(R2.defPay > 0 && a.vb.rp[0].dp > 0);
+  // tko nema tvrđavu, ne može biti napadnut
+  const c = mk(); assert(/nema tvrđavu/.test(F.vbCheck(c, 3, a, 1, t, day)));
+  // gusari: 3 na dan, samo novčići
+  a.vb.tr = { uskok: 10 }; const g0 = a.c;
+  const N = F.attackNpc(a, F.npcBase(1, () => 0.5), t, day, () => 0.5); assert(N.ok && a.c === g0 + N.coins);
+  a.vb.tr = { uskok: 5 }; F.attackNpc(a, F.npcBase(1), t, day); a.vb.tr = { uskok: 5 }; F.attackNpc(a, F.npcBase(1), t, day); a.vb.tr = { uskok: 5 };
+  assert(/3 puta/.test(F.attackNpc(a, F.npcBase(1), t, day).err));
+  // javni prikaz: bez vojske po vrstama
+  const pv = F.publicView(a); assert(pv.vb && pv.vb.l === 2 && !pv.vb.tr && typeof pv.vb.n === 'number');
+  console.log('stancija: tvrđava, vojska, obrane, bitke, plijen, štit, osveta i gusari ok');
+}
+{ // v2.37 na serveru: izviđanje, napad, obavijest branitelju
+  const FS = require('../server/farma.js');
+  const docs = new Map(), users = { 1: { id: 1, uname: 'a', friends: { 2: 'ok' } }, 2: { id: 2, uname: 'b', friends: { 1: 'ok' } }, 3: { id: 3, uname: 'c' } }, out = [], pushed = [];
+  const fm = FS.create({ store: { docs, get: k => docs.get(k), put: (k, v) => docs.set(k, v) }, ACC: { user: id => users[id], addDuk: () => 0 }, send: (ws, m) => out.push(m), toUser: (uid, m) => pushed.push([uid, m]), userRow: x => x, newImgs: () => ({}), day: () => '2026-12-11' });
+  const t0 = fm.now(), I = F.ISLE;
+  const mk = (x) => { const f = F.newFarm(t0); f.c = 50000; f.lv = 18; f.xp = F.xpAt(18); F.migrate(f); F.act(f, { type: 'isle' }, t0); F.act(f, { type: 'tvrdava', x: I.x + x, y: I.y + 1 }, t0); f.vb.sh = 0; return f; };
+  const A = mk(1), B = mk(3), C = mk(2); A.vb.tr = { uskok: 15, seljak: 5 }; A.vb.l = 2; B.inv = { vino: 10 };
+  docs.set('farma:1', A); docs.set('farma:2', B); docs.set('farma:3', C);
+  const c = {}, last = () => out[out.length - 1];
+  fm.message({ type: 'farmaAttack' }, c, null, users[1]);
+  assert(/isteklo/.test(last().msg), 'napad bez izviđanja ne ide');
+  fm.message({ type: 'farmaVb', k: 'susjed', id: 3 }, c, null, users[1]);
+  assert(/prijatelj/.test(last().msg), 'ne-prijatelj samo preko traženja');
+  fm.message({ type: 'farmaVb', k: 'trazi' }, c, null, users[1]);
+  assert.strictEqual(last().type, 'farmaScout'); assert([2, 3].includes(last().id)); assert(last().f.vb && last().loot > 0);
+  const foe = last().id, coins = docs.get('farma:1').c;
+  assert.strictEqual(coins, 50000 - F.TVR[1].c - F.isleCost(0) - F.VB.find * 2, 'traženje se plaća');
+  fm.message({ type: 'farmaAttack' }, c, null, users[1]);
+  const bt = last(); assert.strictEqual(bt.type, 'farmaBattle'); assert(bt.res.rounds.length >= 2 && bt.res.st[0].k === 'tv');
+  assert(pushed.some(([uid, m]) => uid === foe && m.note && /tvrđav/.test(m.note)), 'branitelj dobije obavijest');
+  assert(docs.get('farma:' + foe).vb.rp.length === 1);
+  fm.message({ type: 'farmaAttack' }, c, null, users[1]);
+  assert(/isteklo/.test(last().msg), 'jedno izviđanje = jedan napad');
+  // gusari
+  docs.get('farma:1').vb.tr = { uskok: 10 };
+  fm.message({ type: 'farmaVb', k: 'gusari' }, c, null, users[1]);
+  assert.strictEqual(last().type, 'farmaScout'); assert.strictEqual(last().kind, 'gusari'); assert.strictEqual(last().f.i2, 10);
+  fm.message({ type: 'farmaAttack' }, c, null, users[1]);
+  assert(last().type === 'farmaBattle' && last().npc);
+  console.log('stancija na serveru: izviđanje, napad, gusari ok');
+}
 (async () => {
   await new Promise(r => server.listening ? r() : server.on('listening', r));
   const port = server.address().port;

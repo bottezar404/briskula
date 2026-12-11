@@ -938,7 +938,6 @@ ul.notes li div { margin-top: 2px; }
 .kv-room.mix { grid-column: 1 / -1; background: rgba(229,199,122,.22); }
 .kv-ri { font-size: 18px; } .kv-rn2 { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .kv-rc { font-size: 12px; opacity: .6; white-space: nowrap; } .kv-rc.on { opacity: 1; color: var(--gold); font-weight: 800; }
-.kv-hard { background: #c0392b; color: #fff; border-radius: 6px; padding: 1px 6px; font-size: 12px; white-space: nowrap; margin-left: 4px; }
 .kv-song { text-align: center; font-size: 13px; opacity: .85; margin: 2px 0 6px; font-style: italic; }
 .kv-w { background: #2f78d0; color: #fff; border-radius: 6px; padding: 1px 6px; font-size: 12px; white-space: nowrap; }
 .kv-form { display: flex; gap: 8px; }

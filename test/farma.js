@@ -379,6 +379,14 @@ F.setWeather('oblak'); // vrijeme (kiša, sunce) se posebno provjerava
     const vt = mk(9); vt.inv = { psenica: 40, mrkva: 20 }; const n0 = F.invCount(vt); const rt = F.raid(vt, 27, mk(14), 28, 'T', 'stakori', t, d, () => 0.5);
     assert(rt.ok && F.invCount(vt) < n0 && n0 - F.invCount(vt) <= F.RAIDS.stakori.max, 'štakori pojedu dio');
     const vg = mk(9); vg.inv = { jaje: 5 }; vg.pos.d.push(['guska', 0, 0]); assert(F.raid(vg, 29, mk(14), 30, 'G', 'lisica', t, d, () => 0.1).blocked, 'guska otjera lisicu');
+    // v2.37 (prijedlog #45): raštika i nutrije
+    assert(F.CROPS.rastika && F.ITEMS.rastika && F.CROPS.rastika.lv === 8, 'raštika postoji');
+    const vn = mk(12); vn.plots = vn.plots.map((p, i) => i < 3 ? { c: 'psenica', t: t - F.H } : { c: 'lubenica', t: t - 1000 });
+    assert(/razini 10/.test(F.raid(mk(12), 31, mk(9), 32, 'X', 'nutrije', t, d).err));
+    const rn = F.raid(vn, 33, mk(14), 34, 'N', 'nutrije', t, d, () => 0.5);
+    assert(rn.ok && rn.n === Math.min(F.RAIDS.nutrije.kill, vn.plots.length) && rn.n > 3, 'nutrije pojedu polja');
+    assert(vn.plots.slice(0, 3).every(p => p.r === 'n'), 'nutrije najprije pojedu zrele usjeve');
+    const vo = mk(12); vo.pos.d.push(['ograda', 0, 0]); assert(F.raid(vo, 35, mk(14), 36, 'O', 'nutrije', t, d, () => 0.1).blocked, 'ograda otjera nutrije');
   }
   console.log('stancija: nepodopštine, zaštita i popravci ok');
 }

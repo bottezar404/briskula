@@ -7,6 +7,7 @@
 // test/version.js provjerava da se broj slaže s package.json.
 (function () {
   const NOTES = [
+  { v: '2.43.0', d: '2026-12-11', t: 'Kviz: skoro 1000 novih pjesama u sobama Stihovi – domaće i Stihovi – strane, gotovo 1900 novih pitanja.' },
   { v: '2.42.0', d: '2026-12-11', t: 'Stancija: svaka vrsta vojnika ima svoju vojarnu na Školjiću, zidine štite ono što potpuno zatvore, a po imanju šeću stanovnici i vojnici.' },
   { v: '2.41.0', d: '2026-12-11', t: 'Kviz: Nastavi stihove su sad dvije sobe, Stihovi – domaće i Stihovi – strane, svaka s krugom od 10 + 5 na pisanje.' },
   { v: '2.40.1', d: '2026-12-11', t: 'Stancija: u spremištu klizačem biraš koliko komada želiš prodati odjednom, a gumb odmah pokaže koliko ćeš dobiti.' },

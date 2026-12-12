@@ -7,6 +7,7 @@
 // test/version.js provjerava da se broj slaže s package.json.
 (function () {
   const NOTES = [
+  { v: '2.45.1', d: '2026-12-12', t: 'Sigurnosni popravci: server je otporniji na lažne poruke, a dukati i novčići na Stanciji ne mogu se više varati.' },
   { v: '2.45.0', d: '2026-12-11', t: 'Stancija: daj imanju svoje ime (klikni na naslov) i puno veće spremište s novim razinama skladišta.' },
   { v: '2.44.0', d: '2026-12-11', t: 'Stancija: tržnica cijelu berbu tvojih polja, stabala i životinja plaća punom cijenom, pada samo višak i brže se vraća.' },
   { v: '2.43.0', d: '2026-12-11', t: 'Kviz: skoro 1000 novih pjesama u sobama Stihovi – domaće i Stihovi – strane, gotovo 1900 novih pitanja.' },

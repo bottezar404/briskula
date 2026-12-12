@@ -21,6 +21,8 @@
   'use strict';
   const NAME = 'Stancija';
   const MIN = 60e3, H = 3600e3;
+  // sigurnost: ključ iz preglednika (npr. "constructor", "__proto__") smije biti samo vlastito svojstvo, ne nešto naslijeđeno od Object
+  const own = (o, k) => o != null && typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k);
 
   // ---------- stvari u spremištu (p = prodajna cijena) ----------
   const ITEMS = {
@@ -1063,6 +1065,7 @@
         const w = a.what, sz = SIZE[w];
         if (!sz) return { err: 'Krivo.' };
         const i = w === 'b' || w === 'k' ? String(a.i) : Math.floor(+a.i);
+        if ((w === 'b' && !own(f.pos.b, i)) || (w === 'k' && !(f.vb && own(f.vb.b, i)))) return { err: 'Toga više nema.' };
         const cur = w === 'h' ? f.pos.h : w === 's' ? f.pos.s : w === 'b' ? f.pos.b[i] : w === 'd' ? f.pos.d[i] : w === 'v' ? f.vb && f.vb.p : w === 'o' ? f.vb && f.vb.o && f.vb.o[i] : w === 'k' ? f.vb && f.vb.b && f.vb.b[a.i] && f.vb.b[a.i].p : f.pos[w][i];
         if (!cur) return { err: 'Toga više nema.' };
         if (!fits(f, a.x, a.y, sz[0], sz[1], { w, i: w === 'h' || w === 's' || w === 'v' ? 0 : i })) return { err: 'Tu nema mjesta.' };
@@ -1314,7 +1317,7 @@
       }
       case 'unmake': {
         // v2.32.1 (Ivan): otkaži preradu koja još nije gotova, sirovine se vraćaju, ostatak reda se pomakne naprijed
-        const b = f.bld[a.b], j = Math.floor(+a.j);
+        const b = own(f.bld, a.b) ? f.bld[a.b] : null, j = Math.floor(+a.j);
         if (!b || !(j >= 0) || !b.q[j]) return { err: 'Toga nema u redu.' };
         if (now >= b.q[j].e) return { err: 'To je već gotovo, izvadi ga.' };
         const from = Math.max(now, j ? b.q[j - 1].e : now), cut = b.q[j].e - from, rk = b.q[j].r, r = RECIPES[rk];
@@ -1325,7 +1328,7 @@
       }
       case 'takeOut': {
         const got = {}; let full = false;
-        const keys = a.b === 'all' ? Object.keys(f.bld) : [a.b];
+        const keys = a.b === 'all' ? Object.keys(f.bld) : own(f.bld, a.b) ? [a.b] : [];
         for (const k of keys) {
           const b = f.bld[k]; if (!b || b.br) continue;
           while (b.q.length && now >= b.q[0].e) {
@@ -1428,7 +1431,7 @@
         return done('👷👷 Zaposlen je drugi majstor: sad se grade dvije stvari odjednom!');
       }
       case 'repair': {
-        const b = f.bld[a.b];
+        const b = own(f.bld, a.b) ? f.bld[a.b] : null;
         if (!b || !b.br) return { err: 'Ništa za popraviti.' };
         const c = repairCost(a.b);
         if (f.c < c) return { err: `Popravak košta ${c} 🪙.` };
@@ -1762,6 +1765,10 @@
   function publicView(f) {
     return { nm: f.nm || '', lv: f.lv, xp: f.xp, hl: f.hl || 0, gcd: f.gcd || {}, zid: f.zid || 0, skl: f.skl || 0, bun: f.bun || 0, luk: f.luk || 0, ups: f.ups || [], plots: f.plots, trees: f.trees, pens: f.pens, land: f.land, i2: f.i2 || 0, sel: f.sel ? { n: Math.floor(f.sel.n), z: f.sel.z } : null, pos: f.pos, vb: vbPublic(f.vb), bld: Object.fromEntries(Object.keys(f.bld).map(k => [k, { l: f.bld[k].l, q: f.bld[k].q.map(j => ({ r: j.r, e: j.e })) }])) };
   }
+
+  // sigurnost: tablice u koje se gleda po ključu iz preglednika nemaju prototip, pa npr. CROPS.constructor ne postoji
+  // (inače bi se "constructor" prihvatio kao usjev, cijena bi bila undefined, a novčići NaN = beskonačno)
+  for (const T of [ITEMS, CROPS, TREES, ANIMALS, BUILDINGS, RECIPES, DECOS, TAX, LAWS, RAIDS, WILD, TROOPS, DEF, VOJARNE, SIZE, SPECIAL, UPS_PLAIN, WEATHER]) Object.setPrototypeOf(T, null);
 
   const api = {
     NAME, NAME_MAX, farmName, feedFor, WEATHER, weatherAt, setWeather: k => { fixedW = k || null; }, GUARD_REST, guardReady, RAIN, HAIL, hailTick, GROW_RATE, FERT, fertCost, lvCoins, LEVEL_DUK_OLD, DAILY, WILD, RARITY, HUNT, wildTick, wildTier, wildCoins, FISH, FISHING, baitOf, TRADE, tradeOffer, tradeAnswer, tradeCancel, tradeClean, tradeTxt, tradeWhy, RAIDS, RAID, raid, ORDER_SLOTS, ordersOf, SPECIAL, makeSpecial, raidCheck, repairCost, HOUSE, houseOf, houseUp, capOf, ITEMS, CROPS, TREES, ANIMALS, BUILDINGS, RECIPES, DECOS, DECO_MAX, LAND, SIZE, landCost, landLv, ISLE, isleCost, isleLv, MARKET, mkCap, mkSrc, mkSat, mkFullLeft, priceMul, sellValue, SLOW, SELO, RANKS, TAX, LAWS, selOf, housing, prosperity, popWant, rankOf, happy, taxRate, selTick, supplyMax, orderBonus, BUNAR, LUKA, baitMax, lands, inLand, onIsle, PLOT5, freePlots, objects, fits, freeSpot, migrate, QMAX, LV_MAX, START, MAX, CAP_STEP, WATER, HELP_DAY, HELP_PAY, GIFT_RCV, BOX_MAX, ORDERS, LEVEL_DUK, MIN, H,

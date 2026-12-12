@@ -76,7 +76,7 @@
     { id: 'kb_ljubicasta', slot: 'kb', name: 'Ljubičasta', price: 600 },
     { id: 'kb_zlatna', slot: 'kb', name: 'Zlatna', price: 2500 },
   ];
-  const BY_ID = {};
+  const BY_ID = Object.create(null); // bez prototipa: BY_ID.constructor ne smije biti "predmet"
   for (const it of ITEMS) BY_ID[it.id] = it;
 
   // koliko dukata nosi što (server dodjeljuje, preglednik samo prikazuje)

@@ -79,7 +79,11 @@ function create(store) {
   const FAIL_USER = 20;
   const blocked = (ip, max) => { const f = fails.get(ip); return f && Date.now() - f.t < FAIL_WIN && f.n >= (max || FAIL_MAX); };
   const failed = ip => { const f = fails.get(ip); if (!f || Date.now() - f.t > FAIL_WIN) fails.set(ip, { n: 1, t: Date.now() }); else f.n++; };
-  setInterval(() => { const now = Date.now(); for (const [k, f] of fails) if (now - f.t > FAIL_WIN) fails.delete(k); }, 60000).unref();
+  // novi računi po IP adresi (zaštita od masovnog otvaranja lažnih računa); lokalno (testovi) bez ograničenja
+  const regs = new Map();
+  const REG_MAX = 10, REG_WIN = 60 * 60 * 1000;
+  const local = ip => !ip || /^(::1|127\.|::ffff:127\.)/.test(ip);
+  setInterval(() => { const now = Date.now(); for (const [k, f] of fails) if (now - f.t > FAIL_WIN) fails.delete(k); for (const [k, r] of regs) if (now - r.t > REG_WIN) regs.delete(k); }, 60000).unref();
 
   const api = {
     ready: store.ready, isReady: store.isReady, kind: store.kind, flush: store.flush, STAT_KEYS, statKey, user, save,
@@ -95,6 +99,9 @@ function create(store) {
       if (pass.length > PASS_MAX) return { error: 'Lozinka je predugačka.' };
       if (blocked(ip)) return { error: 'Previše pokušaja, pokušaj ponovno za nekoliko minuta.' };
       if (byName.has(uname.toLowerCase())) { failed(ip); return { error: 'To korisničko ime je zauzeto.' }; }
+      const rg = regs.get(ip);
+      if (!local(ip) && rg && Date.now() - rg.t < REG_WIN && rg.n >= REG_MAX) return { error: 'S ove mreže je otvoreno previše novih računa. Pokušaj ponovno za sat vremena.' };
+      if (!rg || Date.now() - rg.t >= REG_WIN) regs.set(ip, { n: 1, t: Date.now() }); else rg.n++;
       const p = profile || {};
       const u = {
         id: nextId++, uname, name: p.name || uname, pass: hashPass(pass),
@@ -123,11 +130,14 @@ function create(store) {
     },
     logout(token) { if (typeof token === 'string') store.del('sess:' + sha(token)); },
 
-    changePass(u, oldPass, newPass) {
+    changePass(u, oldPass, newPass, keep) {
       if (!checkPass(String(oldPass || ''), u.pass)) return { error: 'Stara lozinka nije točna.' };
       newPass = String(newPass || '');
       if (newPass.length < PASS_MIN || newPass.length > PASS_MAX) return { error: `Nova lozinka mora imati barem ${PASS_MIN} znakova.` };
       u.pass = hashPass(newPass); delete u.tempPass; save(u);
+      // sve ostale prijave tog računa (drugi uređaji) se odjave, ostaje samo ova (keep = token ove prijave)
+      const keepK = typeof keep === 'string' ? 'sess:' + sha(keep) : null;
+      for (const [k, d] of store.docs) if (k.startsWith('sess:') && d.uid === u.id && k !== keepK) store.del(k);
       return {};
     },
 
@@ -500,7 +510,7 @@ function create(store) {
     /** kupnja predmeta iz trgovine; kupljeni predmet se odmah i opremi */
     buy(u, id) {
       const it = Shop.BY_ID[id];
-      if (!it) return { error: 'Taj predmet ne postoji.' };
+      if (!it || !Number.isFinite(it.price)) return { error: 'Taj predmet ne postoji.' };
       const inv = u.inv || (u.inv = []);
       if (inv.includes(id)) return { error: 'To već imaš.' };
       if (api.dukOf(u) < it.price) return { error: 'Nemaš dovoljno dukata.' };

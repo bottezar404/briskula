@@ -3,6 +3,7 @@
 'use strict';
 process.env.PORT = 0; process.env.BRK_PACE_SCALE = '0.01';
 process.env.BRK_DATA_FILE = ':memory:'; delete process.env.DATABASE_URL;
+process.env.BRK_ONLINE_MIN_MS = '0'; // partija s ubrzanim botovima traje kraće od 20 s
 const assert = require('assert');
 const WebSocket = require('ws');
 const server = require('../server/index.js');

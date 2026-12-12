@@ -705,6 +705,9 @@
   // završi gotove nadogradnje (zove tick i nepodopština)
   function upTick(f, now) {
     if (!f.ups || !f.ups.length) return;
+    // v2.45.3: gotove po redu završetka, da f.upd ostane poredan po t (inače je zadnji t manji od nekog ranijeg
+    // i obavijest "Gotovo" za taj raniji iskače stalno; npr. dva majstora, oba gotova dok igrač nije bio tu)
+    f.ups.sort((a, b) => a.e - b.e);
     f.ups = f.ups.filter(u => {
       if (now < u.e) return true;
       if (u.k === 's') { f.cap += SKL[u.l].cap - SKL[u.l - 1].cap; f.skl = u.l; }

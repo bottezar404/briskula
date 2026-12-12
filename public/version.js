@@ -7,6 +7,7 @@
 // test/version.js provjerava da se broj slaže s package.json.
 (function () {
   const NOTES = [
+  { v: '2.45.3', d: '2026-12-12', t: 'Stancija: obavijest „Gotovo” za završenu nadogradnju više ne iskače stalno iznova.' },
   { v: '2.45.2', d: '2026-12-12', t: 'Privatne partije u „Partije uživo” vide i gledaju samo prijatelji igrača, a prijava istječe nakon 30 dana bez igranja.' },
   { v: '2.45.1', d: '2026-12-12', t: 'Sigurnosni popravci: server je otporniji na lažne poruke, a dukati i novčići na Stanciji ne mogu se više varati.' },
   { v: '2.45.0', d: '2026-12-11', t: 'Stancija: daj imanju svoje ime (klikni na naslov) i puno veće spremište s novim razinama skladišta.' },

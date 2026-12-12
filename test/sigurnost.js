@@ -24,6 +24,24 @@ const Shop = require('../public/shop.js');
   console.log('stancija i trgovina: naslijeđeni ključevi odbijeni ok');
 }
 
+{ // prijava istječe nakon 30 dana bez korištenja, a korištenje je produžuje
+  const S = require('../server/store.js').open({ url: '', file: ':memory:' });
+  const A = require('../server/accounts.js').create(S);
+  S.ready.then(() => {
+    const crypto = require('crypto'), h = t => 'sess:' + crypto.createHash('sha256').update(t).digest('hex');
+    const r = A.register('istek1', 'tajna123', {}, '127.0.0.1', 'x');
+    assert(A.bySession(r.token), 'nova prijava vrijedi');
+    S.get(h(r.token)).t = Date.now() - A.SESSION_TTL + 60e3; // skoro istekla
+    assert(A.bySession(r.token), 'još vrijedi');
+    S.get(h(r.token)).t = Date.now() - 2 * 864e5; // korištena prije 2 dana: produži
+    A.bySession(r.token); assert(Date.now() - S.get(h(r.token)).t < 1000, 'korištenje produžuje prijavu');
+    S.get(h(r.token)).t = Date.now() - A.SESSION_TTL - 1;
+    assert.strictEqual(A.bySession(r.token), null, 'istekla prijava ne vrijedi');
+    assert(!S.get(h(r.token)), 'istekla prijava je obrisana');
+    console.log('prijava istječe nakon 30 dana ok');
+  });
+}
+
 const server = require('../server/index.js');
 function client(port, uname, auth) {
   const ws = new WebSocket(`ws://localhost:${port}/ws`);

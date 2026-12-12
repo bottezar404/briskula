@@ -386,6 +386,7 @@ function watchRoom(token, r) {
   const c = clients.get(token);
   if (seatOf(r, token) >= 0) { c.room = r.code; broadcast(r); return null; } // to je njegova soba
   if (!r.game) return 'Partija još nije počela.';
+  if (!canWatch(c, r)) return 'Ovo je privatna partija: gledati je mogu samo prijatelji igrača.';
   if (!r.watchers.has(token) && watchersOf(r).length >= WATCH_MAX) return 'Previše gledatelja, probaj kasnije.';
   leaveCurrent(token);
   c.watch = r.code;
@@ -411,9 +412,18 @@ function endWatch(r, msg) {
   r.watchers.clear();
   presenceSoon();
 }
+// privatnu partiju (soba napravljena s "Nova soba", ne brza igra) smiju gledati i vidjeti u popisu samo prijatelji
+// nekog od igrača za stolom; javne partije svi
+function roomUids(r) { return r.seats.map(s => { const sc = s && !s.bot && clients.get(s.token); return sc && sc.uid; }).filter(Boolean); }
+function canWatch(c, r) {
+  if (r.isPublic) return true;
+  const u = c && c.uid && ACC.user(c.uid);
+  return !!u && roomUids(r).some(id => id === u.id || u.friends[id] === 'ok');
+}
 // popis partija koje upravo traju (za sve u izborniku koji su ga otvorili)
 function liveGames() {
   return [...rooms.values()].filter(isLive).sort((a, b) => (b.gameAt || 0) - (a.gameAt || 0)).slice(0, 40).map(r => ({
+    uids: r.isPublic ? null : roomUids(r), // samo za filtriranje privatnih, ne šalje se
     code: r.code, kind: r.tour ? 'turnir' : r.kind, stage: r.kind, low: r.low, mode: r.mode, isPublic: r.isPublic,
     at: r.gameAt || 0, hand: r.game.handNo || 0, watchers: watchersOf(r).length,
     players: r.seats.map(s => Object.assign({ name: s.name, bot: !!s.bot }, seatAv(s))),
@@ -431,7 +441,8 @@ function liveListSoon() {
   }, 800);
 }
 function sendLive(c, games) {
-  games = games || liveGames();
+  const u = c.uid && ACC.user(c.uid);
+  games = (games || liveGames()).filter(g => !g.uids || (u && g.uids.some(id => id === u.id || u.friends[id] === 'ok'))).map(({ uids, ...g }) => g);
   send(c.ws, { type: 'liveList', games, imgs: newImgs(c, [].concat(...games.map(g => g.players.map(p => p.av)))) });
 }
 

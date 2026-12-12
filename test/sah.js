@@ -153,7 +153,7 @@ const WebSocket = require('ws');
 const server = require('../server/index.js');
 function client(port, name, auto) {
   const ws = new WebSocket(`ws://localhost:${port}/ws`);
-  const c = { ws, room: null, waiters: [], auto, last: '' };
+  const c = { ws, room: null, waiters: [], auto, last: '' , uname: 't' + Math.random().toString(36).slice(2, 12) };
   ws.on('message', d => {
     const m = JSON.parse(d);
     if (m.type !== 'room') return;
@@ -168,17 +168,20 @@ function client(port, name, auto) {
   c.until = (f, ms) => new Promise((res, rej) => { const t = setTimeout(() => rej(new Error('timeout')), ms || 20000); c.waiters.push(m => f(m) ? (clearTimeout(t), res(m), true) : false); });
   // igra je samo za prijavljene: svaki testni igrač napravi račun
   c.open = new Promise(r => {
-    ws.on('open', () => { c.send({ type: 'hello', name }); c.send({ type: 'register', agree: true, uname: 't' + Math.random().toString(36).slice(2, 12), pass: 'tajna123' }); });
+    ws.on('open', () => { c.send({ type: 'hello', name }); c.send({ type: 'register', agree: true, uname: c.uname, pass: 'tajna123' }); });
     ws.on('message', d => { const m = JSON.parse(d); if (m.type === 'account' && m.user) r(); });
   });
   return c;
 }
+// privatnu partiju smiju gledati samo prijatelji igrača
+function friends(x, y) { const A = server.accounts, u = A.byUname(x.uname), v = A.byUname(y.uname); A.befriend(u, v.uname); A.accept(v, u.id); }
 (async () => {
   await new Promise(r => server.listening ? r() : server.on('listening', r));
   const port = server.address().port;
   // dva igrača sa satom (3+2, ubrzano 100×): partija završi matom, remijem ili istekom vremena
   const a = client(port, 'Ana', true), b = client(port, 'Bruno', true), w = client(port, 'Gledatelj', false);
   await a.open; await b.open; await w.open;
+  friends(w, a);
   a.send({ type: 'create', mode: 4, kind: 'sah', sahClock: 3 });
   const lobby = await a.until(m => m.code);
   assert.strictEqual(lobby.kind, 'sah'); assert.strictEqual(lobby.mode, 2, 'šah je uvijek u dvoje'); assert.strictEqual(lobby.sahClock, 3);

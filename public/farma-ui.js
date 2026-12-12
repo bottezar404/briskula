@@ -1022,7 +1022,7 @@
         // nova divlja životinja na imanju
         if (!first && f.wild && (!pw || pw.t !== f.wild.t)) { const W = F.WILD[f.wild.k]; opts.toast(`${W.e} Na imanju se pojavio/la: ${W.n}! Brzo, dodirni je.`); if (opts.sound) { opts.beep(1200, 0.05); setTimeout(() => opts.beep(1500, 0.05), 90); } }
         if (!first && f.hx && (!phx || phx.t !== f.hx.t)) opts.toast(f.hx.g ? '🥅 Pala je tuča, ali mreža je obranila usjeve!' : f.hx.n ? `🧊 Pala je tuča i uništila ${f.hx.n} ${f.hx.n === 1 ? 'polje' : 'polja'}. Očisti ih i posadi ponovno.` : '🧊 Pala je tuča, ali nije ništa raslo.');
-        const pu = prevUpd; prevUpd = (f.upd || []).length ? f.upd[f.upd.length - 1].t : 0;
+        const pu = prevUpd; prevUpd = Math.max(0, ...(f.upd || []).map(x => x.t)); // najveći t, ne zadnji (stari zapisi nisu poredani)
         if (!first) for (const u of (f.upd || []).filter(x => x.t > pu)) { opts.toast(`👷 Gotovo: ${F.upName(u.k)} je sad na razini ${u.l}!`); fx('⬆️ ' + F.upName(u.k) + ' ' + u.l); }
         if (sheet && sheet.k === 'catch' && (!f.wild || f.wild.t !== sheet.t)) sheet = null;
         if (m.got && Object.keys(m.got).length) { const xy = lastXY && Date.now() - busy < 3000 ? lastXY : null; fx(gotTxt(m.got), xy && xy[0], xy && xy[1]); if (opts.sound) opts.beep(880, 0.06); }

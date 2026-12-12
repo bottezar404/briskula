@@ -300,6 +300,10 @@ F.setWeather('oblak'); // vrijeme (kiša, sunce) se posebno provjerava
   assert(/već gradi/.test(F.act(f, { type: 'up', k: 'b:mlin' }, t).err));
   F.tick(f, t + (F.B_UPTIME[2] - 1) * MIN); assert.strictEqual(F.bLv(f.bld.mlin), 1, 'još se gradi');
   F.tick(f, t + F.B_UPTIME[2] * MIN); assert.strictEqual(F.bLv(f.bld.mlin), 2); assert(!F.upsOf(f).length); assert.strictEqual(f.upd[0].k, 'b:mlin');
+  { // v2.45.3: dva majstora, oba gotova u istom ticku → f.upd poredan po t (inače obavijest iskače stalno)
+    const g = { ups: [{ k: 'z', l: 1, e: 500, s: 0 }, { k: 'n', l: 1, e: 200, s: 100 }], upd: [] };
+    F.upTick(g, 1000); assert.deepStrictEqual(g.upd.map(u => u.t), [200, 500]); assert.strictEqual(g.zid, 1); assert.strictEqual(g.bun, 1);
+  }
   f.inv = { psenica: 30 };
   const t2 = t + 12 * MIN; assert(F.act(f, { type: 'make', r: 'brasno' }, t2).ok);
   assert.strictEqual(f.bld.mlin.q[0].e, t2 + Math.round(F.RECIPES.brasno.m * MIN * 0.85));

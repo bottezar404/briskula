@@ -30,8 +30,14 @@ const MSGS = new Set(['farmaOpen', 'farmaAct', 'farmaFriends', 'farmaVisit', 'fa
 
 function create({ store, ACC, send, toUser, userRow, newImgs, day, tg, pushAccount, isAdmin }) {
   const key = uid => 'farma:' + uid;
-  const get = uid => store.get(key(uid)) || null;
-  const save = (uid, f) => store.put(key(uid), f);
+  // sigurnost: novčići moraju biti broj; da neka greška ne napravi NaN (s NaN svaka kupnja "uspije"), vrati zadnje ispravno stanje
+  const goodC = new Map();
+  const get = uid => { const f = store.get(key(uid)) || null; if (f && Number.isFinite(f.c) && !goodC.has(uid)) goodC.set(uid, f.c); return f; };
+  const save = (uid, f) => {
+    if (!Number.isFinite(f.c)) { console.error('stancija: neispravni novčići kod', uid, f.c); f.c = goodC.get(uid) || 0; }
+    else goodC.set(uid, f.c);
+    store.put(key(uid), f);
+  };
   function mine(uid) {
     let f = get(uid);
     if (!f) { f = F.newFarm(now()); F.tick(f, now()); save(uid, f); }

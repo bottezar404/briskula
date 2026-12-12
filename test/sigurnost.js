@@ -1,0 +1,124 @@
+// Sigurnost (provjera 12.12.2026.): poruke koje su prije rušile server ili varale ekonomiju.
+// Pokreni: node test/sigurnost.js
+'use strict';
+process.env.PORT = 0; process.env.BRK_PACE_SCALE = '0.01';
+process.env.BRK_DATA_FILE = ':memory:'; delete process.env.DATABASE_URL;
+const assert = require('assert');
+const WebSocket = require('ws');
+const F = require('../public/farma.js');
+const Shop = require('../public/shop.js');
+
+{ // Stancija: ključevi kao "constructor" nisu usjev/predmet, novčići ostaju broj
+  const t = 1e12;
+  for (const a of [{ type: 'plant', c: 'constructor', i: [1] }, { type: 'sell', it: 'constructor', n: 1 }, { type: 'sell', it: '__proto__', n: 1 },
+    { type: 'deco', k: 'toString', x: 5, y: 5 }, { type: 'make', r: 'constructor' }, { type: 'takeOut', b: 'constructor' },
+    { type: 'unmake', b: 'constructor', j: 0 }, { type: 'move', what: 'b', i: 'constructor', x: 5, y: 5 }]) {
+    const f = F.newFarm(t); f.lv = 30; f.plots[1] = {};
+    const r = F.act(f, a, t);
+    assert(r.err, 'odbijeno: ' + JSON.stringify(a));
+    assert(Number.isFinite(f.c), 'novčići su broj');
+  }
+  const v = F.newFarm(t), at = F.newFarm(t); v.lv = at.lv = 30;
+  assert(F.raid(v, 2, at, 1, 'x', 'constructor', t, 'd').err); assert(Number.isFinite(at.c));
+  assert.strictEqual(Shop.BY_ID.constructor, undefined);
+  console.log('stancija i trgovina: naslijeđeni ključevi odbijeni ok');
+}
+
+const server = require('../server/index.js');
+function client(port, uname, auth) {
+  const ws = new WebSocket(`ws://localhost:${port}/ws`);
+  const c = { ws, waiters: [], acc: null, last: {} };
+  ws.on('message', d => {
+    const m = JSON.parse(d);
+    c.last[m.type] = m;
+    if (m.type === 'account') c.acc = m.user;
+    if (m.type === 'auth') c.sess = m.token;
+    c.waiters = c.waiters.filter(w => !w(m));
+  });
+  c.send = m => ws.send(typeof m === 'string' ? m : JSON.stringify(m));
+  c.until = (f, ms) => new Promise((res, rej) => { const t = setTimeout(() => rej(new Error('timeout')), ms || 8000); c.waiters.push(m => f(m) ? (clearTimeout(t), res(m), true) : false); });
+  c.open = new Promise(r => ws.on('open', () => {
+    c.send({ type: 'hello', name: uname, auth });
+    if (!auth) c.send({ type: 'register', uname, pass: 'tajna123', agree: true });
+    c.until(m => m.type === 'account' && m.user).then(() => r());
+  }));
+  return c;
+}
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const alive = async port => { const g = client(port, 'zz' + Math.random().toString(36).slice(2, 8)); await g.open; g.ws.close(); };
+
+server.on('listening', async () => {
+  const port = server.address().port, id = Math.random().toString(36).slice(2, 7);
+  try {
+    // 1) poruka koja nije objekt (prije: cijeli server se srušio, i bez prijave)
+    const raw = new WebSocket(`ws://localhost:${port}/ws`);
+    await new Promise(r => raw.on('open', r));
+    for (const x of ['null', '5', '"x"', '[]', '{"type":null}', '{}']) raw.send(x);
+    await sleep(200); raw.close();
+    await alive(port);
+    console.log('neispravne poruke ne ruše server ok');
+
+    // 2) prevelika poruka se ne prima (zatvara vezu)
+    const big = new WebSocket(`ws://localhost:${port}/ws`);
+    await new Promise(r => big.on('open', r));
+    const closed = new Promise(r => big.on('close', r));
+    big.send(JSON.stringify({ type: 'hello', name: 'x'.repeat(400 * 1024) }));
+    await closed;
+    await alive(port);
+    console.log('prevelika poruka odbijena ok');
+
+    // 3) trgovina: "constructor" nije predmet (prije: dukati NaN pa vraćeni na početno stanje)
+    const a = client(port, 'sa' + id); await a.open;
+    const d0 = a.acc.duk;
+    a.send({ type: 'shopBuy', id: 'constructor' });
+    await a.until(m => m.type === 'error');
+    a.send({ type: 'account' }); await a.until(m => m.type === 'account' && m.user);
+    assert.strictEqual(a.acc.duk, d0);
+
+    // 4) Stancija preko servera: greške se ne šire, novčići ostaju
+    a.send({ type: 'farmaOpen' }); const f0 = (await a.until(m => m.type === 'farma')).f;
+    a.send({ type: 'farmaAct', a: { type: 'make', r: 'constructor' } });
+    a.send({ type: 'farmaAct', a: { type: 'sell', it: 'constructor', n: 1 } });
+    a.send({ type: 'farmaAct', a: { type: 'takeOut', b: 'constructor' } });
+    await sleep(300);
+    a.send({ type: 'farmaOpen' }); const f1 = (await a.until(m => m.type === 'farma')).f;
+    assert.strictEqual(f1.c, f0.c, 'novčići nepromijenjeni');
+    await alive(port);
+    console.log('trgovina i Stancija preko servera ok');
+
+    // 5) isti račun na oba mjesta (dvije kartice): ni pobjede ni dukati za "online"
+    const b = client(port, 'sa' + id, a.sess); await b.open;
+    a.send({ type: 'account' }); await a.until(m => m.type === 'account' && m.user);
+    const d1 = a.acc.duk;
+    for (let i = 0; i < 3; i++) {
+      a.send({ type: 'create', kind: 'xo', mode: 2 }); const r = await a.until(m => m.type === 'room' && m.code);
+      b.send({ type: 'join', code: r.code }); await b.until(m => m.type === 'room' && m.seats.every(Boolean));
+      a.send({ type: 'start' }); await a.until(m => m.type === 'room' && m.game);
+      b.send({ type: 'leave' }); await a.until(m => m.type === 'room' && m.game && m.game.phase === 'over');
+      a.send({ type: 'leave' }); await sleep(50);
+    }
+    a.send({ type: 'account' }); await a.until(m => m.type === 'account' && m.user);
+    assert.strictEqual(a.acc.duk, d1, 'bez dukata');
+    assert(!(a.acc.stats.online && a.acc.stats.online.xo), 'bez online pobjeda');
+    console.log('igra sam sa sobom se ne broji ok');
+
+    // 6) promjena lozinke odjavi druge uređaje
+    const other = client(port, 'sa' + id, a.sess); await other.open; // "drugi uređaj" s istom prijavom
+    const c2 = new WebSocket(`ws://localhost:${port}/ws`); // treća prijava, s lozinkom
+    const t3 = { last: {} }; c2.on('message', d => { const m = JSON.parse(d); t3.last[m.type] = m; });
+    await new Promise(r => c2.on('open', r));
+    c2.send(JSON.stringify({ type: 'hello', name: 'x' })); c2.send(JSON.stringify({ type: 'login', uname: 'sa' + id, pass: 'tajna123' }));
+    await sleep(300);
+    const sess3 = t3.last.auth.token;
+    a.send({ type: 'password', old: 'tajna123', pass: 'nova12345' });
+    await a.until(m => m.type === 'info');
+    await sleep(100);
+    assert(t3.last.account && t3.last.account.user === null && t3.last.account.expired, 'druga prijava je odjavljena');
+    assert.strictEqual(server.accounts.bySession(sess3), null, 'stara sesija ne vrijedi');
+    assert(server.accounts.bySession(a.sess), 'ova prijava ostaje');
+    console.log('promjena lozinke odjavljuje druge uređaje ok');
+
+    console.log('sigurnost: sve ok');
+    process.exit(0);
+  } catch (e) { console.error(e); process.exit(1); }
+});

@@ -132,7 +132,9 @@ const server = http.createServer((req, res) => {
   });
 });
 
-const wss = new WebSocketServer({ server, path: '/ws' });
+// maxPayload: najveća poruka iz preglednika (avatar je ~14 KB); zadano u ws je 100 MB, što bi moglo srušiti server
+const WS_MAX = 256 * 1024;
+const wss = new WebSocketServer({ server, path: '/ws', maxPayload: WS_MAX });
 const clients = new Map(); // token -> { ws, name, room }
 const rooms = new Map();   // code -> room
 
@@ -484,11 +486,17 @@ function startGame(r) {
 }
 
 // ---------- statistika ----------
+// najkraća online partija za koju se dobivaju dukati (BRK_ONLINE_MIN_MS samo za testove)
+const ONLINE_MIN_MS = process.env.BRK_ONLINE_MIN_MS != null ? +process.env.BRK_ONLINE_MIN_MS : 20000;
 function recordStats(r, g) {
   if (g.result) settleChips(r, g);
   if (!r.uids || !g.result) return;
   const res = g.result;
-  const section = r.humans >= 2 ? 'online' : 'bots';
+  // sigurnost: "online" znači barem dva RAZLIČITA računa za stolom; isti račun na dva mjesta (dvije kartice) ne broji se
+  // nikome, inače bi mogao igrati sam sa sobom i skupljati pobjede i dukate bez granice
+  const seen = new Map();
+  r.uids.forEach(uid => { if (uid) seen.set(uid, (seen.get(uid) || 0) + 1); }); // r.uids = tko je sjeo na početku partije
+  const section = seen.size >= 2 ? 'online' : 'bots';
   const key = Accounts.statKey(r.kind, r.low);
   // zadnja igra turnira: upiši i cijeli turnir (pobjeda = prvo mjesto)
   const st = r.tour && r.tour.done ? TR.standings(r.tour) : null;
@@ -500,7 +508,7 @@ function recordStats(r, g) {
   }
   r.uids.forEach((uid, i) => {
     const u = uid && ACC.user(uid);
-    if (!u) return;
+    if (!u || seen.get(uid) > 1) return;
     // tko je napustio partiju (umjesto njega igra bot), upiše mu se poraz, i kad njegov bot ili par pobijedi
     const left = !r.seats[i] || r.seats[i].bot;
     const out = left ? 'l' : res.draw ? 'd' : res.winners.includes(i) ? 'w' : 'l';
@@ -510,7 +518,8 @@ function recordStats(r, g) {
     if (stayed) {
       const E$ = Shop.EARN;
       if (r.kind === 'kviz') ACC.addKvizGame(u, 'mix'); // kviz s prijateljima: pitanja iz svih kategorija
-      if (section === 'online') ACC.addDuk(u, out === 'w' ? E$.onlineWin : out === 'd' ? E$.onlineDraw : E$.onlineLoss, out === 'w' ? 'pobjeda' : out === 'd' ? 'neriješeno' : 'odigrana partija');
+      // online: dukati tek ako je partija stvarno trajala (inače bi dva računa mogla odmah predavati jedan drugome)
+      if (section === 'online') { if (ms >= ONLINE_MIN_MS) ACC.addDuk(u, out === 'w' ? E$.onlineWin : out === 'd' ? E$.onlineDraw : E$.onlineLoss, out === 'w' ? 'pobjeda' : out === 'd' ? 'neriješeno' : 'odigrana partija'); }
       else ACC.addDuk(u, out === 'w' ? E$.botWin[r.level] || E$.botWin.normal : E$.botLoss, out === 'w' ? 'pobjeda protiv botova' : 'odigrana partija', true);
     }
     if (st) {
@@ -898,14 +907,18 @@ function kvrSchedule(kr) {
 function kvrStats(kr) {
   const res = kr.game.result;
   if (!res) return;
-  const now = Date.now(), solo = kr.members.length < 2;
+  const now = Date.now();
+  // sigurnost: isti račun otvoren u više kartica broji se kao jedan igrač (i dobiva nagradu samo jednom po krugu)
+  const accs = new Set(kr.members.map(t => { const c = clients.get(t); return c && c.uid; }).filter(Boolean));
+  const solo = accs.size < 2, paid = new Set();
   kr.since = kr.since || new Map();
   kr.members.forEach((t, i) => {
     const c = clients.get(t), sc = res.scores[i];
     const u = c && c.uid && ACC.user(c.uid);
     const ms = now - (kr.since.get(t) || now);
     kr.since.set(t, now); // sljedeći krug broji se od sad
-    if (!u) return;
+    if (!u || paid.has(u.id)) return;
+    paid.add(u.id);
     if (sc && sc.seen >= res.total / 2) {
       const E$ = Shop.EARN;
       ACC.addKvizGame(u, kr.id); // partija u kategoriji sobe
@@ -1494,8 +1507,16 @@ function accountMessage(m, token, c, ws, ip) {
     case 'account': if (u) send(ws, accountMsg(u, c)); return;
     case 'password': {
       if (!u) return;
-      const res = ACC.changePass(u, m.old, m.pass);
-      return res.error ? authErr(res.error) : send(ws, { type: 'info', msg: 'Lozinka je promijenjena.' });
+      const res = ACC.changePass(u, m.old, m.pass, c.sess);
+      if (res.error) return authErr(res.error);
+      // nova lozinka odjavljuje druge uređaje (npr. ako je netko drugi znao staru lozinku)
+      for (const tk of [...tokensOf(u.id)]) {
+        const tc = clients.get(tk);
+        if (!tc || tc === c || tc.sess === c.sess) continue;
+        detach(tk, tc); leaveCurrent(tk);
+        if (tc.ws) send(tc.ws, { type: 'account', user: null, friends: [], expired: true });
+      }
+      return send(ws, { type: 'info', msg: 'Lozinka je promijenjena.' });
     }
     case 'adminReset': {
       if (!isAppAdmin(u)) return err('To smije samo admin.');
@@ -1737,11 +1758,24 @@ const ACCOUNT_MSGS = new Set(['skokStart', 'galebStart', 'zmijaStart', 'zmijaEnd
 
 const GUEST_MSGS = new Set(['register', 'login', 'logout', 'profile', 'setName']);
 
+// ograničenje poruka po vezi (zaštita od zasipanja servera porukama); obična igra je daleko ispod toga
+const MSG_WIN = 5000, MSG_MAX = +process.env.BRK_MSG_MAX || 300;
 wss.on('connection', (ws, req) => {
-  let token = null;
+  let token = null, rate = { t: 0, n: 0 };
   const ip = ipOf(req);
+  // neispravan okvir (kriv UTF-8, prevelika poruka…): ws javi 'error' i zatvori vezu; bez ovoga bi se srušio cijeli server
+  ws.on('error', e => console.warn('ws:', e && e.code || e && e.message));
   ws.on('message', raw => {
     let m; try { m = JSON.parse(raw); } catch { return; }
+    // poruka mora biti objekt s tekstualnim tipom (npr. "null" ili "5" bi inače srušili cijeli server)
+    if (!m || typeof m !== 'object' || Array.isArray(m) || typeof m.type !== 'string') return;
+    const now = Date.now();
+    if (now - rate.t > MSG_WIN) rate = { t: now, n: 0 };
+    if (++rate.n > MSG_MAX) { if (rate.n === MSG_MAX + 1) console.warn('previše poruka s jedne veze:', ip); return; }
+    // greška u obradi jedne poruke ne smije srušiti server za sve igrače
+    try { onMessage(m); } catch (e) { console.error('poruka ' + String(m.type).slice(0, 30) + ':', e && e.stack || e); }
+  });
+  function onMessage(m) {
     if (m.type === 'hello') {
       token = (typeof m.token === 'string' && /^[a-f0-9]{32}$/.test(m.token)) ? m.token : crypto.randomBytes(16).toString('hex');
       const old = clients.get(token);
@@ -1936,7 +1970,7 @@ wss.on('connection', (ws, req) => {
         break;
       }
     }
-  });
+  }
   ws.on('close', () => {
     const c = token && clients.get(token);
     if (!c || c.ws !== ws) return;

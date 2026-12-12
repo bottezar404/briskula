@@ -6,7 +6,7 @@
  *                 (dukati i trgovina, vidi public/shop.js; duk nema dok se prvi put ne zatraži)
  *                 terms: { v, at }   (koju verziju uvjeta korištenja je prihvatio pri registraciji i kada; 16+)
  *                 tg: { chat, name, dm, inv, at, map, last }   (povezani Telegram, vidi server/telegram.js)
- *   sess:<hash> { uid, t }   (hash = sha256 tokena; sam token zna samo preglednik)
+ *   sess:<hash> { uid, t }   (hash = sha256 tokena; sam token zna samo preglednik; t = zadnje korištenje, istječe nakon 30 dana)
  *   dm:<a>:<b>  { seq, m: [{ id, f, t, at }], r: { <uid>: id zadnje pročitane } }   (a < b; direktne poruke među prijateljima)
  *   (poruke u dm i lobby mogu imati re: { emoji: [uid] } – emoji reakcije)
  *   lobby       { seq, m: [{ id, f, t, at, code? }] }   (grupni chat za sve, zadnjih LOBBY_KEEP poruka)
@@ -42,6 +42,8 @@ const krizDay = () => process.env.BRK_KRIZ_DAY || today();
 const prevDay = d => { const t = new Date(d + 'T12:00:00Z'); t.setUTCDate(t.getUTCDate() - 1); return t.toISOString().slice(0, 10); };
 // kazne u sekundama (provjera, otkriveno slovo) i bodovi: maxPts − 1 bod za svakih secPerPt sekundi, najmanje minPts
 const KRIZ_RULES = { chk: 20, hint: 30, maxPts: 1000, minPts: 100, secPerPt: 3 };
+// prijava (sesija) vrijedi SESSION_TTL od zadnjeg korištenja (BRK_SESSION_DAYS samo za testove/promjenu)
+const SESSION_TTL = (+process.env.BRK_SESSION_DAYS > 0 ? +process.env.BRK_SESSION_DAYS : 30) * 864e5, SESSION_TOUCH = 864e5;
 const sha = s => crypto.createHash('sha256').update(s).digest('hex');
 function hashPass(pass) {
   const salt = crypto.randomBytes(16).toString('hex');
@@ -66,6 +68,8 @@ function create(store) {
   const norm = s => String(s || '').normalize('NFC').trim();
   let kvTop = null; // popis korisnika s kviz bodovima (gradi se po potrebi)
 
+  // istekle prijave se brišu iz baze jednom na sat
+  setInterval(() => { if (!store.isReady()) return; const now = Date.now(); for (const [k, d] of store.docs) if (k.startsWith('sess:') && !(now - (d.t || 0) < SESSION_TTL)) store.del(k); }, 3600e3).unref();
   function newSession(uid) {
     const token = crypto.randomBytes(24).toString('hex');
     store.put('sess:' + sha(token), { uid, t: Date.now() });
@@ -86,7 +90,7 @@ function create(store) {
   setInterval(() => { const now = Date.now(); for (const [k, f] of fails) if (now - f.t > FAIL_WIN) fails.delete(k); for (const [k, r] of regs) if (now - r.t > REG_WIN) regs.delete(k); }, 60000).unref();
 
   const api = {
-    ready: store.ready, isReady: store.isReady, kind: store.kind, flush: store.flush, STAT_KEYS, statKey, user, save,
+    SESSION_TTL, ready: store.ready, isReady: store.isReady, kind: store.kind, flush: store.flush, STAT_KEYS, statKey, user, save,
     /** svi računi (npr. za Telegram: koji chat pripada kojem računu) */
     docs: () => { const a = []; for (const [k, u] of store.docs) if (k.startsWith('user:')) a.push(u); return a; },
     byUname: n => { const id = byName.get(norm(n).toLowerCase()); return id ? user(id) : null; },
@@ -125,8 +129,13 @@ function create(store) {
 
     bySession(token) {
       if (typeof token !== 'string' || !/^[a-f0-9]{48}$/.test(token)) return null;
-      const s = store.get('sess:' + sha(token));
-      return s ? user(s.uid) : null;
+      const k = 'sess:' + sha(token), s = store.get(k);
+      if (!s) return null;
+      // prijava istječe nakon SESSION_TTL bez korištenja; svaki dolazak je produžuje (zapis najviše jednom na dan)
+      const now = Date.now();
+      if (!(now - (s.t || 0) < SESSION_TTL)) { store.del(k); return null; }
+      if (now - s.t > SESSION_TOUCH) { s.t = now; store.put(k, s); }
+      return user(s.uid);
     },
     logout(token) { if (typeof token === 'string') store.del('sess:' + sha(token)); },
 

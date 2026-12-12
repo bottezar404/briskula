@@ -9,6 +9,13 @@ const B = require('../public/bot.js');
 const TB = require('../public/treseta-bot.js');
 const server = require('../server/index.js');
 
+// privatnu partiju smiju gledati samo prijatelji igrača
+async function friends(x, y) {
+  x.send({ type: 'friendAdd', uname: y.acc.uname });
+  await y.until(m => m.type === 'account' && m.friends && m.friends.some(f => f.id === x.acc.id));
+  y.send({ type: 'friendAccept', id: x.acc.id });
+  await x.until(m => m.type === 'account' && m.friends && m.friends.some(f => f.id === y.acc.id && f.status === 'ok'));
+}
 function client(port, name, auto) {
   const ws = new WebSocket(`ws://localhost:${port}/ws`);
   const c = { ws, room: null, live: null, msgs: [], waiters: [], auto };
@@ -17,6 +24,7 @@ function client(port, name, auto) {
     c.msgs.push(m);
     if (m.type === 'room') c.room = m;
     if (m.type === 'liveList') c.live = m.games;
+    if (m.type === 'account' && m.user) c.acc = m.user;
     c.waiters = c.waiters.filter(w => !w(m));
     const g = m.type === 'room' && m.game;
     if (!g || !c.auto) return;
@@ -38,6 +46,7 @@ function client(port, name, auto) {
   const port = server.address().port;
   const a = client(port, 'Ana', true), b = client(port, 'Bruno', true), w = client(port, 'Gledo', false);
   await a.open; await b.open; await w.open;
+  await friends(w, a);
   w.send({ type: 'live' });
   await w.until(m => m.type === 'liveList' && m.games.length === 0);
 
@@ -52,6 +61,17 @@ function client(port, name, auto) {
   a.send({ type: 'start', fillBots: true });
 
   const list = await w.until(m => m.type === 'liveList' && m.games.length === 1);
+  // tko nije prijatelj nikoga za stolom, privatnu partiju ne vidi u popisu i ne može je gledati
+  const st = client(port, 'Stranac', false); await st.open;
+  st.send({ type: 'live' });
+  const sl = await st.until(m => m.type === 'liveList');
+  assert.strictEqual(sl.games.length, 0, 'stranac vidi privatnu partiju');
+  st.send({ type: 'watch', code: lobby.code });
+  assert(/privatna/.test((await st.until(m => m.type === 'error')).msg));
+  st.send({ type: 'join', code: lobby.code });
+  await st.until(m => m.type === 'error');
+  st.ws.close();
+  console.log('gledanje ok: privatnu partiju vide samo prijatelji');
   const lg = list.games[0];
   assert.strictEqual(lg.code, lobby.code); assert.strictEqual(lg.mode, 4); assert.strictEqual(lg.kind, 'briskula');
   assert.deepStrictEqual(lg.players.map(p => p.name).slice(0, 2), ['Ana', 'Bruno']);
@@ -91,7 +111,7 @@ function client(port, name, auto) {
   await a.until(m => m.type === 'room' && m.kind === 'treseta');
   a.send({ type: 'start', fillBots: true });
   await a.until(m => m.type === 'room' && m.game && m.game.phase === 'play');
-  const c = client(port, 'Cvita', false); await c.open;
+  const c = client(port, 'Cvita', false); await c.open; await friends(c, b);
   c.send({ type: 'join', code: lobby.code });
   const cv = await c.until(m => m.type === 'room' && m.game);
   assert.strictEqual(cv.spec, true); assert.deepStrictEqual(cv.game.hand, []);
@@ -103,7 +123,7 @@ function client(port, name, auto) {
 
   // poker: karte ostalih se ne vide dok se ne otkriju
   const p1 = client(port, 'Pero', true), p2 = client(port, 'Pava', false);
-  await p1.open; await p2.open;
+  await p1.open; await p2.open; await friends(w, p2);
   p1.auto = false;
   p1.send({ type: 'create', mode: 3, kind: 'poker', turnTime: 0 });
   const pl = await p1.until(m => m.type === 'room' && m.code);

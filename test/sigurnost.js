@@ -120,6 +120,14 @@ server.on('listening', async () => {
     assert(!(a.acc.stats.online && a.acc.stats.online.xo), 'bez online pobjeda');
     console.log('igra sam sa sobom se ne broji ok');
 
+    // 7) HTTP put s nul-znakom (/%00) ne smije srušiti server (provjera 16.12.2026.)
+    const http = require('http');
+    const get = u => new Promise((ok, no) => http.get({ host: '127.0.0.1', port, path: u }, r => { r.resume(); r.on('end', () => ok(r.statusCode)); }).on('error', no));
+    for (const u of ['/%00', '/index.html%00', '/%00/../server/index.js', '/..%2Fpublic%00x']) assert.strictEqual(await get(u), 400, 'nul-znak odbijen: ' + u);
+    assert.strictEqual(await get('/health'), 200, 'server i dalje radi');
+    assert.strictEqual(await get('/..%2Fpublic-x%2Fa.js'), 403, 'izlaz iz public mape odbijen');
+    console.log('nul-znak u putu ne ruši server ok');
+
     // 6) promjena lozinke odjavi druge uređaje
     const other = client(port, 'sa' + id, a.sess); await other.open; // "drugi uređaj" s istom prijavom
     const c2 = new WebSocket(`ws://localhost:${port}/ws`); // treća prijava, s lozinkom

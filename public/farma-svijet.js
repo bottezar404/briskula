@@ -574,7 +574,7 @@
       if (D.trap) { if (ro && !bat) return; if (v === 0) { const [cx, cy] = iso(o.x + 0.5, o.y + 0.5); ctx.drawImage(emo('💥'), cx - 10, cy - 18, 20, 20); return; } const [cx, cy] = iso(o.x + 0.5, o.y + 0.5); ctx.fillStyle = 'rgba(40,30,20,.55)'; ctx.beginPath(); ctx.ellipse(cx, cy, 14, 7, 0, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = '#7a5532'; ctx.lineWidth = 1.5; for (let i = -1; i <= 1; i++) { ctx.beginPath(); ctx.moveTo(cx - 10, cy + i * 3); ctx.lineTo(cx + 10, cy - i * 3); ctx.stroke(); } return; }
       if (v === 0) return rubble(o, t);
       if (D.wall) {
-        drawWall(o, l);
+        drawWall(o, l, t);
       } else if (k === 'kula' || k === 'ulje') {
         const g = box(o.x + 0.2, o.y + 0.2, 0.6, 0.6, k === 'ulje' ? ['#bfae94', '#a39276'] : ['#d6ccb4', '#bab097'], ['#7a3f2c', '#5e2f20'], 34 + l * 4, 12);
         ctx.fillStyle = '#2e2a24'; ctx.fillRect(g.cx - 2, g.cy - g.hgt * 0.7, 4, 7);
@@ -602,27 +602,61 @@
       if (key !== wallKey) { wallKey = key; wallSet = new Set(o.filter(q => q[0] === 'zid').map(q => q[1] + ',' + q[2])); }
       return wallSet;
     }
+    // 🧱 v2.48.2 (Ivan): svaka razina zidina izgleda drukčije, da se vidi koje su jače
+    //   1 drvena palisada · 2 suhozid · 3 klesani kamen sa zupcima · 4 tamni bedem s puškarnicama · 5 utvrda sa zlatnim rubom i zastavicama
+    const WALL_LOOK = [null,
+      { face: '#8a6238', side: '#a87b4a', top: '#c79a63', line: 'rgba(50,30,10,.45)', wood: 1 },
+      { face: '#b3a88f', side: '#c8bea6', top: '#ddd4bf', line: 'rgba(70,60,40,.4)', rough: 1 },
+      { face: '#8f8674', side: '#a9a08c', top: '#d8cfba', line: 'rgba(60,50,35,.35)', cren: 1 },
+      { face: '#5f5a52', side: '#777166', top: '#a59e90', line: 'rgba(25,22,18,.45)', cren: 1, slit: 1 },
+      { face: '#4c5466', side: '#636c80', top: '#c9a646', line: 'rgba(20,22,30,.5)', cren: 1, slit: 1, flag: 1 },
+    ];
     function wallSeg(u1, v1, u2, v2, h, l) {
-      const [a, b] = iso(u1, v1), [c, d] = iso(u2, v2);
-      ctx.fillStyle = l >= 3 ? '#8f8674' : '#a39a86';
+      const L = WALL_LOOK[Math.max(1, Math.min(5, l))], [a, b] = iso(u1, v1), [c, d] = iso(u2, v2);
+      ctx.fillStyle = L.face;
       ctx.beginPath(); ctx.moveTo(a, b + 2); ctx.lineTo(c, d + 2); ctx.lineTo(c, d + 2 - h); ctx.lineTo(a, b + 2 - h); ctx.closePath(); ctx.fill();
-      ctx.strokeStyle = 'rgba(60,50,35,.35)'; ctx.lineWidth = 0.7;
+      ctx.strokeStyle = L.line; ctx.lineWidth = 0.8;
+      if (L.wood) { // okomiti kolci sa šiljcima
+        for (let i = 0; i <= 4; i++) { const x = a + (c - a) * i / 4, y = b + (d - b) * i / 4; ctx.beginPath(); ctx.moveTo(x, y + 2); ctx.lineTo(x, y + 2 - h); ctx.stroke(); }
+        ctx.fillStyle = L.top;
+        for (let i = 0; i < 4; i++) { const x0 = a + (c - a) * i / 4, y0 = b + (d - b) * i / 4 - h + 2, x1 = a + (c - a) * (i + 1) / 4, y1 = b + (d - b) * (i + 1) / 4 - h + 2; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo((x0 + x1) / 2, (y0 + y1) / 2 - 5); ctx.lineTo(x1, y1); ctx.closePath(); ctx.fill(); }
+        return;
+      }
       for (let r = 1; r < h / 4; r++) { ctx.beginPath(); ctx.moveTo(a, b + 2 - r * 4); ctx.lineTo(c, d + 2 - r * 4); ctx.stroke(); }
-      ctx.strokeStyle = '#d8cfba'; ctx.lineWidth = 7; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(a, b - h); ctx.lineTo(c, d - h); ctx.stroke(); ctx.lineCap = 'butt';
+      if (L.rough) { ctx.fillStyle = 'rgba(80,70,50,.25)'; for (let i = 1; i < 4; i++) { const x = a + (c - a) * i / 4, y = b + (d - b) * i / 4; ctx.beginPath(); ctx.ellipse(x, y - h / 2 + (i % 2) * 3, 2.5, 1.6, 0, 0, Math.PI * 2); ctx.fill(); } }
+      if (L.slit) { ctx.fillStyle = '#1d1a16'; const x = (a + c) / 2, y = (b + d) / 2; ctx.fillRect(x - 1, y - h * 0.65, 2, 5); }
+      ctx.strokeStyle = L.top; ctx.lineWidth = 7; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(a, b - h); ctx.lineTo(c, d - h); ctx.stroke(); ctx.lineCap = 'butt';
+      if (L.cren) { ctx.fillStyle = L.top; for (const k of [0.25, 0.75]) { const x = a + (c - a) * k, y = b + (d - b) * k - h; ctx.fillRect(x - 2.5, y - 6, 5, 5); } }
     }
-    function drawWall(o, l) {
-      const W = wallsOf(), h = 12 + l * 2, cx = o.x + 0.5, cy = o.y + 0.5;
+    function drawWall(o, l, t) {
+      l = Math.max(1, Math.min(5, l));
+      const W = wallsOf(), L = WALL_LOOK[l], h = 10 + l * 3, cx = o.x + 0.5, cy = o.y + 0.5;
       const alive = (x, y) => W.has(x + ',' + y) && batHp(x, y) !== 0;
       // spojevi prema susjedima straga (lijevo i gore) crtaju se prvi, da ih stup prekrije
       if (alive(o.x - 1, o.y)) wallSeg(cx - 0.5, cy, cx, cy, h, l);
       if (alive(o.x, o.y - 1)) wallSeg(cx, cy - 0.5, cx, cy, h, l);
       if (alive(o.x + 1, o.y)) wallSeg(cx, cy, cx + 0.5, cy, h, l);
       if (alive(o.x, o.y + 1)) wallSeg(cx, cy, cx, cy + 0.5, h, l);
-      const [px, py] = iso(cx, cy), r = 7;
-      ctx.fillStyle = '#9a917d'; ctx.fillRect(px - r, py - h - 4, r * 2, h + 6);
-      ctx.fillStyle = '#b9b09b'; ctx.fillRect(px - r, py - h - 4, r, h + 6);
-      ctx.fillStyle = '#e2dac6'; ctx.beginPath(); ctx.ellipse(px, py - h - 4, r, r / 2, 0, 0, Math.PI * 2); ctx.fill();
-      if (l >= 2) { ctx.fillStyle = '#cfc6b0'; ctx.fillRect(px - 6, py - h - 10, 4, 5); ctx.fillRect(px + 2, py - h - 10, 4, 5); }
+      const [px, py] = iso(cx, cy), r = l >= 4 ? 8 : 7;
+      if (L.wood) { // debeli kolac
+        ctx.fillStyle = L.face; ctx.fillRect(px - 4, py - h - 2, 8, h + 4);
+        ctx.fillStyle = L.side; ctx.fillRect(px - 4, py - h - 2, 4, h + 4);
+        ctx.fillStyle = L.top; ctx.beginPath(); ctx.moveTo(px - 4, py - h - 2); ctx.lineTo(px, py - h - 10); ctx.lineTo(px + 4, py - h - 2); ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = '#3e2a14'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(px - 4, py - h * 0.45); ctx.lineTo(px + 4, py - h * 0.45); ctx.stroke();
+        return;
+      }
+      const ph = h + (l >= 4 ? 4 : 0);
+      ctx.fillStyle = L.face; ctx.fillRect(px - r, py - ph - 4, r * 2, ph + 6);
+      ctx.fillStyle = L.side; ctx.fillRect(px - r, py - ph - 4, r, ph + 6);
+      if (l >= 3) { ctx.strokeStyle = L.line; ctx.lineWidth = 0.8; for (let y = py - 2; y > py - ph; y -= 4) { ctx.beginPath(); ctx.moveTo(px - r, y); ctx.lineTo(px + r, y); ctx.stroke(); } }
+      ctx.fillStyle = L.top; ctx.beginPath(); ctx.ellipse(px, py - ph - 4, r, r / 2, 0, 0, Math.PI * 2); ctx.fill();
+      if (L.cren) { ctx.fillStyle = L.top; ctx.fillRect(px - r, py - ph - 10, 4, 6); ctx.fillRect(px - 2, py - ph - 11, 4, 6); ctx.fillRect(px + r - 4, py - ph - 10, 4, 6); }
+      if (L.slit) { ctx.fillStyle = '#1d1a16'; ctx.fillRect(px - 1, py - ph * 0.6, 2, 6); }
+      if (L.flag && ((o.x * 7 + o.y * 3) % 3 === 0)) { // zastavica na svakom trećem stupu
+        const fx = px, fy = py - ph - 11, wv = Math.sin((t || 0) / 300 + o.x) * 1.5;
+        ctx.strokeStyle = '#3d2f1e'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(fx, fy); ctx.lineTo(fx, fy - 13); ctx.stroke();
+        ctx.fillStyle = '#c62f2b'; ctx.beginPath(); ctx.moveTo(fx, fy - 13); ctx.lineTo(fx + 9, fy - 10 + wv); ctx.lineTo(fx, fy - 7); ctx.closePath(); ctx.fill();
+      }
     }
     // 🪖 vojarne (v2.42): svaka vrsta vojnika ima svoju zgradu
     const VOJ_LOOK = {

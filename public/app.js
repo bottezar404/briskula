@@ -492,6 +492,7 @@
         else if (m.type === 'galebSaved') { gbTopAt = 0; if (m.rec) toast('🏆 Novi rekord u Galebu je spremljen na račun!'); }
         else if (m.type === 'zmijaTop') { if (m.imgs) Object.assign(imgCache, m.imgs); zmTop = m; zmTopAt = Date.now(); zmTopPaint(); }
         else if (m.type === 'zmijaSaved') { zmTopAt = 0; if (m.rec) toast('🏆 Novi rekord u Zmiji je spremljen na račun!'); }
+        else if (m.type === 'skokRep') { if (m.err) { toast(m.err); skTopPaint(); } else startSkokReplay(m); }
         else if (m.type === 'skokSaved') { skTopAt = 0; if (m.rec) toast('🏆 Novi rekord u Skakavcu je spremljen na račun!'); }
         else if (m.type === 'kvTop') { if (m.imgs) Object.assign(imgCache, m.imgs); kvTop = m; kvTopPaint(); }
         else if (m.type === 'poke') onPoke(m);
@@ -2745,7 +2746,9 @@
   }
 
   // ---------- Skakavac (igra skakanja po platformama, za jednog igrača) ----------
-  let skokRun = null, skTop = null, skTopAt = 0;
+  let skokRun = null, skTop = null, skTopAt = 0, skBoard = 'm';
+  const MJESECI = ['siječanj', 'veljača', 'ožujak', 'travanj', 'svibanj', 'lipanj', 'srpanj', 'kolovoz', 'rujan', 'listopad', 'studeni', 'prosinac'];
+  const mjesec = k => MJESECI[(+String(k).slice(5, 7) || 1) - 1] || k;
   const skBest = () => Math.max(store.get('skokBest', 0) || 0, (acc.user && acc.user.skok && acc.user.skok.best) || 0);
   function skokPanelHtml() {
     const k = acc.user && acc.user.skok, best = skBest(), touch = matchMedia('(pointer: coarse)').matches;
@@ -2762,18 +2765,29 @@
   }
   function skTopHtml() {
     const t = skTop;
-    const row = x => `<li class="${x.me ? 'mine' : ''}"><span class="kv-tr">${['🥇', '🥈', '🥉'][x.rank - 1] || x.rank + '.'}</span>${avatar({ av: x.av, name: x.name }, 'xs')}<span class="kv-tn">${esc(x.name)}</span><span class="muted sk-fl">${x.floor}. kat</span><b>${x.pts}</b></li>`;
+    const b = skBoard === 'a' ? 'a' : 'm';
+    // v2.49 (prijedlog #49): ▶️ = snimka igre kojom je postignut rekord
+    const row = x => `<li class="${x.me ? 'mine' : ''}"><span class="kv-tr">${['🥇', '🥈', '🥉'][x.rank - 1] || x.rank + '.'}</span>${avatar({ av: x.av, name: x.name }, 'xs')}<span class="kv-tn">${esc(x.name)}</span><span class="muted sk-fl">${x.floor}. kat</span><b>${x.pts}</b>${x.rep && x.rank <= 10 ? `<button class="sk-play" data-skrep="${b}:${x.rank}" title="Pogledaj snimku" aria-label="Pogledaj snimku">▶️</button>` : '<span class="sk-play0"></span>'}</li>`;
     let body = '<p class="muted">Učitavanje…</p>';
     if (t) {
-      body = t.top.length ? `<ol class="kv-board">${t.top.map(row).join('')}${t.me && t.me.rank > t.top.length ? `<li class="gap">…</li>${row(t.me)}` : ''}</ol>` : '<p class="muted">Još nitko nema rezultat. Budi prvi/a!</p>';
-      body += `<p class="muted kv-tnote">${t.guest ? 'Imena na ljestvici vide samo prijavljeni. Prijavi se da ti se rekord pamti i da uđeš na ljestvicu.' : `Za svakih ${SH.EARN.skokPer} katova dobiješ 1 ${SH.cur(1)} (najviše ${SH.EARN.skokMax} po igri).`}</p>`;
+      const top = b === 'm' ? t.mtop || [] : t.top, me = b === 'm' ? t.mme : t.me;
+      body = t.champ ? `<p class="sk-champ">👑 Pobjednik mjeseca (${esc(mjesec(t.champ.k))}): <b>${esc(t.champ.name || 'skriveno')}</b>${t.champ.me ? ' (ti!)' : ''} · ${t.champ.pts} bodova</p>` : '';
+      body += top.length ? `<ol class="kv-board">${top.map(row).join('')}${me && me.rank > top.length ? `<li class="gap">…</li>${row(me)}` : ''}</ol>` : `<p class="muted">${b === 'm' ? 'Ovaj mjesec još nitko nema rezultat. Budi prvi/a!' : 'Još nitko nema rezultat. Budi prvi/a!'}</p>`;
+      body += `<p class="muted kv-tnote">${t.guest ? 'Imena na ljestvici vide samo prijavljeni. Prijavi se da ti se rekord pamti i da uđeš na ljestvicu.' : `${b === 'm' ? 'Mjesečna ljestvica kreće ispočetka 1. u mjesecu. ' : ''}▶️ pokreće snimku rekordne igre. Za svakih ${SH.EARN.skokPer} katova dobiješ 1 ${SH.cur(1)} (najviše ${SH.EARN.skokMax} po igri).`}</p>`;
     }
-    return `<div class="kv-th">🏆 Ljestvica rekorda</div>${body}`;
+    const tab = (k, n) => `<button class="small ${b === k ? '' : 'ghost'}" data-skb="${k}">${n}</button>`;
+    return `<div class="kv-th">🏆 Ljestvica rekorda</div><div class="sk-tabs">${tab('m', '📅 ' + (t && t.month ? mjesec(t.month)[0].toUpperCase() + mjesec(t.month).slice(1) : 'Ovaj mjesec'))}${tab('a', '🏆 Svih vremena')}</div>${body}`;
   }
   function skTopPaint() { const el = document.getElementById('skTop'); if (el) el.innerHTML = skTopHtml(); }
   function skTopAsk() { if (window.BRK_OFFLINE || Date.now() - skTopAt < 15000) return; skTopAt = Date.now(); getNet().send({ type: 'skokTop' }); }
   function bindSkokPanel(needName) {
     $app.querySelector('#playSkok').onclick = () => { needName(); startSkok(); };
+    const box = $app.querySelector('#skTop');
+    if (box) box.onclick = e => {
+      const t = e.target.closest('[data-skb]'); if (t) { skBoard = t.dataset.skb; skTopPaint(); return; }
+      const p = e.target.closest('[data-skrep]');
+      if (p && net) { const [b, rank] = p.dataset.skrep.split(':'); p.disabled = true; net.send({ type: 'skokRep', b, rank: +rank }); }
+    };
     skTopAsk();
   }
   function startSkok() {
@@ -2789,7 +2803,8 @@
         if (res.score > (store.get('skokBest', 0) || 0)) store.set('skokBest', res.score);
         const n = Math.min(SH.EARN.skokMax, Math.floor(res.floor / SH.EARN.skokPer));
         if (loggedIn() && net && !window.BRK_OFFLINE) {
-          net.send({ type: 'skokEnd', score: res.score, floor: res.floor, ms: res.ms, combo: res.combo });
+          // snimka igre ide uz rezultat (server je provjeri i spremi uz rekord); preduga snimka se ne šalje
+          net.send({ type: 'skokEnd', score: res.score, floor: res.floor, ms: res.ms, combo: res.combo, rep: res.rep && res.rep.d.length <= 200000 ? res.rep : undefined });
           skTopAt = 0;
           if (extra) extra.innerHTML = n ? `<p class="sk-duk">+${n} ${SH.cur(n)}</p>` : `<p class="muted">Dođi do ${SH.EARN.skokPer}. kata za prvi dukat.</p>`;
         } else if (extra && !window.BRK_OFFLINE) extra.innerHTML = '<p class="muted">Prijavi se da ti se rekord pamti na računu i ljestvici (i za dukate).</p>';
@@ -2797,6 +2812,18 @@
       onExit() { skokRun = null; document.body.classList.remove('sk-on'); render(); },
     });
     renderSideF(); // ladica prijatelja se skriva tek kad igra već teče
+  }
+  // ▶️ snimka rekordne igre s ljestvice (v2.49)
+  function startSkokReplay(m) {
+    if (skokRun || room) return;
+    if (!m.rep || m.rep.v !== SK.REPV) return toast(m.err || 'Ta snimka je iz starije verzije igre i ne može se pustiti.');
+    document.body.classList.add('sk-on');
+    modal = null;
+    skokRun = SK.play($app, {
+      sound: S.sound, beep, replay: Object.assign({ title: `${m.name} · ${m.pts} bodova` }, m.rep),
+      onExit() { skokRun = null; document.body.classList.remove('sk-on'); render(); },
+    });
+    renderSideF();
   }
 
   // ---------- Zmija (grozdovi u vinogradu, za jednog igrača) ----------

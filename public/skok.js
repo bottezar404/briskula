@@ -64,10 +64,20 @@
     const L = WALL, R = W - WALL;
     if (p.tu !== g.t) {
       // pomična grančica: klizi po cijeloj širini; dx = pomak u ovoj sličici (nosi skakavca)
-      const x0 = L + (R - L - p.w) * (0.5 + 0.5 * Math.sin(g.t * p.sp + p.ph));
+      const x0 = L + (R - L - p.w) * (0.5 + 0.5 * dsin(g.t * p.sp + p.ph));
       p.dx = p.tu == null ? 0 : x0 - p.x0; p.x0 = x0; p.x1 = x0 + p.w; p.tu = g.t;
     }
     return p;
+  }
+  /** sinus samo od + − × ÷ (isti rezultat u svakom pregledniku i na serveru, da snimka igre ide jednako) */
+  function dsin(x) {
+    const TP = 6.283185307179586, PI = 3.141592653589793;
+    x -= Math.floor(x / TP) * TP;
+    let s = 1;
+    if (x > PI) { x -= PI; s = -1; }
+    if (x > PI / 2) x = PI - x;
+    const q = x * x;
+    return s * x * (1 - q / 6 * (1 - q / 20 * (1 - q / 42 * (1 - q / 72 * (1 - q / 110)))));
   }
   const itemX = p => p.x0 + (p.x1 - p.x0) * p.item.f;
   const SPRING_V = 30;
@@ -189,7 +199,55 @@
     }
   }
 
-  const Engine = { itemX, SPRING_V, W, WALL, FH, PW, PH, COMBO_T, START_FLOOR, LEVEL_T, MAX_LEVEL, ZONES, zoneOf, speedOf, newGame, step, plat, score };
+
+  // ---------- snimka igre (replay): sjeme + upravljanje po sličicama (v2.49, prijedlog #49) ----------
+  // Upravljanje se zaokruži na 17 jačina lijevo/desno × skok, pa je svaka sličica jedno slovo;
+  // ponavljanja se sažmu (npr. "Q120" = 120 sličica istog), "~720" = promjena visine pogleda.
+  const REPV = 1, RA = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefgh';
+  function qInp(inp) {
+    const q = typeof inp.ax === 'number' ? Math.round(Math.max(-1, Math.min(1, inp.ax)) * 8) : (inp.r ? 8 : 0) - (inp.l ? 8 : 0);
+    return { c: RA[(q + 8) * 2 + (inp.j ? 1 : 0)], inp: { ax: q / 8, j: !!inp.j } };
+  }
+  function cInp(c) { const i = RA.indexOf(c); return { ax: ((i >> 1) - 8) / 8, j: !!(i & 1) }; }
+  function setView(g, h) { const d = h - g.viewH; g.viewH = h; g.cam -= d; }
+  function recorder(seed, h) {
+    let d = '', lc = '', n = 0;
+    const run = () => n ? lc + (n > 1 ? n : '') : '';
+    return {
+      frame(c) { if (c === lc) n++; else { d += run(); lc = c; n = 1; } },
+      view(h2) { d += run() + '~' + h2; lc = ''; n = 0; },
+      out: () => ({ v: REPV, s: seed, h, d: d + run() }),
+    };
+  }
+  const okView = h => Number.isInteger(h) && h >= 300 && h <= 2000;
+  /** pokreće snimku: { g, next() } – next() odigra jednu sličicu, false kad snimke nestane */
+  function replayer(rep) {
+    const g = newGame(rep.s, rep.h), d = String(rep.d || ''), re = /([A-Za-h])(\d{0,7})|~(\d{1,4})/y;
+    let pos = 0, cur = null, left = 0, bad = false;
+    function input() {
+      while (!left) {
+        if (pos >= d.length) return null;
+        re.lastIndex = pos;
+        const m = re.exec(d);
+        if (!m) { bad = true; return null; }
+        pos = re.lastIndex;
+        if (m[3]) { const h = +m[3]; if (!okView(h)) { bad = true; return null; } setView(g, h); }
+        else { cur = cInp(m[1]); left = m[2] ? +m[2] : 1; if (!left) { bad = true; return null; } }
+      }
+      left--; return cur;
+    }
+    return { g, get bad() { return bad; }, next() { if (g.over) return false; const i = input(); if (!i) return false; step(g, i); return true; } };
+  }
+  /** odigra cijelu snimku bez crtanja (server provjerava rezultat); null = neispravna ili preduga */
+  function simulate(rep, maxFrames) {
+    if (!rep || rep.v !== REPV || !Number.isInteger(rep.s) || !okView(rep.h) || typeof rep.d !== 'string') return null;
+    const R = replayer(rep);
+    let n = 0;
+    while (R.next()) if (++n > maxFrames) return null;
+    return R.bad ? null : R.g;
+  }
+
+  const Engine = { REPV, qInp, cInp, recorder, replayer, simulate, setView, dsin, itemX, SPRING_V, W, WALL, FH, PW, PH, COMBO_T, START_FLOOR, LEVEL_T, MAX_LEVEL, ZONES, zoneOf, speedOf, newGame, step, plat, score };
 
   // ================= crtanje i upravljanje (samo u pregledniku) =================
   function lerpHex(a, b, t) {
@@ -323,16 +381,19 @@
    * Pokreni igru u elementu host. opts: { sound, best, onEnd(result), onExit(), beep(f, d, type) }
    * Vraća { stop() }.
    */
+  const esc = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   function play(host, opts) {
     opts = opts || {};
     const isTouch = matchMedia('(pointer: coarse)').matches;
     // na mobitelu: 'prst' = povlačenje prstom po ekranu (zadano) ili 'gumbi'; auto = skače sam
-    const drag = isTouch && opts.ctrl !== 'gumbi', auto = !!opts.auto;
+    const RP = opts.replay || null; // gledanje snimke tuđe igre
+    const drag = !RP && isTouch && opts.ctrl !== 'gumbi', auto = !!opts.auto;
     host.innerHTML = `<div class="sk-wrap">
       <canvas class="sk-cv" aria-label="Skakavac"></canvas>
       <div class="sk-top"><button class="sk-btn sk-x" data-sk="exit" aria-label="Izađi">✕</button><button class="sk-btn sk-p" data-sk="pause" aria-label="Pauza">❚❚</button></div>
       <div class="sk-joy hid"><span></span></div>
-      <div class="sk-pad${isTouch && !drag ? '' : ' hid'}">
+      ${RP ? `<div class="sk-rp"><span>▶️ ${esc(RP.title || 'Snimka')}</span><button class="sk-btn sk-spd" data-sk="spd" aria-label="Brzina">1×</button></div>` : ''}
+      <div class="sk-pad${isTouch && !drag && !RP ? '' : ' hid'}">
         <button class="sk-k" data-k="l" aria-label="Lijevo">◀</button><button class="sk-k" data-k="r" aria-label="Desno">▶</button>
         <button class="sk-k sk-j" data-k="j" aria-label="Skok">SKOK</button>
       </div>
@@ -341,7 +402,7 @@
     const wrap = host.querySelector('.sk-wrap'), cv = host.querySelector('canvas'), ctx = cv.getContext('2d');
     const ov = host.querySelector('.sk-ov'), pad = host.querySelector('.sk-pad');
     const inp = { l: false, r: false, j: false }, keys = new Set();
-    let g = null, H = 760, scale = 1, raf = 0, last = 0, acc = 0, paused = false, dead = false, stopped = false;
+    let g = null, R = null, recr = null, spd = 1, H = 760, scale = 1, raf = 0, last = 0, acc = 0, paused = false, dead = false, stopped = false;
     let fx = [], msgs = [], shake = 0, flash = 0;
     const beep = (f, d, ty) => { if (opts.sound && opts.beep) opts.beep(f, d, ty); };
 
@@ -349,22 +410,26 @@
       const r = wrap.getBoundingClientRect();
       const cw = Math.max(200, r.width), ch = Math.max(300, r.height);
       // svijet je širok W; visina pogleda prema omjeru ekrana (između 620 i 1000)
-      scale = Math.min(cw / W, ch / 620);
-      H = Math.max(620, Math.min(1000, ch / scale));
+      if (RP) H = g ? g.viewH : RP.h; // snimka se gleda s visinom pogleda igrača
+      else {
+        scale = Math.min(cw / W, ch / 620);
+        H = Math.round(Math.max(620, Math.min(1000, ch / scale)));
+      }
       scale = Math.min(cw / W, ch / H);
       const dpr = Math.min(2, window.devicePixelRatio || 1);
       cv.style.width = Math.round(W * scale) + 'px'; cv.style.height = Math.round(H * scale) + 'px';
       cv.width = Math.round(W * scale * dpr); cv.height = Math.round(H * scale * dpr);
       ctx.setTransform(scale * dpr, 0, 0, scale * dpr, 0, 0);
-      if (g) { const d = H - g.viewH; g.viewH = H; g.cam -= d; }
+      if (g && !RP && !dead && H !== g.viewH) { setView(g, H); recr.view(H); }
     }
     function start() {
-      g = newGame((Math.random() * 1e9) | 0, H);
+      if (RP) { R = replayer(RP); g = R.g; fit(); }
+      else { const seed = ((Math.random() * 1e9) | 0) || 1; g = newGame(seed, H); recr = recorder(seed, H); }
       fx = []; msgs = []; dead = false; paused = false; ov.classList.add('hid');
-      msgs.push({ t: '↑ Penji se što više!', y: H * 0.42, life: 120, size: 26, col: '#fff' });
+      msgs.push({ t: RP ? '▶️ Snimka igre' : '↑ Penji se što više!', y: H * 0.42, life: 120, size: 26, col: '#fff' });
       last = performance.now(); acc = 0;
       sync();
-      if (opts.onStart) opts.onStart(); // server pamti početak igre (provjera trajanja rezultata)
+      if (opts.onStart && !RP) opts.onStart(); // server pamti početak igre (provjera trajanja rezultata)
     }
     function say(t, col, size, life) { msgs.push({ t, y: H * 0.36, life: life || 90, size: size || 30, col: col || '#fff' }); }
     function handle(ev) {
@@ -393,10 +458,11 @@
       raf = requestAnimationFrame(frame);
       const dt = Math.min(100, now - last); last = now;
       if (!paused && !dead) {
-        acc += dt;
+        acc += dt * spd;
         while (acc >= 1000 / 60) {
           acc -= 1000 / 60;
-          step(g, inp);
+          if (RP) { if (!R.next()) { dead = true; setTimeout(over, 700); break; } if (g.viewH !== H) fit(); }
+          else { const q = qInp(inp); recr.frame(q.c); step(g, q.inp); }
           for (const ev of g.events) handle(ev);
           g.events.length = 0;
           if (g.over) { dead = true; setTimeout(over, 700); break; }
@@ -495,12 +561,12 @@
         ctx.strokeText(m.t, W / 2, m.y); ctx.fillStyle = m.col; ctx.fillText(m.t, W / 2, m.y);
       }
       ctx.globalAlpha = 1; msgs = msgs.filter(m => m.life > 0);
-      if (isTouch && g.t < 360 && !g.maxFloor) {
+      if (isTouch && !RP && g.t < 360 && !g.maxFloor) {
         ctx.font = '15px system-ui, sans-serif'; ctx.fillStyle = 'rgba(0,0,0,.6)';
         ctx.fillText(drag ? 'Povuci prst lijevo-desno bilo gdje po ekranu' : 'Gumbi ◀ ▶ za trčanje', W / 2, H - 70);
         ctx.fillText(auto ? 'Skakavac skače sam · zaleti se za viši skok!' : drag ? 'Kratki dodir ili drugi prst = skok' : 'SKOK za skok', W / 2, H - 48);
       }
-      if (!isTouch && g.t < 300 && !g.maxFloor) {
+      if (!isTouch && !RP && g.t < 300 && !g.maxFloor) {
         ctx.font = '14px system-ui, sans-serif'; ctx.fillStyle = 'rgba(0,0,0,.55)';
         ctx.fillText('← → hodanje · razmak ili ↑ skok · P pauza', W / 2, H - 60);
         ctx.fillText('Zaleti se: što brže trčiš, to više skočiš!', W / 2, H - 40);
@@ -508,7 +574,15 @@
     }
     function over() {
       if (stopped) return;
-      const res = { score: score(g), floor: g.maxFloor, ms: Math.round(g.t * 1000 / 60), combo: g.bestCombo, combos: g.combos };
+      if (RP) {
+        ov.innerHTML = `<div class="sk-card"><h2>Kraj snimke</h2>
+          <div class="sk-res"><div><b>${score(g)}</b><small>bodova</small></div><div><b>${g.maxFloor}</b><small>kat</small></div><div><b>${g.bestCombo || '–'}</b><small>najveći kombo</small></div></div>
+          <p class="muted">${esc(RP.title || '')}</p>
+          <div class="row"><button data-sk="again">Pogledaj opet</button><button class="ghost" data-sk="exit">Natrag</button></div></div>`;
+        ov.classList.remove('hid'); overAt = performance.now();
+        return;
+      }
+      const res = { score: score(g), floor: g.maxFloor, ms: Math.round(g.t * 1000 / 60), combo: g.bestCombo, combos: g.combos, rep: recr.out() };
       const best = opts.best || 0, rec = res.score > best && res.score > 0;
       ov.innerHTML = `<div class="sk-card">
         <h2>${rec ? '🏆 Novi rekord!' : 'Pao si!'}</h2>
@@ -583,7 +657,7 @@
       if (e.type === 'keydown' && (e.code === 'KeyP' || e.code === 'Escape')) { e.preventDefault(); if (!dead) setPause(!paused); return; }
       // nova igra tipkovnicom: razmak, Enter, ↑ ili W (prijedlog #29)
       if (e.type === 'keydown' && (e.code === 'Enter' || e.code === 'NumpadEnter') && canRestart()) { e.preventDefault(); if (!e.repeat) start(); return; }
-      if (!k) return;
+      if (!k || RP) return;
       e.preventDefault();
       if (e.type === 'keydown') { if (k === 'j' && canRestart()) return start(); keys.add(k); } else keys.delete(k);
       sync();
@@ -614,6 +688,7 @@
       else if (a === 'pause') setPause(!paused);
       else if (a === 'resume') setPause(false);
       else if (a === 'again') start();
+      else if (a === 'spd') { spd = spd >= 4 ? 1 : spd * 2; b.textContent = spd + '×'; }
     });
     const onVis = () => { if (document.hidden && !paused && !dead) setPause(true); };
     const onBlur = () => { keys.clear(); sync(); };

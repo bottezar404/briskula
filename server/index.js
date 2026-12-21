@@ -835,11 +835,21 @@ function kvTopMsg(c, cat) {
 // ljestvica Skakavca (rekordi); gosti ne vide imena, kao kod kviza
 function skokTopMsg(c) {
   const me = c && c.uid && ACC.user(c.uid);
-  const t = ACC.skokTop(10, me);
-  const row = x => !me ? { name: 'Igrač ' + x.rank, av: AV.forName('Igrač ' + x.rank), pts: x.pts, floor: x.floor, rank: x.rank, me: false }
-    : { name: x.u.name || x.u.uname, av: x.u.av === 'img' && x.u.img ? 'i:' + storeImg(x.u.img) : x.u.av || AV.forName(x.u.name || x.u.uname), pts: x.pts, floor: x.floor, rank: x.rank, me: x.u.id === me.id };
-  const top = t.top.map(row);
-  return { type: 'skokTop', top, me: t.me ? row(t.me) : null, players: t.players, guest: !me, imgs: newImgs(c, top.map(x => x.av)) };
+  const row = x => !me ? { name: 'Igrač ' + x.rank, av: AV.forName('Igrač ' + x.rank), pts: x.pts, floor: x.floor, rank: x.rank, me: false, rep: x.rep }
+    : { name: x.u.name || x.u.uname, av: x.u.av === 'img' && x.u.img ? 'i:' + storeImg(x.u.img) : x.u.av || AV.forName(x.u.name || x.u.uname), pts: x.pts, floor: x.floor, rank: x.rank, me: x.u.id === me.id, rep: x.rep };
+  // v2.49: ljestvica svih vremena (top) i ovog mjeseca (mtop) + pobjednik prošlog mjeseca
+  const t = ACC.skokTop(10, me, 'a'), mt = ACC.skokTop(10, me, 'm'), ch = ACC.skokChamp();
+  const top = t.top.map(row), mtop = mt.top.map(row);
+  const champ = ch && { k: ch.k, pts: ch.pts, floor: ch.floor, name: me ? ch.u.name || ch.u.uname : null, me: !!me && ch.u.id === me.id };
+  return { type: 'skokTop', top, me: t.me ? row(t.me) : null, players: t.players, mtop, mme: mt.me ? row(mt.me) : null, mplayers: mt.players, month: ACC.monthKey(Date.now()), champ, guest: !me, imgs: newImgs(c, top.concat(mtop).map(x => x.av)) };
+}
+// snimka rekorda s ljestvice Skakavca (b = 'a' svih vremena, 'm' ovaj mjesec; rank = mjesto)
+function skokRepMsg(c, m) {
+  const me = c && c.uid && ACC.user(c.uid), b = m && m.b === 'm' ? 'm' : 'a', rank = Math.floor(+(m && m.rank));
+  if (!me || !(rank >= 1 && rank <= 10)) return null;
+  const x = ACC.skokTop(10, me, b).top[rank - 1], r = x && ACC.skokRep(x.u.id, b);
+  if (!r) return { type: 'skokRep', err: 'Snimka te igre nije dostupna.' };
+  return { type: 'skokRep', b, rank, name: x.u.name || x.u.uname, pts: r.pts, floor: r.floor, rep: { v: r.v, s: r.s, h: r.h, d: r.d } };
 }
 // ljestvica Galeba (rekordi); gosti ne vide imena
 function galebTopMsg(c) {
@@ -1475,6 +1485,7 @@ function ipOf(req) {
 }
 const STAT_GAP = 8000; // partija protiv botova ne može trajati kraće
 // rezultati iz preglednika (poker protiv botova, Skakavac, Galeb): server sam mjeri koliko je igra trajala
+const SKOK = require('../public/skok.js'), SKOK_REP_MAX = 200000; // snimka Skakavca: najviše ~200 kB (poruka smije imati 256 kB)
 const SCORE_SCALE = +process.env.BRK_SCORE_SCALE || 1; // samo za testove (ubrzava provjeru vremena)
 const SCORE_SLACK = 3000; // tolerancija za kašnjenje mreže (ms)
 // poker protiv botova: pobjeda se priznaje tek nakon barem POKER_BOT_MIN igre i najviše POKER_BOT_DAY puta na dan
@@ -1690,7 +1701,13 @@ function accountMessage(m, token, c, ws, ip) {
       const now = Date.now();
       if (now - (c.skokAt || 0) < Math.min(ms, 3000)) return;
       c.skokAt = now;
-      const res = ACC.addSkok(u, score, floor, Math.max(0, combo), ms);
+      // v2.49: snimka igre se odigra na serveru; sprema se samo ako daje točno isti rezultat
+      let rep = null;
+      if (m.rep && typeof m.rep === 'object' && typeof m.rep.d === 'string' && m.rep.d.length <= SKOK_REP_MAX) {
+        const g = ms <= 30 * 60e3 ? SKOK.simulate(m.rep, Math.ceil(ms * 0.06) + 600) : null; // dulje od 30 min se ne provjerava (bez snimke)
+        if (g && g.over && SKOK.score(g) === score && g.maxFloor === floor) rep = { v: m.rep.v, s: m.rep.s, h: m.rep.h, d: m.rep.d };
+      }
+      const res = ACC.addSkok(u, score, floor, Math.max(0, combo), ms, rep);
       REP.game('skok', ms);
       const n = Math.min(Shop.EARN.skokMax, Math.floor(floor / Shop.EARN.skokPer));
       if (n) ACC.addDuk(u, n, 'Skakavac: ' + floor + '. kat', true);
@@ -1839,6 +1856,7 @@ wss.on('connection', (ws, req) => {
     if (m.type === 'kvList') { c.kvList = !m.off; if (c.kvList) send(ws, kvListMsg()); return; }
     if (m.type === 'kvTop') return send(ws, kvTopMsg(c, m.cat));
     if (m.type === 'skokTop') return send(ws, skokTopMsg(c));
+    if (m.type === 'skokRep') { const r = skokRepMsg(c, m); if (r) send(ws, r); return; }
     if (m.type === 'galebTop') return send(ws, galebTopMsg(c));
     if (m.type === 'zmijaTop') return send(ws, zmijaTopMsg(c));
     if (m.type === 'krizTop') return send(ws, krizTopMsg(c, m.cat === 'day' ? 'day' : 'all'));

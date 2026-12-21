@@ -632,6 +632,7 @@
       konjanik: { wall: ['#a8835a', '#8c6a45'], roof: ['#c8553b', '#a3402b'], h: 20, rh: 10 },
       topnik: { wall: ['#8d8576', '#736c5f'], roof: ['#3d3a36', '#2b2926'], h: 24, rh: 6 },
       galija: { wall: ['#c7b28d', '#ab9670'], roof: ['#2f6fa0', '#245a84'], h: 20, rh: 14 },
+      himars: { wall: ['#6f7a5a', '#5a6448'], roof: ['#3f4a33', '#323b28'], h: 16, rh: 8 },
     };
     function drawVoj(o, t) {
       const k = o.i, V = F.VOJARNE[k], L = VOJ_LOOK[k] || VOJ_LOOK.seljak, v = batHp(o.x, o.y);

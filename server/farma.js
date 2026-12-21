@@ -17,7 +17,10 @@
  *   farmaTradeAns { from, tid, yes }     → farma obojici (razmjena ili odbijeno)
  *   farmaTradeCancel { tid }             → farma (ponuda povučena)
  *   farmaVb { k: 'trazi'|'gusari'|'osveta'|'susjed', id? } → farmaScout { id, name, kind, f (njegov otok), loot } (v2.40 izviđanje)
- *   farmaAttack                          → farmaBattle { res (krugovi bitke), coins, items, du } + farma; branitelju farma + note (i Telegram)
+ *   farmaBurza                           → farmaBurza { p, h, ev, next, now } (v2.47 burza, cijene iste za sve)
+ *   farmaBurzaTrade { k, n }             → farma (+ msg/err) + farmaBurza; n > 0 kupnja, n < 0 prodaja
+ *   farmaKlan { k: 'my'|'list'|'create'|'join'|'leave'|'kick'|'chat'|'give', ... } → farmaKlan { my, list } (v2.48 klanovi)
+ *   farmaAttack { nuke? }                → farmaBattle { res (krugovi bitke), coins, items, du } + farma; branitelju farma + note (i Telegram)
  */
 'use strict';
 const F = require('../public/farma.js');
@@ -26,7 +29,7 @@ const F = require('../public/farma.js');
 const SCALE = +process.env.BRK_FARMA_SCALE || 1;
 const T0 = Date.now();
 const now = () => SCALE === 1 ? Date.now() : Math.round(T0 + (Date.now() - T0) * SCALE);
-const MSGS = new Set(['farmaOpen', 'farmaAct', 'farmaFriends', 'farmaVisit', 'farmaWater', 'farmaGift', 'farmaTop', 'farmaRaid', 'farmaFeed', 'farmaTrade', 'farmaTradeAns', 'farmaTradeCancel', 'farmaVb', 'farmaAttack']);
+const MSGS = new Set(['farmaOpen', 'farmaAct', 'farmaFriends', 'farmaVisit', 'farmaWater', 'farmaGift', 'farmaTop', 'farmaRaid', 'farmaFeed', 'farmaTrade', 'farmaTradeAns', 'farmaTradeCancel', 'farmaVb', 'farmaAttack', 'farmaBurza', 'farmaBurzaTrade', 'farmaKlan']);
 
 function create({ store, ACC, send, toUser, userRow, newImgs, day, tg, pushAccount, isAdmin }) {
   const key = uid => 'farma:' + uid;
@@ -45,6 +48,42 @@ function create({ store, ACC, send, toUser, userRow, newImgs, day, tg, pushAccou
     return f;
   }
   const nameOf = u => u.name || u.uname;
+  // 📈 burza: jedno stanje za sve igrače (ključ bez 'farma:' da ga ne broje ljestvice), cijene se računaju unatrag kad netko pogleda
+  const BZ_KEY = 'stburza';
+  function burza() {
+    const t = now(), st = F.BURZA.step;
+    let B = store.get(BZ_KEY), ch = false;
+    if (!B || !B.p) { B = F.burzaNew(t); ch = true; }
+    let n = Math.floor((t - B.t) / st);
+    if (n > F.BURZA.hist) { B.t = t - F.BURZA.hist * st; n = F.BURZA.hist; } // dugo nitko nije gledao: dovoljno je zadnjih hist koraka
+    for (let i = 0; i < n; i++) { B.t += st; F.burzaStep(B); ch = true; }
+    if (ch) store.put(BZ_KEY, B);
+    return B;
+  }
+  // 🛡️ klanovi: stklan:<id> = { id, n, e, o (vođa), m: [uid], at, kasa, log: [{ t, x }], ch: [{ t, u, x }] }
+  const KK = id => 'stklan:' + id;
+  const klanGet = id => (id && store.get(KK(id))) || null;
+  function myKlan(uid, f) {
+    const K = f && f.kl ? klanGet(f.kl) : null;
+    if (f && f.kl && (!K || !K.m.includes(uid))) { f.kl = 0; save(uid, f); return null; } // klan je raspušten ili si izbačen/a
+    return K;
+  }
+  const klanLog = (K, x) => { (K.log || (K.log = [])).unshift({ t: now(), x }); if (K.log.length > F.KLAN.logMax) K.log.length = F.KLAN.logMax; };
+  const klanScore = K => K.m.reduce((a, id) => { const f = get(id); return a + (f && f.vb ? f.vb.u || 0 : 0); }, 0);
+  function klanView(K, uid) {
+    const mem = K.m.map(id => { const x = ACC.user(id), f = get(id); return { id, name: x ? nameOf(x) : '?', lv: f ? f.lv : 0, u: f && f.vb ? f.vb.u || 0 : 0, tv: f && f.vb ? f.vb.l : 0, o: id === K.o ? 1 : 0 }; }).sort((a, b) => b.o - a.o || b.u - a.u);
+    return { id: K.id, n: K.n, e: K.e, o: K.o, me: uid, at: K.at, kasa: K.kasa || 0, score: mem.reduce((a, x) => a + x.u, 0), m: mem, log: K.log || [], ch: K.ch || [] };
+  }
+  function klanList() {
+    const out = [];
+    for (const [k, K] of store.docs) if (k.startsWith('stklan:') && K && K.m && K.m.length) out.push({ id: K.id, n: K.n, e: K.e, nm: K.m.length, score: klanScore(K) });
+    out.sort((a, b) => b.score - a.score || b.nm - a.nm);
+    return out.slice(0, 40);
+  }
+  const klanMsg = (uid, f, extra) => { const K = myKlan(uid, f); return Object.assign({ type: 'farmaKlan', my: K ? klanView(K, uid) : null, list: K ? null : klanList() }, extra || {}); };
+  // svim članovima koji su na vezi: novo stanje klana
+  const klanPush = K => { for (const id of K.m) toUser(id, klanMsg(id, get(id))); };
+  const burzaMsg = () => { const B = burza(); return { type: 'farmaBurza', p: B.p, h: B.h, ev: B.ev, next: B.t + F.BURZA.step, now: now() }; };
   const friendsOk = (u, fid) => u.friends && u.friends[fid] === 'ok';
   // poruka s mojim imanjem (sve osim polja help/gift koja služe samo serveru)
   function view(uid, f, extra) {
@@ -178,6 +217,86 @@ function create({ store, ACC, send, toUser, userRow, newImgs, day, tg, pushAccou
         return true;
       }
       case 'farmaFriends': send(ws, friendsMsg(u)); return true;
+      case 'farmaBurza': send(ws, burzaMsg()); return true;
+      case 'farmaKlan': {
+        const me = mine(u.id), K = myKlan(u.id, me), KL = F.KLAN, k = m.k;
+        if (k === 'my' || k === 'list') { send(ws, klanMsg(u.id, me)); return true; }
+        if (k === 'create') {
+          if (K) { err('Već si u klanu.'); return true; }
+          if (me.lv < KL.lv) { err(`Klan možeš osnovati od razine ${KL.lv}.`); return true; }
+          const n = F.klanName(m.n);
+          if (n.length < 3) { err('Ime klana treba imati barem 3 znaka.'); return true; }
+          for (const [kk, X] of store.docs) if (kk.startsWith('stklan:') && X && X.m && X.m.length && X.n.toLowerCase() === n.toLowerCase()) { err('Klan s tim imenom već postoji.'); return true; }
+          if (me.c < KL.c) { err(`Za osnivanje klana treba ${KL.c} 🪙.`); return true; }
+          const seq = (store.get('stklanseq') || 0) + 1; store.put('stklanseq', seq);
+          const N = { id: seq, n, e: KL.e.includes(m.e) ? m.e : KL.e[0], o: u.id, m: [u.id], at: now(), kasa: 0, log: [], ch: [] };
+          klanLog(N, `${nameOf(u)} je osnovao/la klan`);
+          me.c -= KL.c; me.kl = seq; save(u.id, me); store.put(KK(seq), N);
+          send(ws, view(u.id, me, { msg: `${N.e} Klan „${n}” je osnovan!` })); send(ws, klanMsg(u.id, me));
+          return true;
+        }
+        if (k === 'join') {
+          if (K) { err('Već si u klanu. Prvo izađi iz njega.'); return true; }
+          if (me.lv < KL.lv) { err(`U klan možeš od razine ${KL.lv}.`); return true; }
+          const J = klanGet(+m.id);
+          if (!J || !J.m || !J.m.length) { err('Toga klana više nema.'); return true; }
+          if (J.m.length >= KL.max) { err(`Klan je pun (najviše ${KL.max} članova).`); return true; }
+          J.m.push(u.id); klanLog(J, `${nameOf(u)} se pridružio/la`); store.put(KK(J.id), J);
+          me.kl = J.id; save(u.id, me);
+          send(ws, view(u.id, me, { msg: `${J.e} Sad si u klanu „${J.n}”!` })); klanPush(J);
+          return true;
+        }
+        if (!K) { send(ws, klanMsg(u.id, me, { err: 'Nisi u klanu.' })); return true; }
+        if (k === 'leave') {
+          K.m = K.m.filter(id => id !== u.id); me.kl = 0; save(u.id, me);
+          if (!K.m.length) store.put(KK(K.id), Object.assign(K, { m: [], ch: [], log: [] })); // prazan klan nestaje s ljestvice
+          else { if (K.o === u.id) { K.o = K.m[0]; const x = ACC.user(K.o); klanLog(K, `${nameOf(u)} je otišao/la, novi vođa je ${x ? nameOf(x) : '?'}`); } else klanLog(K, `${nameOf(u)} je izašao/la iz klana`); store.put(KK(K.id), K); klanPush(K); }
+          send(ws, view(u.id, me, { msg: 'Izašao/la si iz klana.' })); send(ws, klanMsg(u.id, me));
+          return true;
+        }
+        if (k === 'kick') {
+          const id = +m.id;
+          if (K.o !== u.id) { err('Samo vođa klana može izbaciti člana.'); return true; }
+          if (id === u.id || !K.m.includes(id)) { err('Nepoznat član.'); return true; }
+          K.m = K.m.filter(x => x !== id); const x = ACC.user(id); klanLog(K, `${x ? nameOf(x) : '?'} je izbačen/a iz klana`); store.put(KK(K.id), K);
+          const fo = get(id); if (fo && fo.kl === K.id) { fo.kl = 0; save(id, fo); toUser(id, klanMsg(id, fo)); push(id, { note: `🛡️ Izbačen/a si iz klana „${K.n}”.` }); }
+          klanPush(K);
+          return true;
+        }
+        if (k === 'chat') {
+          const x = String(m.x == null ? '' : m.x).replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, KL.txtMax);
+          if (!x) return true;
+          (K.ch || (K.ch = [])).push({ t: now(), u: u.id, n: nameOf(u), x }); if (K.ch.length > KL.chat) K.ch.splice(0, K.ch.length - KL.chat);
+          store.put(KK(K.id), K); klanPush(K);
+          return true;
+        }
+        if (k === 'give') {
+          const c = Math.floor(+m.c);
+          if (!Number.isFinite(c) || c < 1 || c > 1e6) { err('Neispravan iznos.'); return true; }
+          if (me.c < c) { err('Nemaš toliko novčića.'); return true; }
+          me.c -= c; K.kasa = (K.kasa || 0) + c; klanLog(K, `${nameOf(u)} je uplatio/la ${c} 🪙 u blagajnu`); store.put(KK(K.id), K); save(u.id, me);
+          send(ws, view(u.id, me, { msg: `💰 Uplaćeno ${c} 🪙 u blagajnu klana.` })); klanPush(K);
+          return true;
+        }
+        if (k === 'pay') { // vođa dijeli iz blagajne članu
+          const id = +m.id, c = Math.floor(+m.c);
+          if (K.o !== u.id) { err('Samo vođa dijeli iz blagajne.'); return true; }
+          if (!K.m.includes(id) || !Number.isFinite(c) || c < 1 || c > (K.kasa || 0)) { err('Neispravan iznos ili član.'); return true; }
+          const fo = get(id); if (!fo) { err('Taj član nema imanje.'); return true; }
+          K.kasa -= c; fo.c += c; save(id, fo); const x = ACC.user(id); klanLog(K, `Vođa je dao/la ${c} 🪙 članu ${x ? nameOf(x) : '?'}`); store.put(KK(K.id), K);
+          toUser(id, view(id, fo, { note: `💰 Vođa klana ti je dao/la ${c} 🪙 iz blagajne.` })); klanPush(K);
+          return true;
+        }
+        err('Nepoznato.'); return true;
+      }
+      case 'farmaBurzaTrade': {
+        const me = mine(u.id), B = burza(), k = typeof m.k === 'string' ? m.k : '';
+        const r = F.burzaTrade(me, k, m.n, B.p[k]);
+        if (r.err) { err(r.err); return true; }
+        save(u.id, me);
+        send(ws, view(u.id, me, { msg: r.msg })); send(ws, burzaMsg());
+        return true;
+      }
       case 'farmaTop': send(ws, topMsg(c, u)); return true;
       case 'farmaVisit': {
         const fid = Math.floor(+m.id);
@@ -323,15 +442,15 @@ function create({ store, ACC, send, toUser, userRow, newImgs, day, tg, pushAccou
         }
         const fid = S.id, fu = ACC.user(fid), vic = fu ? theirs(fid) : null;
         if (!vic) { err('Toga igrača više nema.'); return true; }
-        const res = F.attack(vic, fid, nameOf(fu), me, u.id, nameOf(u), t, d, Math.random, S.kind === 'osveta');
+        const res = F.attack(vic, fid, nameOf(fu), me, u.id, nameOf(u), t, d, Math.random, S.kind === 'osveta', !!(m && m.nuke));
         if (res.err) { send(ws, view(u.id, me, { err: res.err })); return true; }
         save(fid, vic); save(u.id, me);
         const lv = levelReward(u, me, res.lvUp);
-        send(ws, { type: 'farmaBattle', name: nameOf(fu), id: fid, res: res.res, coins: res.coins, items: res.items, du: res.du, xp: res.xp });
+        send(ws, { type: 'farmaBattle', name: nameOf(fu), id: fid, nk: res.res.nk ? 1 : 0, res: res.res, coins: res.coins, items: res.items, du: res.du, xp: res.xp });
         toUser(u.id, view(u.id, me, lv ? { msg: lv } : null));
         const R = res.res, stars = '⭐'.repeat(R.z) || 'bez zvjezdica';
         const lootTxt = [res.coins ? res.coins + ' 🪙' : '', ...Object.keys(res.items).map(it => `${res.items[it]} ${F.ITEMS[it].e}`)].filter(Boolean).join(', ');
-        const note = R.z ? `⚔️ ${nameOf(u)} je napao/la tvoju tvrđavu na Školjiću: srušeno ${R.pct} % (${stars})${lootTxt ? `, oteto: ${lootTxt}` : ''}. Pogledaj izvještaj i osveti se!`
+        const note = R.z ? `${R.nk ? '☢️ ' + nameOf(u) + ' je ispalio/la NUKLEARKU i' : '⚔️ ' + nameOf(u) + ' je'} napao/la tvoju tvrđavu na Školjiću: srušeno ${R.pct} % (${stars})${lootTxt ? `, oteto: ${lootTxt}` : ''}. Pogledaj izvještaj i osveti se!`
           : `🛡 ${nameOf(u)} je napao/la tvoju tvrđavu, ali obrana je izdržala (${R.pct} %)! Nagrada za obranu: +${res.defPay} 🪙.`;
         push(fid, { note });
         if (tg && tg.can && tg.can(fu) && !tg.active(fid)) tg.send(fu, '🌾 <b>Stancija</b>: ' + note.replace(/[<>&]/g, ''));

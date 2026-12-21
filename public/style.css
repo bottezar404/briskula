@@ -1923,3 +1923,13 @@ button.fm-job { border: 0; padding: 0; cursor: pointer; font: inherit; font-size
 .fm-zv { font-size: 36px; letter-spacing: 4px; animation: fmPopIn .5s ease-out; }
 @keyframes fmPopIn { 0% { transform: scale(.3); opacity: 0; } 70% { transform: scale(1.15); opacity: 1; } 100% { transform: scale(1); } }
 .fm-vbb { font-weight: 700; }
+/* Skakavac v2.49: mjesečna ljestvica, pobjednik mjeseca i ▶️ snimke rekorda */
+.sk-tabs { display: flex; gap: 6px; margin: 4px 0 8px; }
+.sk-tabs button { flex: 1; }
+.sk-champ { margin: 0 0 8px; padding: 6px 10px; border-radius: 9px; background: rgba(255,214,90,.16); font-size: 14px; }
+.kv-board .sk-play { flex: none; width: 30px; height: 30px; padding: 0; border-radius: 50%; background: rgba(255,255,255,.12); font-size: 13px; line-height: 1; }
+.kv-board .sk-play:disabled { opacity: .5; }
+.kv-board .sk-play0 { flex: none; width: 30px; }
+.sk-rp { position: absolute; top: calc(10px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); width: min(100%, 560px); display: flex; align-items: center; gap: 8px; padding: 0 110px 0 12px; pointer-events: none; }
+.sk-rp span { background: rgba(0,0,0,.5); color: #fff; padding: 6px 12px; border-radius: 99px; font-weight: 700; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.sk-rp .sk-spd { pointer-events: auto; flex: none; width: 42px; height: 42px; padding: 0; border-radius: 50%; background: rgba(0,0,0,.45); color: #fff; font-size: 14px; font-weight: 800; }

@@ -29,6 +29,11 @@ const DM_KEEP = 200, LOBBY_KEEP = 100, SUG_KEEP = 500;
 // a nakon partije se na račun vraća ono s čim je igrač završio. Tko padne ispod WALLET_MIN, dobije dopunu do WALLET_MIN.
 const WALLET_START = 5000, WALLET_MIN = 1000; // koliko zadnjih poruka po razgovoru se čuva
 // vrste igara u statistici
+// mjeseci po zagrebačkom vremenu, npr. '2026-12'
+const MONTH_FMT = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Zagreb', year: 'numeric', month: '2-digit' });
+const monthKey = t => MONTH_FMT.format(new Date(t)).slice(0, 7);
+const prevMonth = k => { const [y, m] = k.split('-').map(Number); return m === 1 ? (y - 1) + '-12' : y + '-' + String(m - 1).padStart(2, '0'); };
+const SKOK_REPV = require('../public/skok.js').REPV;
 const MAX_GAME_MS = 3 * 3600e3; // jedna partija se broji najviše 3 sata (npr. ostavljena otvorena)
 const STAT_KEYS = ['briskula', 'briskula_meno', 'treseta', 'treseta_meno', 'poker', 'turnir', 'covjece', 'kviz', 'sah', 'niz', 'xo', 'ksp'];
 const statKey = (kind, low) => kind === 'poker' || kind === 'turnir' || kind === 'covjece' || kind === 'kviz' || kind === 'sah' || kind === 'niz' || kind === 'xo' || kind === 'ksp' ? kind : (kind === 'treseta' ? 'treseta' : 'briskula') + (low ? '_meno' : '');
@@ -70,6 +75,12 @@ function create(store) {
 
   // istekle prijave se brišu iz baze jednom na sat
   setInterval(() => { if (!store.isReady()) return; const now = Date.now(); for (const [k, d] of store.docs) if (k.startsWith('sess:') && !(now - (d.t || 0) < SESSION_TTL)) store.del(k); }, 3600e3).unref();
+  // snimka rekorda u Skakavcu (v2.49); stara verzija igre ili prošli mjesec = nema snimke
+  function skokRep(uid, b) {
+    const r = store.get('skokrep:' + uid + ':' + b);
+    if (!r || r.v !== SKOK_REPV || (b === 'm' && r.k !== monthKey(Date.now()))) return null;
+    return r;
+  }
   function newSession(uid) {
     const token = crypto.randomBytes(24).toString('hex');
     store.put('sess:' + sha(token), { uid, t: Date.now() });
@@ -306,26 +317,49 @@ function create(store) {
 
     // ---------- Skakavac (igra skakanja): rekord, broj igara, vrijeme ----------
     skokOf: u => (u && u.skok) || { best: 0, floor: 0, combo: 0, n: 0, t: 0 },
-    /** završena igra Skakavca (rezultat je već provjeren u serveru); vraća { best, rec } */
-    addSkok(u, score, floor, combo, ms) {
+    /** završena igra Skakavca (rezultat je već provjeren u serveru); vraća { best, rec, mrec }
+     *  rep = provjerena snimka igre (ili null); sprema se uz rekord svih vremena i mjesečni rekord */
+    addSkok(u, score, floor, combo, ms, rep) {
       const k = u.skok || (u.skok = { best: 0, floor: 0, combo: 0, n: 0, t: 0, at: 0 });
-      const rec = score > k.best;
-      if (rec) { k.best = score; k.at = Date.now(); }
+      const now = Date.now(), mk = monthKey(now), rec = score > k.best;
+      // v2.49: mjesečna ljestvica – stari mjesec se pamti (mp) da se zna prošlomjesečni pobjednik
+      if (!k.m || k.m.k !== mk) { if (k.m && k.m.k === prevMonth(mk)) k.mp = k.m; else if (k.mp && k.mp.k !== prevMonth(mk)) delete k.mp; k.m = { k: mk, best: 0, floor: 0, at: 0 }; }
+      const mrec = score > k.m.best;
+      if (rec) { k.best = score; k.at = now; }
+      if (mrec) { k.m.best = score; k.m.floor = floor; k.m.at = now; }
       if (floor > k.floor) k.floor = floor;
       if (combo > k.combo) k.combo = combo;
       k.n++; k.t += Math.min(Math.max(0, ms), MAX_GAME_MS);
+      const doc = rep && { v: rep.v, s: rep.s, h: rep.h, d: rep.d, pts: score, floor, at: now };
+      // stara snimka više ne odgovara novom rekordu, pa se bez nove snimke briše
+      if (rec) { if (doc) store.put('skokrep:' + u.id + ':a', doc); else store.del('skokrep:' + u.id + ':a'); }
+      if (mrec) { if (doc) store.put('skokrep:' + u.id + ':m', Object.assign({ k: mk }, doc)); else store.del('skokrep:' + u.id + ':m'); }
       save(u);
-      return { best: k.best, rec };
+      return { best: k.best, rec, mrec };
     },
-    /** ljestvica Skakavca: najboljih n po rekordu + mjesto zadanog korisnika */
-    skokTop(n, me) {
-      const all = [];
-      for (const [k, u] of store.docs) if (k.startsWith('user:') && u.skok && u.skok.best > 0) all.push(u);
-      all.sort((a, b) => b.skok.best - a.skok.best || (a.skok.at || 0) - (b.skok.at || 0) || a.id - b.id);
-      const row = (u, i) => ({ u, pts: u.skok.best, floor: u.skok.floor, rank: i + 1 });
+    /** ljestvica Skakavca: b = 'a' (svih vremena) ili 'm' (ovaj mjesec); najboljih n + mjesto zadanog korisnika */
+    skokTop(n, me, b) {
+      const mk = monthKey(Date.now()), all = [];
+      const of = u => b === 'm' ? (u.skok.m && u.skok.m.k === mk && u.skok.m.best > 0 ? u.skok.m : null) : u.skok.best > 0 ? u.skok : null;
+      for (const [k, u] of store.docs) if (k.startsWith('user:') && u.skok && of(u)) all.push(u);
+      all.sort((x, y) => of(y).best - of(x).best || (of(x).at || 0) - (of(y).at || 0) || x.id - y.id);
+      const row = (u, i) => ({ u, pts: of(u).best, floor: of(u).floor, rank: i + 1, rep: !!skokRep(u.id, b) });
       const mi = me ? all.findIndex(u => u.id === me.id) : -1;
       return { top: all.slice(0, n).map(row), me: mi >= 0 ? row(all[mi], mi) : null, players: all.length };
     },
+    /** pobjednik prošlog mjeseca u Skakavcu: { u, pts, floor, k } ili null */
+    skokChamp() {
+      const pk = prevMonth(monthKey(Date.now()));
+      let best = null;
+      for (const [k, u] of store.docs) {
+        if (!k.startsWith('user:') || !u.skok) continue;
+        const m = u.skok.m && u.skok.m.k === pk ? u.skok.m : u.skok.mp && u.skok.mp.k === pk ? u.skok.mp : null;
+        if (m && m.best > 0 && (!best || m.best > best.pts || (m.best === best.pts && (m.at || 0) < best.at))) best = { u, pts: m.best, floor: m.floor, at: m.at || 0, k: pk };
+      }
+      return best;
+    },
+    /** snimka rekorda (b = 'a' ili 'm'); mjesečna samo ako je iz ovog mjeseca */
+    skokRep, monthKey, prevMonth,
 
     // ---------- Galeb (letenje između jarbola): rekord, jarboli, ribe, broj igara, vrijeme ----------
     galebOf: u => (u && u.galeb) || { best: 0, masts: 0, fish: 0, n: 0, t: 0 },
@@ -703,4 +737,4 @@ function create(store) {
   return api;
 }
 
-module.exports = { create, STAT_KEYS, statKey, WALLET_START, WALLET_MIN, Shop };
+module.exports = { monthKey, prevMonth, create, STAT_KEYS, statKey, WALLET_START, WALLET_MIN, Shop };

@@ -776,11 +776,11 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   assert(last().type === 'farmaBattle' && last().npc);
   // v2.47: nuklearka preko servera, burza
   const A2 = docs.get('farma:1'); A2.vb.tr = { uskok: 10 }; A2.vb.nk = 1; A2.vb.d = null;
-  const foe2 = foe === 2 ? 3 : 2; docs.get('farma:' + foe2).vb.sh = 0;
-  fm.message({ type: 'farmaVb', k: 'susjed', id: 2 }, c, null, users[1]);
+  const foe2 = 2; docs.get('farma:2').vb.sh = 0; // samo prijatelj 2 se može izviđati preko 'susjed'; štit od prvog napada se makne
+  fm.message({ type: 'farmaVb', k: 'susjed', id: foe2 }, c, null, users[1]);
   assert.strictEqual(last().type, 'farmaScout'); {
     fm.message({ type: 'farmaAttack', nuke: 1 }, c, null, users[1]);
-    assert.strictEqual(last().type, 'farmaBattle'); { assert(last().nk === 1 && last().res.nk === 1, 'nuklearka ispaljena'); assert.strictEqual(docs.get('farma:1').vb.nk, 0, 'nuklearka potrošena'); assert(pushed.some(([uid, m]) => uid === 2 && m.note && /NUKLEARKU/.test(m.note)), 'branitelj zna za nuklearku'); }
+    assert.strictEqual(last().type, 'farmaBattle'); { assert(last().nk === 1 && last().res.nk === 1, 'nuklearka ispaljena'); assert.strictEqual(docs.get('farma:1').vb.nk, 0, 'nuklearka potrošena'); assert(pushed.some(([uid, m]) => uid === foe2 && m.note && /NUKLEARKU/.test(m.note)), 'branitelj zna za nuklearku'); }
   }
   fm.message({ type: 'farmaBurza' }, c, null, users[1]);
   const bzm = last(); assert.strictEqual(bzm.type, 'farmaBurza'); assert(bzm.p.ulje > 0 && Array.isArray(bzm.h.ulje) && bzm.next > bzm.now - 1);
@@ -851,6 +851,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 (async () => {
   await new Promise(r => server.listening ? r() : server.on('listening', r));
   const port = server.address().port;
+  F.setWeather('oblak'); // bez ovoga slučajna bura uspori prvo polje pa berba ponekad ne prođe
   const a = client(port, 'fa_' + uniq), b = client(port, 'fb_' + uniq);
   await a.open; await b.open;
   // otvori imanje

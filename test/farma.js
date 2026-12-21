@@ -722,6 +722,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   assert(R.coins > 0 && a.c === ac + R.coins && b.c === bc - R.coins, 'novčići prelaze');
   assert(Object.keys(R.items).length && a.box.some(x => x.f === '⚔️ Bero'), 'stvari idu napadaču u darove');
   assert(b.vb.sh > t, 'napadnuti dobije štit'); assert.strictEqual(a.vb.sh, 0, 'napadač gubi štit');
+  assert(b.vb.sh <= t + 6 * F.H, 'štit najviše 6 h (v2.46)'); { const vb0 = b.vb.sh; b.vb.sh = t + 24 * F.H; F.vbTick(b, t); assert.strictEqual(b.vb.sh, t + 6 * F.H, 'stari dugi štit se skrati'); b.vb.sh = vb0; }
   assert(a.vb.u > 0 && b.vb.u < 100, 'ugled');
   assert.strictEqual(a.vb.rp[0].a, 1); assert.strictEqual(b.vb.rp[0].a, 0); assert.strictEqual(b.vb.rp[0].id, 1);
   assert(/danas|štit/.test(F.vbCheck(b, 2, a, 1, t + 1, day)), 'isti protivnik ne opet isti dan');

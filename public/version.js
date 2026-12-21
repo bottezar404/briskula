@@ -7,6 +7,7 @@
 // test/version.js provjerava da se broj slaže s package.json.
 (function () {
   const NOTES = [
+  { v: '2.46.0', d: '2026-12-21', t: 'Stancija: tražilica u izborniku sjemena, a štit tvrđave nakon napada traje 6 sati umjesto do 14.' },
   { v: '2.45.4', d: '2026-12-16', t: 'Sigurnosni popravak: server se više ne može srušiti neispravnom adresom.' },
   { v: '2.45.3', d: '2026-12-12', t: 'Stancija: obavijest „Gotovo” za završenu nadogradnju više ne iskače stalno iznova.' },
   { v: '2.45.2', d: '2026-12-12', t: 'Privatne partije u „Partije uživo” vide i gledaju samo prijatelji igrača, a prijava istječe nakon 30 dana bez igranja.' },

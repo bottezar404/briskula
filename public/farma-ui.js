@@ -177,6 +177,12 @@
       const m = f.inv[it], n = sellN(it);
       return `<span class="fm-ibt">${m > 1 ? `<input type="range" class="fm-sl" min="1" max="${m}" step="1" value="${n}" data-ss="${it}" aria-label="Koliko prodati: ${esc(I[it].n)}"><button class="small ghost fm-sall" data-ssa="${it}">Sve</button>` : ''}<button class="small fm-sbtn" data-sell="${it}" data-n="${n}">${sellLbl(it, n, tS)}</button></span>`;
     }
+    // 🔍 v2.49.1 (Ivan): tražilica i u spremištu, kao u izborniku sjemena
+    let invQ = '';
+    function invSeek(its) {
+      const qs = seekNorm(invQ), any = its.some(it => seekNorm(I[it].n + ' ' + it).includes(qs));
+      return `<input class="fm-seek fm-iseek" type="search" placeholder="🔍 Traži u spremištu…" value="${esc(invQ)}" aria-label="Traži u spremištu" autocomplete="off"><p class="muted fm-note fm-iseek0"${any ? ' hidden' : ''}>Nema toga u spremištu.</p>`;
+    }
     function spremisteHtml() {
       const n = F.invCount(f), its = Object.keys(I).filter(it => f.inv[it]);
       let h = `<section class="fm-sec">${secH('📦 Spremište', `<span class="muted">${n} / ${f.cap}</span>`)}
@@ -185,7 +191,7 @@
       h += `<section class="fm-sec">${f.lv >= F.BURZA.lv ? `<button data-a="burza" style="width:100%">📈 Burza dionica${f.bz && Object.keys(f.bz).length ? ` · imaš ${Object.keys(f.bz).length} ${Object.keys(f.bz).length === 1 ? 'tvrtku' : 'tvrtke'}` : ''}</button>` : `<p class="muted fm-note">📈 Burza dionica otvara se na razini ${F.BURZA.lv}.</p>`}</section>`;
       if (f.box.length) h += `<section class="fm-sec fm-gifts">${secH('🎁 Darovi od susjeda')}<p>${f.box.slice(0, 6).map(b => esc(b.f)).filter((x, i, a) => a.indexOf(x) === i).join(', ')} ${f.box.length === 1 ? 'ti je poslao/la dar' : `ti šalju darove (${f.box.length})`}.</p><button data-a="openBox" style="width:100%">Otvori ${f.box.length === 1 ? 'dar' : 'sve darove'} 🎁</button></section>`;
       const tS = nowS(), pc = it => Math.round(F.priceMul(f, it, tS) * 100), cur = it => Math.max(1, Math.round(I[it].p * F.priceMul(f, it, tS)));
-      h += `<section class="fm-sec">${its.length ? `<p class="muted fm-note">🏪 Tržnica: jednu berbu svih tvojih polja, stabala i životinja uvijek plati punom cijenom. Tek za višak (npr. velika zaliha) cijena pada, najviše na pola, i vraća se otprilike dok usjev opet naraste (najmanje 1 h). Narudžbe uvijek plaćaju punu cijenu.</p><div class="fm-inv">${its.map(it => `<div class="fm-it"><span class="fm-ie">${I[it].e}</span><span class="fm-in"><b>${I[it].n}</b><small>${pc(it) < 100 ? `<s>${I[it].p}</s> <span class="fm-mk${pc(it) < 50 ? ' lo' : ''}">${cur(it)} 🪙 (${pc(it)} %)</span>` : `${I[it].p} 🪙`} / kom${(() => { const L = F.mkFullLeft(f, it, tS); return L < f.inv[it] ? ` · <span class="fm-mk">puna cijena još ${num(L)} kom</span>` : ''; })()}</small></span><b class="fm-ic">×${f.inv[it]}</b>
+      h += `<section class="fm-sec">${its.length ? `<p class="muted fm-note">🏪 Tržnica: jednu berbu svih tvojih polja, stabala i životinja uvijek plati punom cijenom. Tek za višak (npr. velika zaliha) cijena pada, najviše na pola, i vraća se otprilike dok usjev opet naraste (najmanje 1 h). Narudžbe uvijek plaćaju punu cijenu.</p>${invSeek(its)}<div class="fm-inv">${its.map(it => `<div class="fm-it" data-nm="${esc(seekNorm(I[it].n + ' ' + it))}"${invQ && !seekNorm(I[it].n + ' ' + it).includes(seekNorm(invQ)) ? ' hidden' : ''}><span class="fm-ie">${I[it].e}</span><span class="fm-in"><b>${I[it].n}</b><small>${pc(it) < 100 ? `<s>${I[it].p}</s> <span class="fm-mk${pc(it) < 50 ? ' lo' : ''}">${cur(it)} 🪙 (${pc(it)} %)</span>` : `${I[it].p} 🪙`} / kom${(() => { const L = F.mkFullLeft(f, it, tS); return L < f.inv[it] ? ` · <span class="fm-mk">puna cijena još ${num(L)} kom</span>` : ''; })()}</small></span><b class="fm-ic">×${f.inv[it]}</b>
           ${sellBox(it, tS)}${(() => { const tot = F.sellValue(f, it, f.inv[it], tS), full = I[it].p * f.inv[it]; return `<span class="fm-itot" title="Koliko dobiješ ako sad prodaš sve (s cijenom na tržnici)">${tot < full ? `<small><s>${num(full)}</s></small><b class="fm-mk${pc(it) < 50 ? ' lo' : ''}">${num(tot)} 🪙</b>` : `<small>ukupno</small><b>${num(tot)} 🪙</b>`}</span>`; })()}</div>`).join('')}</div>` : '<p class="muted">Spremište je prazno. Uberi nešto na poljima!</p>'}</section>`;
       return h + albumHtml();
     }
@@ -903,8 +909,9 @@
         world.set(wFarm(), nowS, visit ? { left: visit.left, scout: !!visit.scout } : null);
         renderWorldBar();
       } else if (f) {
-        const sc = body.scrollTop;
+        const sc = body.scrollTop, se = body.querySelector('.fm-iseek'), seF = se && se === document.activeElement ? [se.selectionStart, se.selectionEnd] : null;
         body.innerHTML = tab === 'spremiste' ? spremisteHtml() : tab === 'narudzbe' ? narudzbeHtml() : susjediHtml();
+        if (seF) { const e2 = body.querySelector('.fm-iseek'); if (e2) { e2.focus({ preventScroll: true }); try { e2.setSelectionRange(seF[0], seF[1]); } catch (_) {} } }
         if (keepScroll) body.scrollTop = sc;
       }
       const sh = $('.fm-sheet');
@@ -1073,6 +1080,12 @@
     });
     wrap.addEventListener('input', e => {
       const el = e.target;
+      if (el.classList && el.classList.contains('fm-iseek')) {
+        invQ = el.value.slice(0, 40); const qs = seekNorm(invQ); let any = false;
+        body.querySelectorAll('.fm-it[data-nm]').forEach(r => { const ok = !qs || r.dataset.nm.includes(qs); r.hidden = !ok; any = any || ok; });
+        const no = body.querySelector('.fm-iseek0'); if (no) no.hidden = any;
+        return;
+      }
       if (el.classList && el.classList.contains('fm-seek') && sheet && sheet.k === 'seed') {
         sheet.s = el.value.slice(0, 40); const qs = seekNorm(sheet.s); let any = false;
         wrap.querySelectorAll('.fm-seedr').forEach(r => { const ok = !qs || r.dataset.nm.includes(qs); r.hidden = !ok; any = any || ok; });

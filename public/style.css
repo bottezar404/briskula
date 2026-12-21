@@ -1838,7 +1838,7 @@ body.fm-on .chat { z-index: 60; } /* chat i poruke iznad Stancije */
 .fm-bzh { display: flex; align-items: center; gap: 10px; }
 .fm-bzh .fm-ot { flex: 1; min-width: 0; }
 .fm-bzb { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
-.fm-spark { flex: none; }
+.fm-bzsp { flex: none; display: block; }
 .fm-up { color: #2e8b3e; font-weight: 600; }
 .fm-dn { color: #c0392b; font-weight: 600; }
 .fm-pulse { animation: fmPulse 1.4s ease-in-out infinite; }

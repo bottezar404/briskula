@@ -624,12 +624,11 @@ body.shake > :not(#toast):not(.invite) { animation: shake .8s cubic-bezier(.36,.
 .sf-back { display: none; }
 @media (prefers-color-scheme: dark) { .sf-panel { background: #102e1f; } }
 
-/* PC: stalni stupac s desne strane, izbornik se pomakne ulijevo */
+/* PC: ploča se otvara klikom na 👥 Prijatelji (gore desno) i stoji ispod gumba */
 @media (min-width: 900px) and (min-height: 520px) {
-  .sf-panel { position: fixed; z-index: 30; top: 14px; right: 14px; width: 290px; max-height: calc(100vh - 28px); border-radius: 16px; animation: fade .2s; }
-  .sf-head #sfClose { display: none; }
-  body.side-f #app { padding-right: 310px; }
-  body.side-f #toast { left: calc(50% - 155px); }
+  .sf-panel { position: fixed; z-index: 30; top: 76px; right: max(24px, calc((100% - 940px) / 2)); width: 320px; max-height: calc(100vh - 96px); border-radius: 16px; animation: fade .15s; }
+  #sideF:not(.open) .sf-panel { display: none; }
+  .side-f.open .sf-back { display: block; position: fixed; inset: 0; z-index: 29; }
 }
 /* mobitel: jezičak uz desni rub, ladica se otvara na dodir */
 @media (max-width: 899px), (max-height: 519px) {
@@ -1956,7 +1955,7 @@ button.fm-job { border: 0; padding: 0; cursor: pointer; font: inherit; font-size
 .prof-chip .pc-n small { font-size: 12px; opacity: .85; white-space: nowrap; display: flex; align-items: center; gap: 4px; }
 .prof-chip .pc-arr { font-size: 12px; opacity: .7; transition: transform .15s; }
 .prof-chip[aria-expanded="true"] .pc-arr { transform: rotate(180deg); }
-.friends-top { position: relative; margin-left: auto; flex: none; display: flex; align-items: center; gap: 2px; padding: 10px 14px; border-radius: 30px; border: 1px solid rgba(229,199,122,.35); }
+.friends-top { position: relative; margin-left: auto; flex: none; display: flex; align-items: center; gap: 4px; padding: 10px 14px; border-radius: 30px; border: 1px solid rgba(229,199,122,.35); }
 .friends-top .badge { position: absolute; top: -6px; right: -4px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--red); color: #fff; font-size: 11px; font-weight: 800; line-height: 18px; text-align: center; box-shadow: 0 0 0 2px var(--felt2); }
 .prof-pop { position: absolute; left: 0; top: calc(100% + 8px); width: min(440px, 100%); margin: 0; z-index: 21;
   background: #173f2a; border: 1px solid rgba(229,199,122,.45); box-shadow: 0 8px 30px rgba(0,0,0,.5); animation: fade .15s; }

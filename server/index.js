@@ -1034,7 +1034,7 @@ function detach(token, c) {
   if (!c.uid) return;
   const set = online.get(c.uid);
   if (set) { set.delete(token); if (!set.size) online.delete(c.uid); }
-  farmaClock(c); c.uid = null; c.sess = null;
+  farmaClock(c); FARMA.leave(c); c.uid = null; c.sess = null;
   c.lobby = false; // grupni chat je samo za prijavljene
   presenceSoon();
 }
@@ -2006,7 +2006,7 @@ wss.on('connection', (ws, req) => {
     const c = token && clients.get(token);
     if (!c || c.ws !== ws) return;
     c.ws = null;
-    farmaClock(c);
+    farmaClock(c); FARMA.leave(c);
     const r = c.room && rooms.get(c.room);
     if (r) { broadcast(r); schedule(r); }
     // stalna kviz soba: tko se ne vrati za 30 s, izlazi iz sobe

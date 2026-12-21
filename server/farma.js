@@ -20,7 +20,10 @@
  *   farmaBurza                           → farmaBurza { p, h, ev, next, now } (v2.47 burza, cijene iste za sve)
  *   farmaBurzaTrade { k, n }             → farma (+ msg/err) + farmaBurza; n > 0 kupnja, n < 0 prodaja
  *   farmaKlan { k: 'my'|'list'|'create'|'join'|'leave'|'kick'|'chat'|'give', ... } → farmaKlan { my, list } (v2.48 klanovi)
- *   farmaAttack { nuke? }                → farmaBattle { res (krugovi bitke), coins, items, du } + farma; branitelju farma + note (i Telegram)
+ *   farmaAttack { nuke? }                → farmaBattleGo { army, g (posada), n, T, dt } (v2.50 bitka uživo počinje; napad se odmah broji)
+ *   farmaDeploy { d: [[tik, vojnik, x×10, y×10]] } → (ništa) spuštanja vojnika tijekom bitke
+ *   farmaAttackEnd { T }                 → farmaBattle { res, coins, items, du } + farma; branitelju farma + note (i Telegram).
+ *                                          Ako veza ode prije kraja, bitka se odigra do kraja sa spuštenim vojnicima.
  */
 'use strict';
 const F = require('../public/farma.js');
@@ -29,7 +32,7 @@ const F = require('../public/farma.js');
 const SCALE = +process.env.BRK_FARMA_SCALE || 1;
 const T0 = Date.now();
 const now = () => SCALE === 1 ? Date.now() : Math.round(T0 + (Date.now() - T0) * SCALE);
-const MSGS = new Set(['farmaOpen', 'farmaAct', 'farmaFriends', 'farmaVisit', 'farmaWater', 'farmaGift', 'farmaTop', 'farmaRaid', 'farmaFeed', 'farmaTrade', 'farmaTradeAns', 'farmaTradeCancel', 'farmaVb', 'farmaAttack', 'farmaBurza', 'farmaBurzaTrade', 'farmaKlan']);
+const MSGS = new Set(['farmaOpen', 'farmaAct', 'farmaFriends', 'farmaVisit', 'farmaWater', 'farmaGift', 'farmaTop', 'farmaRaid', 'farmaFeed', 'farmaTrade', 'farmaTradeAns', 'farmaTradeCancel', 'farmaVb', 'farmaAttack', 'farmaDeploy', 'farmaAttackEnd', 'farmaBurza', 'farmaBurzaTrade', 'farmaKlan']);
 
 function create({ store, ACC, send, toUser, userRow, newImgs, day, tg, pushAccount, isAdmin }) {
   const key = uid => 'farma:' + uid;
@@ -175,11 +178,49 @@ function create({ store, ACC, send, toUser, userRow, newImgs, day, tg, pushAccou
     return { type: 'farmaScout', id: fid, name: fu ? nameOf(fu) : '?', kind, f: F.publicView(f), loot: F.lootMax(f, me), now: now() };
   }
 
+  // ⚔️ v2.50 bitka uživo: preglednik javlja spuštanja vojnika, server na kraju ponovi bitku i podijeli plijen
+  const DEP_LATE = 60, DEP_AHEAD = 20, DEP_MAX = 400; // tikovi (6 s kašnjenja mreže, 2 s unaprijed), najviše spuštanja
+  /** završi bitku veze c (kraj, odlazak ili nova bitka); T = do kojeg tika (bez T: do kraja vremena) */
+  function finish(c, T) {
+    const A = c.vbA; if (!A) return;
+    c.vbA = null;
+    const u = ACC.user(A.uid); if (!u) return;
+    const me = mine(A.uid), t = now();
+    if (A.P.npc) {
+      const res = F.attackNpcEnd(me, A.P, t, A.dep, T);
+      save(A.uid, me);
+      const lv = levelReward(u, me, res.lvUp);
+      if (!A.gone) send(A.ws, { type: 'farmaBattle', name: A.name, npc: 1, res: res.res, coins: res.coins, items: {}, du: 0, xp: res.xp });
+      toUser(A.uid, view(A.uid, me, lv ? { msg: lv } : null));
+      return;
+    }
+    const fid = A.id, fu = ACC.user(fid), vic = fu ? theirs(fid) : null;
+    if (!vic || !vic.vb) { // branitelja više nema: vojska se samo vrati kući
+      if (!A.gone) send(A.ws, { type: 'farmaErr', msg: 'Toga igrača više nema.' });
+      return;
+    }
+    const res = F.attackEnd(vic, fid, nameOf(fu), me, A.uid, nameOf(u), t, A.P, A.dep, T);
+    save(fid, vic); save(A.uid, me);
+    const lv = levelReward(u, me, res.lvUp);
+    if (!A.gone) send(A.ws, { type: 'farmaBattle', name: nameOf(fu), id: fid, nk: res.res.nk ? 1 : 0, res: res.res, coins: res.coins, items: res.items, du: res.du, xp: res.xp });
+    toUser(A.uid, view(A.uid, me, lv ? { msg: lv } : null));
+    const R = res.res, stars = '⭐'.repeat(R.z) || 'bez zvjezdica';
+    const lootTxt = [res.coins ? res.coins + ' 🪙' : '', ...Object.keys(res.items).map(it => `${res.items[it]} ${F.ITEMS[it].e}`)].filter(Boolean).join(', ');
+    const note = R.z ? `${R.nk ? '☢️ ' + nameOf(u) + ' je ispalio/la NUKLEARKU i' : '⚔️ ' + nameOf(u) + ' je'} napao/la tvoju tvrđavu na Školjiću: srušeno ${R.pct} % (${stars})${lootTxt ? `, oteto: ${lootTxt}` : ''}. Pogledaj izvještaj i osveti se!`
+      : `🛡 ${nameOf(u)} je napao/la tvoju tvrđavu, ali obrana je izdržala (${R.pct} %)! Nagrada za obranu: +${res.defPay} 🪙.`;
+    push(fid, { note });
+    if (tg && tg.can && tg.can(fu) && !tg.active(fid)) tg.send(fu, '🌾 <b>Stancija</b>: ' + note.replace(/[<>&]/g, ''));
+  }
+  /** veza je otišla (zatvorena ili odjava): nedovršena bitka se odigra do kraja s onim što je spušteno */
+  function leave(c) { if (c && c.vbA) { const A = c.vbA; A.gone = true; try { finish(c); } catch (e) { console.error('stancija bitka:', e.message); } } }
+
   /** obradi poruku; vraća true ako je bila za Stanciju */
   function message(m, c, ws, u) {
     if (!MSGS.has(m.type)) return false;
     if (!u) return true;
     if (flood(c)) return true;
+    // bitka koja predugo traje (preglednik je zapeo): odigraj je do kraja
+    if (c.vbA && Date.now() - c.vbA.t0 > (F.BK.T * F.BK.dt + 30) * 1000) finish(c);
     const err = msg => send(ws, { type: 'farmaErr', msg });
     switch (m.type) {
       case 'farmaOpen': {
@@ -386,6 +427,7 @@ function create({ store, ACC, send, toUser, userRow, newImgs, day, tg, pushAccou
         return true;
       }
       case 'farmaVb': {
+        if (c.vbA) finish(c);
         const me = mine(u.id), t = now(), d = day(), k = String(m.k);
         F.vbTick(me, t);
         if (!me.vb) { err('Prvo izgradi tvrđavu na Školjiću.'); return true; }
@@ -427,33 +469,50 @@ function create({ store, ACC, send, toUser, userRow, newImgs, day, tg, pushAccou
         send(ws, scoutMsg(c, u, me, fid, f, k));
         return true;
       }
-      case 'farmaAttack': {
+      case 'farmaAttack': { // v2.50: početak bitke uživo
+        if (c.vbA) finish(c); // stara bitka koja nije završena
         const S = c.vbS, me = mine(u.id), t = now(), d = day();
         if (!S || Date.now() - S.t > F.VB.scout) { c.vbS = null; err('Izviđanje je isteklo. Potraži protivnika ponovno.'); return true; }
         c.vbS = null;
-        if (S.npc) {
-          const res = F.attackNpc(me, S.npc, t, d);
-          if (res.err) { send(ws, view(u.id, me, { err: res.err })); return true; }
-          save(u.id, me);
-          const lv = levelReward(u, me, res.lvUp);
-          send(ws, { type: 'farmaBattle', name: 'Gusarsko gnijezdo', npc: 1, res: res.res, coins: res.coins, items: {}, du: 0, xp: res.xp });
-          toUser(u.id, view(u.id, me, lv ? { msg: lv } : null));
-          return true;
+        let st, name, fid = 0;
+        if (S.npc) { st = F.attackNpcStart(me, S.npc, t, d); name = 'Gusarsko gnijezdo'; }
+        else {
+          fid = S.id; const fu = ACC.user(fid), vic = fu ? theirs(fid) : null;
+          if (!vic) { err('Toga igrača više nema.'); return true; }
+          st = F.attackStart(vic, fid, me, u.id, t, d, S.kind === 'osveta', !!(m && m.nuke));
+          if (st.ok) save(fid, vic);
+          name = nameOf(fu);
         }
-        const fid = S.id, fu = ACC.user(fid), vic = fu ? theirs(fid) : null;
-        if (!vic) { err('Toga igrača više nema.'); return true; }
-        const res = F.attack(vic, fid, nameOf(fu), me, u.id, nameOf(u), t, d, Math.random, S.kind === 'osveta', !!(m && m.nuke));
-        if (res.err) { send(ws, view(u.id, me, { err: res.err })); return true; }
-        save(fid, vic); save(u.id, me);
-        const lv = levelReward(u, me, res.lvUp);
-        send(ws, { type: 'farmaBattle', name: nameOf(fu), id: fid, nk: res.res.nk ? 1 : 0, res: res.res, coins: res.coins, items: res.items, du: res.du, xp: res.xp });
-        toUser(u.id, view(u.id, me, lv ? { msg: lv } : null));
-        const R = res.res, stars = '⭐'.repeat(R.z) || 'bez zvjezdica';
-        const lootTxt = [res.coins ? res.coins + ' 🪙' : '', ...Object.keys(res.items).map(it => `${res.items[it]} ${F.ITEMS[it].e}`)].filter(Boolean).join(', ');
-        const note = R.z ? `${R.nk ? '☢️ ' + nameOf(u) + ' je ispalio/la NUKLEARKU i' : '⚔️ ' + nameOf(u) + ' je'} napao/la tvoju tvrđavu na Školjiću: srušeno ${R.pct} % (${stars})${lootTxt ? `, oteto: ${lootTxt}` : ''}. Pogledaj izvještaj i osveti se!`
-          : `🛡 ${nameOf(u)} je napao/la tvoju tvrđavu, ali obrana je izdržala (${R.pct} %)! Nagrada za obranu: +${res.defPay} 🪙.`;
-        push(fid, { note });
-        if (tg && tg.can && tg.can(fu) && !tg.active(fid)) tg.send(fu, '🌾 <b>Stancija</b>: ' + note.replace(/[<>&]/g, ''));
+        if (st.err) { send(ws, view(u.id, me, { err: st.err })); return true; }
+        save(u.id, me);
+        const P = st.P;
+        c.vbA = { uid: u.id, id: fid, name, P, t0: Date.now(), dep: [], n: 0, ws };
+        send(ws, { type: 'farmaBattleGo', name, id: fid, npc: S.npc ? 1 : 0, nk: P.nk ? 1 : 0, vb: F.vbPublic(P.snap), army: P.army, g: P.snap.tr || {}, n: P.n, T: F.BK.T, dt: F.BK.dt });
+        toUser(u.id, view(u.id, me));
+        return true;
+      }
+      case 'farmaDeploy': { // spuštanja vojnika: [[tik, vojnik, x×10, y×10], …]
+        const A = c.vbA;
+        if (!A || A.uid !== u.id || !Array.isArray(m.d)) return true;
+        const el = (Date.now() - A.t0) / 1000 / F.BK.dt; // koliko tikova je prošlo na serveru
+        for (const q of m.d.slice(0, 60)) {
+          if (!Array.isArray(q) || q.length !== 4) continue;
+          const tk = Math.floor(+q[0]), k = String(q[1]), x = Math.round(+q[2]), y = Math.round(+q[3]);
+          if (!Number.isFinite(tk) || !Number.isFinite(x) || !Number.isFinite(y) || !Object.prototype.hasOwnProperty.call(F.TROOPS, k)) continue;
+          // ne unatrag u prošlost (nema premotavanja bitke) i ne u budućnost
+          if (tk < A.n || tk > F.BK.T || tk > el + DEP_AHEAD || tk < el - DEP_LATE) continue;
+          if (A.dep.length >= DEP_MAX) break;
+          A.dep.push([tk, k, x, y]); A.n = tk;
+        }
+        return true;
+      }
+      case 'farmaAttackEnd': {
+        const A = c.vbA;
+        if (!A || A.uid !== u.id) return true;
+        const el = (Date.now() - A.t0) / 1000 / F.BK.dt;
+        let T = Math.floor(+m.T); if (!Number.isFinite(T)) T = F.BK.T;
+        T = Math.max(T, A.n, Math.floor(el - DEP_LATE)); // bitka ne može završiti prije nego što je stvarno trajala
+        finish(c, T);
         return true;
       }
       case 'farmaGift': {
@@ -538,7 +597,7 @@ function create({ store, ACC, send, toUser, userRow, newImgs, day, tg, pushAccou
     return { lv: f.lv, xp: f.xp, c: f.c, ready, box: f.box.length, h: f.st.h, o: f.st.o };
   }
 
-  return { message, summary, tgSweep, readyItems, MSGS, get, now };
+  return { message, summary, tgSweep, readyItems, MSGS, get, now, leave };
 }
 
 module.exports = { create, MSGS };

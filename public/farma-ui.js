@@ -444,6 +444,8 @@
     }
 
     // ---------- donji izbornik (sheet) ----------
+    // bez kvačica i malim slovima, da "psenica" nađe "Pšenica"
+    const seekNorm = v => String(v).toLowerCase().replace(/đ/g, 'd').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
     function sheetHtml() {
       if (!sheet || !f) return '';
       if (sheet.k === 'chat') return chatSheet();
@@ -471,8 +473,11 @@
         // v2.36.1 (Ivan): koliko je praznih polja i koliko čega posaditi odjednom
         const empty = f.plots.filter(p => !p.c && !p.r).length, q = sheet.q || (sheet.q = {}), tot = Object.values(q).reduce((a, b) => a + b, 0), cost = Object.keys(q).reduce((a, k) => a + q[k] * F.CROPS[k].c, 0);
         list = `<p class="fm-left">🟫 Prazna polja: <b>${empty}</b>${empty ? ` · odabrano <b class="fm-qt">${tot}</b>` : ''}</p><p class="muted fm-note">${empty ? 'Dodirni usjev da ga odabereš za sadnju jednim dodirom, ili klizačem složi koliko čega želiš posaditi odjednom.' : 'Nema praznih polja. Dodirni usjev da ga odabereš za sljedeću sadnju.'}</p>`;
-        list += Object.keys(F.CROPS).map(k => { const C = F.CROPS[k], n = q[k] || 0, lock = C.lv > L;
-          return `<div class="fm-seedr">${row(`data-pick="${k}"`, I[k].e, I[k].n, C.lv, `${fmtDur(C.m)} · urod ${C.y} × ${I[k].p} 🪙 · ${C.xp} ⭐`, C.c, k === seed)}${!lock && empty ? `<div class="fm-qty${n ? ' on' : ''}"><input type="range" class="fm-sl" min="0" max="${empty}" step="1" value="${n}" data-sr="${k}" aria-label="Koliko posaditi: ${esc(I[k].n)}"><b>${n}</b><button class="small ghost" data-sq="${k}" data-d="${empty}">Sve</button></div>` : ''}</div>`; }).join('');
+        // v2.46.0 (prijedlog #47): tražilica sjemena, jer kultura ima sve više
+        const qs = seekNorm(sheet.s || '');
+        list += `<input class="fm-seek" type="search" placeholder="🔍 Traži sjeme…" value="${esc(sheet.s || '')}" aria-label="Traži sjeme" autocomplete="off"><p class="muted fm-note fm-seek0"${Object.keys(F.CROPS).some(k => seekNorm(I[k].n + ' ' + k).includes(qs)) ? ' hidden' : ''}>Nema sjemena s tim imenom.</p>`;
+        list += Object.keys(F.CROPS).map(k => { const C = F.CROPS[k], n = q[k] || 0, lock = C.lv > L, nm = seekNorm(I[k].n + ' ' + k);
+          return `<div class="fm-seedr" data-nm="${esc(nm)}"${qs && !nm.includes(qs) ? ' hidden' : ''}>${row(`data-pick="${k}"`, I[k].e, I[k].n, C.lv, `${fmtDur(C.m)} · urod ${C.y} × ${I[k].p} 🪙 · ${C.xp} ⭐`, C.c, k === seed)}${!lock && empty ? `<div class="fm-qty${n ? ' on' : ''}"><input type="range" class="fm-sl" min="0" max="${empty}" step="1" value="${n}" data-sr="${k}" aria-label="Koliko posaditi: ${esc(I[k].n)}"><b>${n}</b><button class="small ghost" data-sq="${k}" data-d="${empty}">Sve</button></div>` : ''}</div>`; }).join('');
         if (empty) list += `<button class="fm-plsel" data-a="plantSel" ${tot && f.c >= cost ? '' : 'disabled'}>🌱 Posadi odabrano (${tot}) · ${num(cost)} 🪙</button>`;
       } else if (sheet.k === 'shop') {
         title = '🛒 Gradi i sadi';
@@ -505,7 +510,7 @@
           if (!f.vb) {
             const T1 = F.TVR[1];
             list += `<p class="muted fm-note">${!f.i2 ? '🏝️ Tvrđava se gradi na otoku Školjiću: prvo ga kupi (🗺️ Zemlja).' : 'Na Školjiću izgradi tvrđavu: u njoj obučavaš vojnike i s njima napadaš tvrđave drugih igrača i gusara te otimaš novčiće i stvari. Napasti te mogu samo kad i sam/a imaš tvrđavu.'}</p>`;
-            list += row('data-shop="v:tvrdava"', '🏯', 'Tvrđava', T1.lv, `2 × 2 na Školjiću · vojska ${T1.cap} · 🛡 24 h štit na početku`, T1.c, false, !f.i2 || f.c < T1.c);
+            list += row('data-shop="v:tvrdava"', '🏯', 'Tvrđava', T1.lv, `2 × 2 na Školjiću · vojska ${T1.cap} · 🛡 6 h štit na početku`, T1.c, false, !f.i2 || f.c < T1.c);
           } else {
             const cl = F.vbClosedCount(f.vb);
             list += `<p class="muted fm-note">Vojarne i obrane stoje samo na Školjiću. Koliko čega smiješ imati ovisi o razini tvrđave (${f.vb.l}).</p><button class="ghost small" data-a="vojska">⚔️ Vojska i napadi</button><h4 class="fm-th">🪖 Vojarne</h4>`;
@@ -756,7 +761,7 @@
         if (!has) h += '<p class="muted fm-note">Prvo obuči vojnike (🪖 Vojska).</p>';
         h += `<button class="fm-opt" data-a="vtrazi" ${!has || D.n >= F.VB.perDay || f.c < fee ? 'disabled' : ''}><span class="fm-oe">🔎</span><span class="fm-ot"><b>Traži protivnika</b><small>tvrđava sličnog ugleda · danas ${D.n}/${F.VB.perDay} napada</small></span><span class="fm-oc">${fee} 🪙</span></button>`;
         h += `<button class="fm-opt" data-a="vgusari" ${!has || D.g >= F.VB.gusari ? 'disabled' : ''}><span class="fm-oe">🏴‍☠️</span><span class="fm-ot"><b>Gusarsko gnijezdo</b><small>vježba: plijen su samo novčići, nitko ništa ne gubi · danas ${D.g}/${F.VB.gusari}</small></span><span class="fm-oc">do ${F.npcCoins(vb.l, 100)} 🪙</span></button>`;
-        h += `<p class="muted fm-note">Prije napada vidiš protivnikov otok i koliko možeš oteti. U napad ide cijela spremna vojska. Srušiš li pola, dobiješ ⭐, tvrđavu ⭐ i sve ⭐. Oteti se može ${Math.round(F.VB.loot * 100)} % novčića iznad riznice (najviše ${num(T0.maxLoot)} 🪙) i do ${F.VB.items} stvari iz spremišta. Prijatelje možeš napasti i iz posjeta (Susjedi → Posjeti). Napadnuti dobiju štit 🛡, a svaka tvrđava može biti napadnuta najviše ${F.VB.hitDay} puta na dan.</p>`;
+        h += `<p class="muted fm-note">Prije napada vidiš protivnikov otok i koliko možeš oteti. U napad ide cijela spremna vojska. Srušiš li pola, dobiješ ⭐, tvrđavu ⭐ i sve ⭐. Oteti se može ${Math.round(F.VB.loot * 100)} % novčića iznad riznice (najviše ${num(T0.maxLoot)} 🪙) i do ${F.VB.items} stvari iz spremišta. Prijatelje možeš napasti i iz posjeta (Susjedi → Posjeti). Napadnuti dobiju štit 🛡 na ${Math.round(F.VB.shield / F.H)} h, a svaka tvrđava može biti napadnuta najviše ${F.VB.hitDay} puta na dan.</p>`;
       } else {
         const rp = vb.rp || [];
         h += rp.length ? `<ul class="fm-log fm-rp">${rp.map(r => {
@@ -840,7 +845,11 @@
       if (sheet && sh.classList.contains('hid')) sheetAt = Date.now();
       // isti prozor je već otvoren: novi sadržaj bez ponovnog ulijetanja odozdo
       const still = !!sheet && !sh.classList.contains('hid') && shownK === sheet.k;
+      // tražilica sjemena ne gubi fokus kad stigne novo stanje imanja
+      const ae = document.activeElement, seek = ae && ae.classList && ae.classList.contains('fm-seek') && sh.contains(ae) ? [ae.selectionStart, ae.selectionEnd] : null;
+      const spl0 = sh.querySelector('.fm-spl'), spY = still && spl0 ? spl0.scrollTop : 0;
       sh.innerHTML = f ? sheetHtml() : '';
+      if (seek) { const s2 = sh.querySelector('.fm-seek'); if (s2) { s2.focus(); try { s2.setSelectionRange(seek[0], seek[1]); } catch (_) {} } const sp2 = sh.querySelector('.fm-spl'); if (sp2) sp2.scrollTop = spY; }
       if (still) { const sp = sh.querySelector('.fm-sp'); if (sp) sp.classList.add('fm-keep'); }
       shownK = sheet ? sheet.k : null;
       sh.classList.toggle('hid', !sheet || !sh.innerHTML);
@@ -972,6 +981,12 @@
 
     wrap.addEventListener('input', e => {
       const el = e.target;
+      if (el.classList && el.classList.contains('fm-seek') && sheet && sheet.k === 'seed') {
+        sheet.s = el.value.slice(0, 40); const qs = seekNorm(sheet.s); let any = false;
+        wrap.querySelectorAll('.fm-seedr').forEach(r => { const ok = !qs || r.dataset.nm.includes(qs); r.hidden = !ok; any = any || ok; });
+        const no = wrap.querySelector('.fm-seek0'); if (no) no.hidden = any;
+        return;
+      }
       // v2.36.2 (Ivan): klizač umjesto − / + u izborniku sjemena; svi klizači dijele prazna polja
       if (el.dataset && el.dataset.sr && sheet && sheet.k === 'seed' && f) {
         const q = sheet.q || (sheet.q = {}), k = el.dataset.sr, empty = f.plots.filter(p => !p.c && !p.r).length, other = Object.keys(q).reduce((a, x) => a + (x === k ? 0 : q[x]), 0);

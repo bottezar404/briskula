@@ -372,7 +372,7 @@
   // i otme dio njegovih novčića i spremišta. Napasti se može samo onaj tko i sam ima tvrđavu.
   // Stanje: f.vb = { l (razina tvrđave), p: [x, y], o: [[obrana, x, y, razina]], tr: { vojnik: broj }, q: [{ k, e }],
   //   u (ugled), sh (štit do), d: { d (dan), n (napada), g (gusara), to: [uid] }, hit: { d, n }, rp: [izvještaji] }
-  const VB = { lv: ISLE.lv, perDay: 8, gusari: 3, hitDay: 3, find: 30, shieldNew: 24 * H, scout: 10 * MIN, posada: 0.5, rounds: 12, loot: 0.2, items: 14, rpMax: 12, osveta: 24 * H };
+  const VB = { lv: ISLE.lv, perDay: 8, gusari: 3, hitDay: 3, find: 30, shieldNew: 6 * H, shield: 6 * H, scout: 10 * MIN, posada: 0.5, rounds: 12, loot: 0.2, items: 14, rpMax: 12, osveta: 24 * H };
   const TVR = [null,
     { lv: 14, c: 3000, m: 0, hp: 1400, dps: 22, cap: 20, q: 12, safe: 1500, maxLoot: 900 },
     { lv: 16, c: 6000, m: 30, hp: 2000, dps: 28, cap: 35, q: 16, safe: 2500, maxLoot: 1600 },
@@ -425,6 +425,7 @@
     const vb = f.vb; if (!vb) return;
     while (vb.q && vb.q.length && now >= vb.q[0].e) { const k = vb.q.shift().k; vb.tr[k] = (vb.tr[k] || 0) + 1; } // stari zajednički red (v2.40)
     for (const k in vb.b || {}) { const q = vb.b[k].q || []; while (q.length && now >= q[0]) { q.shift(); vb.tr[k] = (vb.tr[k] || 0) + 1; } }
+    if (vb.sh > now + VB.shield) vb.sh = now + VB.shield; // v2.46 (Ivan): štit najviše 6 h, i stari dulji štitovi se skrate
   }
   /** zidine (v2.42): što je zatvoreno zidinama (pješaci ne mogu do toga dok ne probiju zid). vraća Set ključeva 'x,y' zatvorenih pločica */
   function vbClosed(vb) {
@@ -575,7 +576,7 @@
     const D = vbDay(A, day); D.n++; D.to.push(vid);
     V.hit = { d: day, n: vbHits(V, day) + 1 };
     A.sh = 0; // tko napada, gubi svoj štit
-    if (res.pct >= 40) V.sh = Math.max(V.sh || 0, now + (res.pct >= 80 ? 14 : 8) * H);
+    if (res.pct >= 40) V.sh = Math.max(V.sh || 0, now + VB.shield); // v2.46 (Ivan): 6 h umjesto 8–14 h
     // obrana se isplati: ako napad nije uspio, branitelj dobije nagradu
     const defPay = res.z ? 0 : 40 * V.l;
     vic.c += defPay;
@@ -1139,7 +1140,7 @@
         f.c -= TVR[1].c;
         f.vb = { l: 1, p: [a.x, a.y], o: [], tr: {}, q: [], u: 0, sh: now + VB.shieldNew, rp: [] };
         xp += 20;
-        return done('🏯 Tvrđava je izgrađena! Obuči vojnike i postavi obrane. Prva 24 sata te štiti štit 🛡.');
+        return done('🏯 Tvrđava je izgrađena! Obuči vojnike i postavi obrane. Prvih 6 sati te štiti štit 🛡.');
       }
       case 'obrana': {
         const D = DEF[a.k], vb = f.vb;

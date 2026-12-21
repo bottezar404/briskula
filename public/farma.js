@@ -383,27 +383,39 @@
   // vojnici: vl = od koje razine tvrđave, sp = mjesta u vojsci, f = hrana s imanja, m = minute obuke, rng = gađa iz daljine (štiti ga prednji red)
   // str = množitelj štete na zgrade (topnik ruši zidove)
   const TROOPS = {
-    seljak: { n: 'Seljak s vilama', e: '🧑‍🌾', vl: 1, sp: 1, atk: 8, hp: 40, c: 10, f: { krumpir: 2 }, m: 0.5 },
-    strijelac: { n: 'Strijelac', e: '🏹', vl: 1, sp: 1, atk: 12, hp: 22, c: 15, f: { kukuruz: 2 }, m: 1, rng: 1 },
-    uskok: { n: 'Uskok', e: '🗡️', vl: 2, sp: 2, atk: 26, hp: 100, c: 30, f: { kruh: 1 }, m: 2 },
-    konjanik: { n: 'Konjanik', e: '🐎', vl: 3, sp: 4, atk: 48, hp: 210, c: 70, f: { kukuruz: 5, mrkva: 3 }, m: 4 },
-    topnik: { n: 'Topnik', e: '💣', vl: 4, sp: 5, atk: 34, hp: 80, c: 120, f: { ulje: 1 }, m: 5, rng: 1, str: 3 },
-    galija: { n: 'Galija', e: '⛵', vl: 5, sp: 12, atk: 120, hp: 750, c: 350, f: { vino: 2, kruh: 2 }, m: 12 },
+    seljak: { n: 'Seljak s vilama', e: '🧑‍🌾', vl: 1, sp: 1, atk: 8, hp: 40, c: 10, f: { krumpir: 2 }, m: 0.5, v: 1.4, r: 0.6 },
+    strijelac: { n: 'Strijelac', e: '🏹', vl: 1, sp: 1, atk: 12, hp: 22, c: 15, f: { kukuruz: 2 }, m: 1, rng: 1, v: 1.4, r: 3.5 },
+    uskok: { n: 'Uskok', e: '🗡️', vl: 2, sp: 2, atk: 26, hp: 100, c: 30, f: { kruh: 1 }, m: 2, v: 1.7, r: 0.6 },
+    konjanik: { n: 'Konjanik', e: '🐎', vl: 3, sp: 4, atk: 48, hp: 210, c: 70, f: { kukuruz: 5, mrkva: 3 }, m: 4, v: 2.4, r: 0.7, pr: 1 },
+    topnik: { n: 'Topnik', e: '💣', vl: 4, sp: 5, atk: 34, hp: 80, c: 120, f: { ulje: 1 }, m: 5, rng: 1, str: 3, v: 1.0, r: 4.5 },
+    galija: { n: 'Galija', e: '⛵', vl: 5, sp: 12, atk: 120, hp: 750, c: 350, f: { vino: 2, kruh: 2 }, m: 12, rng: 1, sea: 1, v: 1.2, r: 5.5 },
     // v2.47 (prijedlog #48, Ivan): raketni bacač, gađa izdaleka i dobro ruši zgrade, ali je skup i krhak
-    himars: { n: 'HIMARS', e: '🚀', vl: 5, sp: 15, atk: 120, hp: 240, c: 700, f: { ulje: 2, kruh: 3 }, m: 20, rng: 1, str: 3 },
+    himars: { n: 'HIMARS', e: '🚀', vl: 5, sp: 15, atk: 120, hp: 240, c: 700, f: { ulje: 2, kruh: 3 }, m: 20, rng: 1, str: 3, v: 1.1, r: 6.5, pr: 1 },
   };
   // obrane (1 × 1, samo na Školjiću): max[l] = koliko ih smije biti uz tvrđavu razine l; trap = zamka (jednom opali, ne broji se u rušenje)
   // spl = šteta ide svim skupinama vojske; melee = gađa samo prednji red
   const DEF = {
     zid: { n: 'Zidine', e: '🧱', vl: 1, c: 25, hp: 300, dps: 0, max: [0, 30, 44, 58, 72, 90], wall: 1 }, // v2.42: dovoljno da se baza zatvori u krug
-    kula: { n: 'Stražarska kula', e: '🗼', vl: 1, c: 600, hp: 380, dps: 18, max: [0, 2, 3, 4, 5, 6] },
+    kula: { n: 'Stražarska kula', e: '🗼', vl: 1, c: 600, hp: 380, dps: 18, max: [0, 2, 3, 4, 5, 6], r: 5, cd: 1 },
     zamka: { n: 'Zamka', e: '🕳️', vl: 2, c: 300, hp: 1, dps: 130, max: [0, 0, 2, 3, 4, 5], trap: 1 },
-    top: { n: 'Top', e: '🎯', vl: 2, c: 1200, hp: 480, dps: 22, max: [0, 0, 1, 2, 3, 4] },
-    katapult: { n: 'Katapult', e: '🪨', vl: 3, c: 2000, hp: 420, dps: 8, max: [0, 0, 0, 1, 2, 3], spl: 1 },
-    ulje: { n: 'Kula s vrelim uljem', e: '🔥', vl: 4, c: 3500, hp: 520, dps: 32, max: [0, 0, 0, 0, 1, 2], melee: 1 },
+    top: { n: 'Top', e: '🎯', vl: 2, c: 1200, hp: 480, dps: 22, max: [0, 0, 1, 2, 3, 4], r: 4.5, cd: 2 },
+    katapult: { n: 'Katapult', e: '🪨', vl: 3, c: 2000, hp: 420, dps: 8, max: [0, 0, 0, 1, 2, 3], spl: 1, r: 7.5, mn: 2.5, cd: 5, sr: 1.3, fly: 1.2 },
+    ulje: { n: 'Kula s vrelim uljem', e: '🔥', vl: 4, c: 3500, hp: 520, dps: 32, max: [0, 0, 0, 0, 1, 2], melee: 1, r: 2, cd: 2.5, sr: 1.2 },
   };
+  // v2.50: tvrđava u bitki uživo gađa kao kula
+  const TVR_BK = { r: 5, cd: 1 };
   const defMul = l => 1 + 0.2 * ((l || 1) - 1);
   const defUpCost = (k, l) => Math.round(DEF[k].c * 0.7 * l); // za prelazak s razine l na l + 1
+  /** v2.50: zidine iste razine u istom redu kao zid i (row 'h' = isti y, 'v' = isti x, bez rupe; 'sve' = sve te razine), najbliže prve */
+  function wallRow(vb, i, row) {
+    const o = vb.o[i]; if (!o || !DEF[o[0]] || !DEF[o[0]].wall) return [];
+    const l = o[3] || 1, at = new Map();
+    vb.o.forEach((q, j) => { if (DEF[q[0]] && DEF[q[0]].wall && (q[3] || 1) === l) at.set(q[1] + ',' + q[2], j); });
+    if (row === 'sve') return [...at.values()].sort((a, b) => (Math.abs(vb.o[a][1] - o[1]) + Math.abs(vb.o[a][2] - o[2])) - (Math.abs(vb.o[b][1] - o[1]) + Math.abs(vb.o[b][2] - o[2])));
+    const [dx, dy] = row === 'v' ? [0, 1] : [1, 0], out = [i];
+    for (const sg of [1, -1]) for (let k = 1; ; k++) { const j = at.get((o[1] + sg * dx * k) + ',' + (o[2] + sg * dy * k)); if (j == null) break; out.push(j); }
+    return out.sort((a, b) => (Math.abs(vb.o[a][1] - o[1]) + Math.abs(vb.o[a][2] - o[2])) - (Math.abs(vb.o[b][1] - o[1]) + Math.abs(vb.o[b][2] - o[2])));
+  }
   const TV_UPTIME = TVR.map(t => t ? t.m : 0); // minute nadogradnje (majstor)
   const vbLv = f => (f.vb && f.vb.l) || 0;
   const onIsleRect = (x, y, sw, sh) => onIsle(x, y) && onIsle(x + sw - 1, y + sh - 1);
@@ -470,78 +482,279 @@
     for (const k in armyOf(vb)) { const T = TROOPS[k]; if (!T) continue; hp += vb.tr[k] * T.hp * VB.posada; atk += vb.tr[k] * T.atk * VB.posada; }
     return { hp: Math.round(hp), atk: Math.round(atk) };
   }
-  // red napada: prvo posada, pa zidine, pa obrane, a tvrđava zadnja
-  const MELEE_ORDER = ['galija', 'konjanik', 'uskok', 'seljak', 'strijelac', 'topnik', 'himars'];
-  /** bitka (čista funkcija): army = { vojnik: broj }, vb = braniteljeva baza → { st, rounds, pct, tv, z, sent, lost, back } */
-  function battle(army, vb, rnd, nuke) {
-    rnd = rnd || Math.random;
-    const st = vbStructs(vb), hp = st.map(s => nuke && !s.trap ? s.hp * NUKE.left : s.hp), P = posada(vb);
-    let gh = nuke ? P.hp * NUKE.left : P.hp;
-    const grp = MELEE_ORDER.filter(k => army[k] > 0).map(k => ({ k, n: army[k], cur: TROOPS[k].hp }));
-    const sent = Object.fromEntries(grp.map(g => [g.k, g.n]));
-    // zamke se ne broje, a zidine su samo prepreka: ruše se prve, ali se ne broje u postotak
-    const counted = st.map((s, i) => s.trap ? -1 : i).filter(i => i >= 0), scored = counted.filter(i => !st[i].wall), tot = scored.reduce((a, i) => a + st[i].hp, 0);
-    // v2.42: pješaci ne mogu do zgrada unutar zidina dok ne probiju zid; strijelci i topnici gađaju preko zidina
-    const C = vbClosed(vb), inside = i => { const s = st[i]; for (let dy = 0; dy < s.sw; dy++) for (let dx = 0; dx < s.sw; dx++) if (!C.has((s.x + dx) + ',' + (s.y + dy))) return false; return true; };
-    const order = [...counted.filter(i => i && !st[i].wall && !inside(i)), ...counted.filter(i => i && !st[i].wall && inside(i)), 0];
-    const wallIdx = counted.filter(i => st[i].wall);
-    let breach = !order.some(inside);
-    const snap = t => ({ a: Object.fromEntries(grp.map(g => [g.k, g.n])), d: hp.map((h, i) => Math.round(1000 * h / st[i].hp) / 1000), g: P.hp ? Math.round(100 * gh / P.hp) / 100 : 0, t });
-    const rounds = [snap(gh > 0 ? -1 : order[0])];
-    const hurt = (g, dmg) => { // šteta skupini: ubija vojnika po vojnika
-      while (dmg > 0 && g.n > 0) { if (dmg >= g.cur) { dmg -= g.cur; g.n--; g.cur = TROOPS[g.k].hp; } else { g.cur -= dmg; dmg = 0; } }
-      return dmg;
-    };
-    for (let r = 1; r <= VB.rounds; r++) {
-      const alive = grp.filter(g => g.n > 0);
-      if (!alive.length || scored.every(i => hp[i] <= 0)) break;
-      const k0 = 0.88 + 0.24 * rnd(), k1 = 0.88 + 0.24 * rnd();
-      // napad: šteta se troši redom na mete (najviše 3 mete po krugu, da bitka ne bude gotova odmah).
-      // Ako je meta unutar zidina, pješaci prvo ruše najslabiji komad zida (proboj), a strijelci i topnici gađaju preko.
-      let t = gh > 0 ? -1 : order.find(i => hp[i] > 0), hits = 0, tgt0 = t;
-      for (const g of alive) {
-        const T = TROOPS[g.k], mul = T.str || 1;
-        let d = g.n * T.atk * k0;
-        while (d > 0 && !breach && !T.rng && t != null && t !== -1 && inside(t)) {
-          const w = wallIdx.filter(i => hp[i] > 0).sort((a, b) => hp[a] - hp[b])[0];
-          if (w == null) { breach = true; break; }
-          if (tgt0 === t) tgt0 = w;
-          const x = Math.min(hp[w], d * mul); hp[w] -= x; d -= x / mul;
-          if (hp[w] <= 0.5) { hp[w] = 0; breach = true; }
-        }
-        while (d > 0 && hits < 3) {
-          if (t === -1) { const x = Math.min(gh, d); gh -= x; d -= x; if (gh <= 0) { t = order.find(i => hp[i] > 0); hits++; } continue; }
-          if (t == null) break;
-          const x = Math.min(hp[t], d * mul); hp[t] -= x; d -= x / mul;
-          if (hp[t] <= 0.5) { hp[t] = 0; t = order.find(i => hp[i] > 0); hits++; }
-        }
+  // ---------- ⚔️ v2.50 (Ivan): bitka uživo, kao u CoC-u ----------
+  // Napadač sam spušta vojnike (dodirom na karti, izvan crvene zone oko zgrada). Svaki vojnik ide na najbližu zgradu
+  // (konjanik i HIMARS najprije na obrane), ruši je pa ide na sljedeću. Zidine stvarno zaustavljaju pješake: tko udari
+  // u zid, mora ga srušiti (komad po komad), a strijelci, topnici i HIMARS gađaju preko zida kad su dovoljno blizu.
+  // Obrane gađaju vojnike u svom dometu, zamke opale kad netko stane na njih, a posada izađe iz tvrđave kad joj se netko
+  // približi. Simulacija je deterministička (bez slučajnosti, samo + − × ÷ i korijen), pa preglednik i server dobiju
+  // isti ishod: preglednik je prikazuje uživo, a server je ponovi iz popisa spuštanja i on odlučuje o plijenu.
+  // Stanje: B = { t (tik), n (veličina otoka), S (zgrade), U (vojnici), left (još za spustiti), sent, lost, over, … }
+  const BK = { dt: 0.1, T: 1200, ka: 0.35, kd: 0.15, wallPen: 4, wake: 6, look: 7, posMax: 12, edge: 2, hit: 1.6 };
+  const tickOf = s => Math.round(s / BK.dt);
+  const bkDist = (x, y, s) => { const dx = x < s.x ? s.x - x : x > s.x + s.sw ? x - s.x - s.sw : 0, dy = y < s.y ? s.y - y : y > s.y + s.sw ? y - s.y - s.sw : 0; return Math.sqrt(dx * dx + dy * dy); };
+  const bkClosest = (x, y, s) => [Math.min(s.x + s.sw - 0.01, Math.max(s.x + 0.01, x)), Math.min(s.y + s.sw - 0.01, Math.max(s.y + 0.01, y))];
+  /** zatvorena polja (kao vbClosed), ali samo sa zidinama koje još stoje */
+  function bkClose(B) {
+    const walls = new Set(B.S.filter(s => s.wall && s.hp > 0).map(s => s.x + ',' + s.y));
+    const x0 = ISLE.x - 1, y0 = ISLE.y - 1, N = ISLE.max + 2, seen = new Set(), st = [];
+    for (let i = 0; i < N; i++) for (const [x, y] of [[x0 + i, y0], [x0 + i, y0 + N - 1], [x0, y0 + i], [x0 + N - 1, y0 + i]]) { const k = x + ',' + y; if (!seen.has(k)) { seen.add(k); st.push([x, y]); } }
+    while (st.length) {
+      const [x, y] = st.pop();
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const nx = x + dx, ny = y + dy, k = nx + ',' + ny;
+        if (nx < x0 || ny < y0 || nx >= x0 + N || ny >= y0 + N || seen.has(k) || walls.has(k)) continue;
+        seen.add(k); st.push([nx, ny]);
       }
-      // obrana: sve što stoji gađa (zamke samo u prvom krugu); prvo prednji red, strijelci i topnici zadnji
-      let dd = 0, spl = 0, mel = 0;
-      st.forEach((s, i) => {
-        if (s.trap) { if (r === 1 && hp[i] > 0) { dd += s.dps; hp[i] = 0; } return; }
-        if (hp[i] <= 0 || !s.dps) return;
-        // tvrđava i obrane koje su već oštećene gađaju razmjerno (malo slabije)
-        const p = 0.6 + 0.4 * hp[i] / s.hp;
-        if (s.spl) spl += s.dps * p; else if (s.melee) mel += s.dps * p; else dd += s.dps * p;
-      });
-      if (P.hp) dd += P.atk * (gh / P.hp);
-      dd *= k1; spl *= k1; mel *= k1;
-      const live = grp.filter(g => g.n > 0);
-      if (spl && live.length) { const part = spl / live.length; for (const g of live) hurt(g, part); }
-      const front = grp.filter(g => g.n > 0 && !TROOPS[g.k].rng);
-      if (mel) for (const g of front) { mel = hurt(g, mel); if (mel <= 0) break; }
-      dd += mel; // ako nema prednjeg reda, vrelo ulje pada na ostale
-      for (const g of [...grp.filter(g => g.n > 0 && !TROOPS[g.k].rng), ...grp.filter(g => g.n > 0 && TROOPS[g.k].rng)]) { dd = hurt(g, dd); if (dd <= 0) break; }
-      rounds.push(snap(tgt0));
     }
-    const left = scored.reduce((a, i) => a + hp[i], 0);
-    const pct = Math.max(0, Math.min(100, Math.round(100 * (1 - left / tot))));
-    const tv = hp[0] <= 0;
-    const z = (pct >= 50 ? 1 : 0) + (tv ? 1 : 0) + (pct >= 100 ? 1 : 0);
-    const back = Object.fromEntries(grp.filter(g => g.n > 0).map(g => [g.k, g.n]));
-    const lost = Object.fromEntries(grp.filter(g => sent[g.k] - g.n > 0).map(g => [g.k, sent[g.k] - g.n]));
-    return { st: st.map(s => ({ k: s.k, x: s.x, y: s.y, sw: s.sw })), rounds, pct, tv, z, sent, lost, back };
+    B.C = new Set();
+    for (let y = ISLE.y; y < ISLE.y + ISLE.max; y++) for (let x = ISLE.x; x < ISLE.x + ISLE.max; x++) { const k = x + ',' + y; if (!seen.has(k) && !walls.has(k)) B.C.add(k); }
+    for (const s of B.S) { let e = !s.wall; for (let dy = 0; e && dy < s.sw; dy++) for (let dx = 0; dx < s.sw; dx++) if (!B.C.has((s.x + dx) + ',' + (s.y + dy))) { e = false; break; } s.enc = e; }
+  }
+  /** nova bitka: vb = braniteljeva baza (s posadom vb.tr), army = moja vojska, n = veličina otoka */
+  function bkInit(vb, army, nuke, n) {
+    const S = vbStructs(vb).map((s, i) => {
+      const D = s.k === 'tv' ? TVR_BK : DEF[s.k] || {}, mx = Math.round(s.hp);
+      return { i, k: s.k, x: s.x, y: s.y, sw: s.sw, mx, hp: nuke && !s.trap ? mx * NUKE.left : mx, dps: s.dps || 0, wall: !!s.wall, trap: !!s.trap, sc: !s.wall && !s.trap,
+        r: D.r || 0, mn: D.mn || 0, cd: tickOf(D.cd || 1), sr: D.sr || 0, fly: D.fly ? tickOf(D.fly) : 0, mel: !!D.melee, c: 0, tu: 0 };
+    });
+    const ar = {}; for (const k in army || {}) if (TROOPS[k] && army[k] > 0) ar[k] = Math.floor(army[k]);
+    const B = { t: 0, T: BK.T, n: n || ISLE.max, S, U: [], id: 1, left: ar, sent: {}, lost: {}, sh: [], fx: null, over: false, gw: false, nk: !!nuke,
+      gar: Object.assign({}, vb.tr || {}), tot: S.filter(s => s.sc).length, down: 0, wallAt: new Map(), df: new Map() };
+    S.forEach(s => { if (s.wall) B.wallAt.set(s.x + ',' + s.y, s); });
+    bkClose(B);
+    return B;
+  }
+  const bkFx = (B, e) => { if (B.fx) { e.t = B.t; B.fx.push(e); } };
+  /** smije li se vojnik k spustiti na (x, y): na rubu oko otoka uvijek, na otoku samo izvan crvene zone (1 polje oko zgrada) */
+  function bkCanDrop(B, k, x, y) {
+    const T = TROOPS[k], x0 = ISLE.x, y0 = ISLE.y, n = B.n, E = BK.edge;
+    if (!T || !(x >= x0 - E && y >= y0 - E && x < x0 + n + E && y < y0 + n + E)) return false;
+    const on = x >= x0 && y >= y0 && x < x0 + n && y < y0 + n;
+    if (T.sea) return !on; // galija samo na moru
+    if (!on) return true;
+    const ix = Math.floor(x), iy = Math.floor(y);
+    for (const s of B.S) {
+      if (s.trap || s.hp <= 0) continue;
+      if (s.wall) { if (ix === s.x && iy === s.y) return false; continue; }
+      if (ix >= s.x - 1 && ix < s.x + s.sw + 1 && iy >= s.y - 1 && iy < s.y + s.sw + 1) return false;
+    }
+    return true;
+  }
+  /** spusti jednog vojnika; true ako je spušten */
+  function bkDeploy(B, k, x, y) {
+    if (B.over || !own(B.left, k) || !(B.left[k] > 0)) return false;
+    x = Math.round(x * 10) / 10; y = Math.round(y * 10) / 10;
+    if (!bkCanDrop(B, k, x, y)) return false;
+    const T = TROOPS[k];
+    B.left[k]--; B.sent[k] = (B.sent[k] || 0) + 1;
+    B.U.push({ id: B.id++, k, s: 0, x, y, hp: T.hp, mx: T.hp, dps: T.atk * BK.ka, v: T.v, r: T.r, tg: -1, tu: 0, w: null, a: 0 });
+    return true;
+  }
+  /** put do zgrade s oko zidina (kao u CoC-u: kroz rupu u zidu, a ne kroz zid): udaljenost svakog polja do zgrade,
+   *  bez prolaska kroz zidine koje stoje. Polja do kojih se ne može doći imaju -1 (tada vojnik ide ravno i ruši zid) */
+  function bkField(B, s) {
+    const key = s.i;
+    let D = B.df.get(key); if (D) return D;
+    const E = BK.edge + 1, gx = ISLE.x - E, gy = ISLE.y - E, G = B.n + 2 * E;
+    D = { gx, gy, G, d: new Int16Array(G * G).fill(-1) };
+    const wall = (x, y) => { const w = B.wallAt.get(x + ',' + y); return !!(w && w.hp > 0); }, q = [];
+    for (let dy = 0; dy < s.sw; dy++) for (let dx = 0; dx < s.sw; dx++) { const x = s.x + dx - gx, y = s.y + dy - gy; if (x >= 0 && y >= 0 && x < G && y < G) { D.d[x + y * G] = 0; q.push(x + y * G); } }
+    for (let h = 0; h < q.length; h++) {
+      const c = q[h], x = c % G, y = (c - x) / G, v = D.d[c] + 1;
+      for (const [dx, dy] of BK_DIRS) {
+        const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= G || ny >= G) continue;
+        const ni = nx + ny * G; if (D.d[ni] >= 0 || wall(nx + gx, ny + gy)) continue;
+        if (dx && dy && (wall(x + dx + gx, y + gy) || wall(x + gx, y + dy + gy))) continue; // bez provlačenja između dva zida
+        D.d[ni] = v; q.push(ni);
+      }
+    }
+    B.df.set(key, D);
+    return D;
+  }
+  const BK_DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]];
+  /** sljedeća točka na putu do zgrade s (sredina susjednog polja bliže zgradi) ili null kad treba ići ravno */
+  function bkNext(B, u, s) {
+    const D = bkField(B, s), x = Math.floor(u.x) - D.gx, y = Math.floor(u.y) - D.gy, G = D.G;
+    if (x < 0 || y < 0 || x >= G || y >= G) return null;
+    const v = D.d[x + y * G]; if (v <= 1) return null;
+    let best = null, bv = v;
+    for (const [dx, dy] of BK_DIRS) {
+      const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= G || ny >= G) continue;
+      const w = D.d[nx + ny * G]; if (w < 0 || w >= bv) continue;
+      if (dx && dy && (D.d[x + dx + y * G] < 0 || D.d[x + (y + dy) * G] < 0)) continue;
+      bv = w; best = [nx + D.gx + 0.5, ny + D.gy + 0.5];
+    }
+    return best;
+  }
+  function bkDown(B, s) {
+    s.hp = 0;
+    if (s.sc) B.down++;
+    if (s.wall) { bkClose(B); B.df = new Map(); }
+    bkFx(B, { k: 'down', x: s.x + s.sw / 2, y: s.y + s.sw / 2, sw: s.sw, i: s.i });
+  }
+  function bkHurtS(B, s, d) { if (s.hp <= 0) return; s.hp -= d; if (s.hp <= 0.01) bkDown(B, s); }
+  function bkHurtU(B, u, d) {
+    if (u.hp <= 0) return;
+    u.hp -= d;
+    if (u.hp <= 0.01) { u.hp = 0; if (!u.s) B.lost[u.k] = (B.lost[u.k] || 0) + 1; bkFx(B, { k: 'die', x: u.x, y: u.y, s: u.s, u: u.k }); }
+  }
+  /** koju zgradu napada vojnik u (najbliža; iza zidina kao da je dalje; konjanik i HIMARS najprije obrane) */
+  function bkPick(B, u) {
+    const T = TROOPS[u.k], inC = B.C.has(Math.floor(u.x) + ',' + Math.floor(u.y));
+    let best = -1, bd = 1e9, pref = -1, pd = 1e9;
+    for (const s of B.S) {
+      if (!s.sc || s.hp <= 0) continue;
+      let d = bkDist(u.x, u.y, s);
+      if (s.enc && !inC && !T.rng) d += BK.wallPen;
+      if (d < bd) { bd = d; best = s.i; }
+      if (T.pr && s.dps > 0 && d < pd) { pd = d; pref = s.i; }
+    }
+    return pref >= 0 ? pref : best;
+  }
+  /** korak prema (tx, ty); pješak koji udari u zid stane i ruši ga */
+  function bkMove(B, u, tx, ty) {
+    const dx = tx - u.x, dy = ty - u.y, d = Math.sqrt(dx * dx + dy * dy);
+    if (d < 1e-6) return;
+    const st = Math.min(d, u.v * BK.dt);
+    let nx = u.x + dx / d * st, ny = u.y + dy / d * st;
+    const T = TROOPS[u.k];
+    if (T.sea) { // galija ostaje na moru: ako bi uplovila na otok, klizi uz obalu
+      const x0 = ISLE.x, y0 = ISLE.y, x1 = x0 + B.n, y1 = y0 + B.n;
+      if (nx > x0 && ny > y0 && nx < x1 && ny < y1) {
+        const m = Math.min(nx - x0, x1 - nx, ny - y0, y1 - ny);
+        if (m === nx - x0) nx = x0; else if (m === x1 - nx) nx = x1; else if (m === ny - y0) ny = y0; else ny = y1;
+      }
+    } else if (!u.s) {
+      const cx = Math.floor(u.x), cy = Math.floor(u.y), ax = Math.floor(nx), ay = Math.floor(ny);
+      if (ax !== cx || ay !== cy) {
+        const wa = (x, y) => { const s = B.wallAt.get(x + ',' + y); return s && s.hp > 0 ? s : null; };
+        let w = wa(ax, ay);
+        if (!w && ax !== cx && ay !== cy) { const w1 = wa(ax, cy), w2 = wa(cx, ay); if (w1 && w2) w = w1; }
+        if (w) { u.w = w; return; }
+      }
+    }
+    u.x = nx; u.y = ny;
+  }
+  /** jedan tik bitke */
+  function bkStep(B) {
+    if (B.over) return;
+    B.t++;
+    const dt = BK.dt, U = B.U, tv = B.S[0];
+    const att = U.filter(u => u.s === 0 && u.hp > 0), def = U.filter(u => u.s === 1 && u.hp > 0);
+    // 🛡 posada izlazi iz tvrđave kad se netko približi
+    if (!B.gw && tv.hp > 0 && att.length) {
+      const cx = tv.x + 1, cy = tv.y + 1;
+      if (att.some(u => (u.x - cx) * (u.x - cx) + (u.y - cy) * (u.y - cy) <= BK.wake * BK.wake)) {
+        B.gw = true;
+        const ks = Object.keys(B.gar).filter(k => TROOPS[k] && B.gar[k] > 0), tot = ks.reduce((a, k) => a + B.gar[k], 0);
+        let j = 0;
+        for (const k of ks) {
+          const T = TROOPS[k], m = Math.max(1, Math.round(BK.posMax * B.gar[k] / Math.max(tot, BK.posMax))), cnt = Math.min(B.gar[k], m), f = B.gar[k] / cnt * VB.posada * (B.nk ? NUKE.left : 1);
+          for (let q = 0; q < cnt; q++, j++) {
+            const a = j * 0.9, ox = ((j % 4) - 1.5) * 0.4, oy = (Math.floor(j / 4) % 3 - 1) * 0.4;
+            void a;
+            U.push({ id: B.id++, k, s: 1, x: cx + ox, y: cy + 1.2 + oy, hp: T.hp * f, mx: T.hp * f, dps: T.atk * BK.ka * f, v: T.v, r: T.r, tg: -1, tu: 0, w: null, a: 0 });
+          }
+        }
+        bkFx(B, { k: 'gar', x: cx, y: cy });
+      }
+    }
+    const byId = id => U.find(u => u.id === id && u.hp > 0);
+    const near = (u, list, max) => { let b = null, bd = max * max; for (const e of list) { if (e.hp <= 0) continue; const d = (e.x - u.x) * (e.x - u.x) + (e.y - u.y) * (e.y - u.y); if (d < bd) { bd = d; b = e; } } return b; };
+    // vojnici
+    for (const u of U) {
+      if (u.hp <= 0) continue;
+      const T = TROOPS[u.k];
+      u.a = 0;
+      // borba s vojnicima (posada protiv napadača)
+      let e = u.tu ? byId(u.tu) : null;
+      if (!e) { u.tu = 0; e = u.s ? near(u, att, BK.look) : (def.length && !T.sea ? near(u, def, Math.max(u.r + 0.5, BK.hit)) : null); if (e) u.tu = e.id; }
+      if (e) {
+        const d = Math.sqrt((e.x - u.x) * (e.x - u.x) + (e.y - u.y) * (e.y - u.y));
+        if (d <= u.r + 0.35) { u.a = e.id; bkHurtU(B, e, u.dps * dt); u.fx = e.x; u.fy = e.y; }
+        else { u.w = null; bkMove(B, u, e.x, e.y); }
+        continue;
+      }
+      if (u.s) { // posada bez protivnika: natrag pred tvrđavu
+        const hx = tv.x + 1, hy = tv.y + 2.2;
+        if ((u.x - hx) * (u.x - hx) + (u.y - hy) * (u.y - hy) > 1) bkMove(B, u, hx, hy);
+        continue;
+      }
+      if (u.tg < 0 || B.S[u.tg].hp <= 0) { u.tg = bkPick(B, u); u.w = null; }
+      if (u.tg < 0) continue;
+      const s = B.S[u.tg];
+      if (bkDist(u.x, u.y, s) <= u.r) { u.a = -1 - s.i; u.fx = s.x + s.sw / 2; u.fy = s.y + s.sw / 2; bkHurtS(B, s, u.dps * dt * (T.str || 1)); continue; }
+      if (u.w && u.w.hp > 0) { u.a = -1 - u.w.i; u.fx = u.w.x + 0.5; u.fy = u.w.y + 0.5; bkHurtS(B, u.w, u.dps * dt * (T.str || 1)); if (u.w.hp <= 0) u.w = null; continue; }
+      u.w = null;
+      const nx = T.sea ? null : bkNext(B, u, s), [tx, ty] = nx || bkClosest(u.x, u.y, s);
+      bkMove(B, u, tx, ty);
+    }
+    // kugle katapulta padaju
+    for (let i = B.sh.length - 1; i >= 0; i--) {
+      const q = B.sh[i]; if (q.at > B.t) continue;
+      B.sh.splice(i, 1);
+      for (const u of U) if (u.s === 0 && u.hp > 0 && (u.x - q.x) * (u.x - q.x) + (u.y - q.y) * (u.y - q.y) <= q.sr * q.sr) bkHurtU(B, u, q.d);
+      bkFx(B, { k: 'boom', x: q.x, y: q.y, r: q.sr });
+    }
+    // obrane i zamke
+    const live = U.filter(u => u.s === 0 && u.hp > 0);
+    for (const s of B.S) {
+      if (s.hp <= 0 || !s.dps) continue;
+      const cx = s.x + s.sw / 2, cy = s.y + s.sw / 2;
+      if (s.trap) {
+        const hit = live.find(u => !TROOPS[u.k].sea && (u.x - cx) * (u.x - cx) + (u.y - cy) * (u.y - cy) <= 0.36);
+        if (!hit) continue;
+        for (const u of live) if ((u.x - cx) * (u.x - cx) + (u.y - cy) * (u.y - cy) <= 2.25) bkHurtU(B, u, s.dps);
+        s.hp = 0; bkFx(B, { k: 'trap', x: cx, y: cy, i: s.i });
+        continue;
+      }
+      if (s.c > 0) { s.c--; continue; }
+      const ok = u => { if (u.hp <= 0 || (s.mel && TROOPS[u.k].rng)) return false; const d = (u.x - cx) * (u.x - cx) + (u.y - cy) * (u.y - cy), R = s.r + s.sw / 2; return d <= R * R && d >= s.mn * s.mn; };
+      let e = s.tu ? live.find(u => u.id === s.tu) : null;
+      if (!e || !ok(e)) { e = null; let bd = 1e9; for (const u of live) { if (!ok(u)) continue; const d = (u.x - cx) * (u.x - cx) + (u.y - cy) * (u.y - cy); if (d < bd) { bd = d; e = u; } } }
+      s.tu = e ? e.id : 0;
+      if (!e) continue;
+      const dmg = s.dps * BK.kd * (s.cd * dt) * (0.6 + 0.4 * s.hp / s.mx);
+      s.c = s.cd;
+      if (s.fly) { B.sh.push({ x: e.x, y: e.y, at: B.t + s.fly, d: dmg, sr: s.sr }); bkFx(B, { k: 'shot', s: s.i, x: e.x, y: e.y, d: s.fly }); }
+      else if (s.sr) { for (const u of live) if (!(s.mel && TROOPS[u.k].rng) && (u.x - e.x) * (u.x - e.x) + (u.y - e.y) * (u.y - e.y) <= s.sr * s.sr) bkHurtU(B, u, dmg); bkFx(B, { k: 'shot', s: s.i, x: e.x, y: e.y, d: 3 }); }
+      else { bkHurtU(B, e, dmg); bkFx(B, { k: 'shot', s: s.i, x: e.x, y: e.y, u: e.id, d: s.k === 'top' ? 3 : 4 }); }
+    }
+    if (B.t % 50 === 0) B.U = U.filter(u => u.hp > 0); // mrtve povremeno makni (id-ovi ostaju isti)
+    const anyAtt = U.some(u => u.s === 0 && u.hp > 0), anyLeft = Object.values(B.left).some(n => n > 0);
+    if (B.down >= B.tot || B.t >= B.T || (!anyAtt && !anyLeft && B.t > 1)) B.over = true;
+  }
+  const bkPct = B => B.tot ? Math.floor(100 * B.down / B.tot) : 100;
+  /** ishod bitke: { pct, tv, z, sent, lost, back } (back = spušteni koji su preživjeli) */
+  function bkRes(B) {
+    const pct = bkPct(B), tv = B.S[0].hp <= 0, z = (pct >= 50 ? 1 : 0) + (tv ? 1 : 0) + (pct >= 100 ? 1 : 0);
+    const back = {}; for (const k in B.sent) { const n = B.sent[k] - (B.lost[k] || 0); if (n > 0) back[k] = n; }
+    return { pct, tv, z, sent: Object.assign({}, B.sent), lost: Object.assign({}, B.lost), back };
+  }
+  /** cijela bitka iz popisa spuštanja dep = [[tik, vojnik, x×10, y×10], …] do tika end (server i testovi) */
+  function bkRun(vb, army, dep, end, nuke, n) {
+    const B = bkInit(vb, army, nuke, n), D = (dep || []).slice().sort((a, b) => a[0] - b[0]);
+    end = Math.min(BK.T, end == null ? BK.T : end);
+    let i = 0;
+    while (!B.over && B.t < end) {
+      while (i < D.length && D[i][0] <= B.t) { const d = D[i++]; bkDeploy(B, String(d[1]), d[2] / 10, d[3] / 10); }
+      // nitko više ne napada i nema što spustiti: ishod se više ne mijenja
+      if (i >= D.length && !B.U.some(u => u.s === 0 && u.hp > 0) && B.t > 0) break;
+      bkStep(B);
+    }
+    return bkRes(B);
+  }
+  /** spusti cijelu vojsku na jednu stranu (za testove, gusare i kalibraciju): popis spuštanja */
+  function bkAuto(vb, army, n, side) {
+    const B = bkInit(vb, army, false, n), out = [], ks = Object.keys(B.left);
+    n = B.n; let j = 0;
+    for (const k of ks) for (let q = 0; q < B.left[k]; q++, j++) {
+      const f = ((j * 0.618) % 1) * n, sea = TROOPS[k].sea;
+      const pt = side === 1 ? [ISLE.x + f, ISLE.y - (sea ? 1.5 : 0.5)] : side === 2 ? [ISLE.x - (sea ? 1.5 : 0.5), ISLE.y + f] : [ISLE.x + f, ISLE.y + n + (sea ? 1.5 : 0.5)];
+      out.push([Math.floor(j / 4), k, Math.round(pt[0] * 10), Math.round(pt[1] * 10)]);
+    }
+    return out;
   }
   /** zašto att (uid aid) sad ne može napasti vic (uid vid); null ako može. osveta = preko štita */
   function vbCheck(vic, vid, att, aid, now, day, osveta) {
@@ -632,37 +845,45 @@
   /** ugled: koliko napadač dobije (i branitelj izgubi) */
   const ugledDelta = (z, ua, ud) => z ? Math.max(4, Math.min(30, Math.round(6 + 5 * z + (ud - ua) / 25))) : -Math.max(3, Math.min(20, Math.round(6 + (ua - ud) / 30)));
   const vbRp = (vb, e) => { (vb.rp || (vb.rp = [])).unshift(e); if (vb.rp.length > VB.rpMax) vb.rp.length = VB.rpMax; };
-  /** napad na igrača: bitka + plijen + izvještaji obojici. vraća { err } ili { ok, res, coins, items, du } */
-  function attack(vic, vid, vname, att, aid, aname, now, day, rnd, osveta, nuke) {
-    rnd = rnd || Math.random;
+  /** v2.50: početak napada na igrača. Odmah se broji (dnevni napadi, udarci po bazi, gubiš štit, nuklearka se troši),
+   *  a ishod dolazi s attackEnd. Vraća { err } ili { ok, P } gdje je P sve što treba za bitku (preslika baze i vojske) */
+  function attackStart(vic, vid, att, aid, now, day, osveta, nuke) {
     vbTick(att, now); vbTick(vic, now);
     const why = vbCheck(vic, vid, att, aid, now, day, osveta); if (why) return { err: why };
-    const A = att.vb, V = vic.vb, army = Object.assign({}, A.tr);
+    const A = att.vb, V = vic.vb;
     if (nuke) { const nw = nukeWhy(att, vic, now); if (nw) return { err: nw }; A.nk--; V.nkt = now; }
-    const res = battle(army, V, rnd, nuke), p = res.pct / 100;
-    if (nuke) res.nk = 1;
+    const D = vbDay(A, day); D.n++; D.to.push(vid);
+    V.hit = { d: day, n: vbHits(V, day) + 1 };
+    A.sh = 0; // tko napada, gubi svoj štit
+    const snap = JSON.parse(JSON.stringify({ l: V.l, p: V.p, o: V.o || [], b: V.b || {}, tr: V.tr || {} }));
+    return { ok: true, P: { snap, army: Object.assign({}, A.tr), n: vic.i2 || ISLE.max, nk: !!nuke, osveta: !!osveta } };
+  }
+  /** vojnici koji su pali u bitki više nisu u vojsci */
+  const vbLose = (A, lost) => { for (const k in lost) { const n = Math.max(0, (A.tr[k] || 0) - lost[k]); if (n) A.tr[k] = n; else delete A.tr[k]; } };
+  /** kraj napada na igrača: bitka iz popisa spuštanja dep do tika end, plijen i izvještaji obojici.
+   *  vraća { ok, res, coins, items, du, xp, lvUp, defPay } */
+  function attackEnd(vic, vid, vname, att, aid, aname, now, P, dep, end) {
+    const A = att.vb, V = vic.vb, res = bkRun(P.snap, P.army, dep, end, P.nk, P.n), p = res.pct / 100;
+    if (P.nk) res.nk = 1;
+    vbLose(A, res.lost);
     // plijen: novčići iznad riznice i dio najvrjednijih stvari iz spremišta (ide u darove 🎁)
-    const coins = res.pct ? Math.min(vic.c, Math.round(lootMax(vic, att) * p)) : 0;
+    const coins = res.pct ? Math.max(0, Math.min(vic.c, Math.round(lootMax(vic, att) * p))) : 0;
     const items = {};
     let left = Math.round(VB.items * p);
     const stock = Object.keys(vic.inv).filter(it => vic.inv[it] > 0 && !it.startsWith('r_')).sort((a, b) => ITEMS[b].p - ITEMS[a].p);
     for (const it of stock) { if (left <= 0) break; const n = Math.min(left, Math.max(1, Math.floor(vic.inv[it] * 0.25))); if (vic.inv[it] < 2) continue; take(vic, { [it]: n }); items[it] = n; left -= n; }
     vic.c -= coins; att.c += coins;
     for (const it in items) { if (att.box.length < BOX_MAX + 5) att.box.push({ f: '⚔️ ' + vname, it, n: items[it] }); else put(att, it, items[it]); }
-    A.tr = res.back;
-    const du = ugledDelta(res.z, A.u || 0, V.u || 0);
-    A.u = Math.max(0, (A.u || 0) + du); V.u = Math.max(0, (V.u || 0) - du);
-    const D = vbDay(A, day); D.n++; D.to.push(vid);
-    V.hit = { d: day, n: vbHits(V, day) + 1 };
-    A.sh = 0; // tko napada, gubi svoj štit
-    if (res.pct >= 40) V.sh = Math.max(V.sh || 0, now + VB.shield); // v2.46 (Ivan): 6 h umjesto 8–14 h
+    const du = ugledDelta(res.z, A.u || 0, (V && V.u) || 0);
+    A.u = Math.max(0, (A.u || 0) + du); if (V) V.u = Math.max(0, (V.u || 0) - du);
+    if (V && res.pct >= 40) V.sh = Math.max(V.sh || 0, now + VB.shield); // v2.46 (Ivan): 6 h umjesto 8–14 h
     // obrana se isplati: ako napad nije uspio, branitelj dobije nagradu
-    const defPay = res.z ? 0 : 40 * V.l;
+    const defPay = res.z || !V ? 0 : 40 * V.l;
     vic.c += defPay;
     const xp = 3 + 4 * res.z;
-    vbRp(A, Object.assign({ t: now, a: 1, id: vid, n: String(vname).slice(0, 40), z: res.z, pct: res.pct, c: coins, it: items, lost: res.lost, du }, nuke ? { nk: 1 } : {}));
-    vbRp(V, Object.assign({ t: now, a: 0, id: aid, n: String(aname).slice(0, 40), z: res.z, pct: res.pct, c: coins, it: items, du: -du, dp: defPay, rv: 0 }, nuke ? { nk: 1 } : {}));
-    if (osveta) { const r0 = (A.rp || []).find(r => !r.a && r.id === vid && !r.rv); if (r0) r0.rv = 1; }
+    vbRp(A, Object.assign({ t: now, a: 1, id: vid, n: String(vname).slice(0, 40), z: res.z, pct: res.pct, c: coins, it: items, lost: res.lost, du }, P.nk ? { nk: 1 } : {}));
+    if (V) vbRp(V, Object.assign({ t: now, a: 0, id: aid, n: String(aname).slice(0, 40), z: res.z, pct: res.pct, c: coins, it: items, du: -du, dp: defPay, rv: 0 }, P.nk ? { nk: 1 } : {}));
+    if (P.osveta) { const r0 = (A.rp || []).find(r => !r.a && r.id === vid && !r.rv); if (r0) r0.rv = 1; }
     const lvUp = addXp(att, xp);
     return { ok: true, res, coins, items, du, xp, lvUp, defPay };
   }
@@ -685,16 +906,20 @@
     return { l, p: [cx, cy], o, tr, u: 0, b: {} };
   }
   const npcCoins = (l, pct) => Math.round((150 + 180 * l) * pct / 100);
-  /** napad na gusare (vb = baza iz npcBase) */
-  function attackNpc(att, vb, now, day, rnd) {
+  /** napad na gusare (vb = baza iz npcBase): početak (broji se u dnevne gusare) i kraj */
+  function attackNpcStart(att, vb, now, day) {
     vbTick(att, now);
     if (!att.vb) return { err: 'Prvo izgradi tvrđavu na Školjiću.' };
     if (!armyCount(att.vb)) return { err: 'Nemaš vojske. Obuči vojnike u tvrđavi.' };
     const D = vbDay(att.vb, day);
     if (D.g >= VB.gusari) return { err: `Gusare možeš napasti ${VB.gusari} puta na dan. Dođi sutra!` };
-    const res = battle(Object.assign({}, att.vb.tr), vb, rnd);
-    const coins = npcCoins(vb.l, res.pct);
-    att.c += coins; att.vb.tr = res.back; D.g++;
+    D.g++;
+    return { ok: true, P: { snap: JSON.parse(JSON.stringify(vb)), army: Object.assign({}, att.vb.tr), n: 10, nk: false, npc: 1 } };
+  }
+  function attackNpcEnd(att, P, now, dep, end) {
+    const res = bkRun(P.snap, P.army, dep, end, false, P.n);
+    const coins = npcCoins(P.snap.l, res.pct);
+    att.c += coins; vbLose(att.vb, res.lost);
     const xp = 2 + 3 * res.z;
     vbRp(att.vb, { t: now, a: 1, npc: 1, n: 'Gusarsko gnijezdo', z: res.z, pct: res.pct, c: coins, it: {}, lost: res.lost, du: 0 });
     return { ok: true, res, coins, items: {}, du: 0, xp, lvUp: addXp(att, xp) };
@@ -1235,6 +1460,16 @@
       case 'obranaUp': {
         const vb = f.vb, o = vb && vb.o && vb.o[Math.floor(+a.i)];
         if (!o) return { err: 'Toga više nema.' };
+        if (a.row && DEF[o[0]] && DEF[o[0]].wall) { // v2.50 (Ivan): cijeli red zidina odjednom
+          const ids = wallRow(vb, Math.floor(+a.i), String(a.row)), l0 = o[3] || 1;
+          if (l0 >= 5) return { err: 'Zidine su već na najvišoj razini.' };
+          if (l0 >= vb.l) return { err: `Za razinu ${l0 + 1} treba tvrđava razine ${l0 + 1}.` };
+          const c1 = defUpCost('zid', l0);
+          let n = 0;
+          for (const i of ids) { if (f.c < c1) break; f.c -= c1; vb.o[i][3] = l0 + 1; n++; xp += Math.max(1, Math.round(c1 / 200)); }
+          if (!n) return { err: `Za to treba bar ${c1} 🪙.` };
+          return done(`⬆️ 🧱 ${n} ${n === 1 ? 'komad zidina je' : 'komada zidina je'} sad na razini ${l0 + 1}${n < ids.length ? ` (za ostalih ${ids.length - n} nije bilo dovoljno novčića)` : ''}.`);
+        }
         const D = DEF[o[0]], l = o[3] || 1;
         if (l >= 5) return { err: `${D.n} je već na najvišoj razini.` };
         if (l >= vb.l) return { err: `Za razinu ${l + 1} treba tvrđava razine ${l + 1}.` };
@@ -1867,7 +2102,8 @@
     NAME, NAME_MAX, farmName, feedFor, WEATHER, weatherAt, setWeather: k => { fixedW = k || null; }, GUARD_REST, guardReady, RAIN, HAIL, hailTick, GROW_RATE, FERT, fertCost, lvCoins, LEVEL_DUK_OLD, DAILY, WILD, RARITY, HUNT, wildTick, wildTier, wildCoins, FISH, FISHING, baitOf, TRADE, tradeOffer, tradeAnswer, tradeCancel, tradeClean, tradeTxt, tradeWhy, RAIDS, RAID, raid, ORDER_SLOTS, ordersOf, SPECIAL, makeSpecial, raidCheck, repairCost, HOUSE, houseOf, houseUp, capOf, ITEMS, CROPS, TREES, ANIMALS, BUILDINGS, RECIPES, DECOS, DECO_MAX, LAND, SIZE, landCost, landLv, ISLE, isleCost, isleLv, MARKET, mkCap, mkSrc, mkSat, mkFullLeft, priceMul, sellValue, SLOW, SELO, RANKS, TAX, LAWS, selOf, housing, prosperity, popWant, rankOf, happy, taxRate, selTick, supplyMax, orderBonus, BUNAR, LUKA, baitMax, lands, inLand, onIsle, PLOT5, freePlots, objects, fits, freeSpot, migrate, QMAX, LV_MAX, START, MAX, CAP_STEP, WATER, HELP_DAY, HELP_PAY, GIFT_RCV, BOX_MAX, ORDERS, LEVEL_DUK, MIN, H,
     xpAt, levelOf, cropMs, wiltMs, readyAt, plotState, treeReady, penReady, plotsMax, treesMax, pensMax, plotCost, treeSlotCost, penCost, capCost,
     invCount, has, fmtNeed, producible, newFarm, tick, act, bldJobs, helpLeft, waterable, water, gift, publicView, addXp, unlocksAt,
-    VB, TVR, TROOPS, DEF, VOJARNE, NUKE, nukeWhy, BURZA, burzaStep, burzaNew, burzaTrade, KLAN, klanName, vojQMax, vbClosed, vbClosedCount, defMul, defUpCost, TV_UPTIME, vbLv, onIsleRect, armySpace, queueSpace, armyCount, defCount, vbTick, vbDay, vbHits, vbStructs, posada, battle, vbCheck, lootMax, ugledDelta, attack, npcBase, npcCoins, attackNpc, vbPublic,
+    VB, TVR, TROOPS, DEF, VOJARNE, NUKE, nukeWhy, BURZA, burzaStep, burzaNew, burzaTrade, KLAN, klanName, vojQMax, vbClosed, vbClosedCount, defMul, defUpCost, wallRow, TV_UPTIME, vbLv, onIsleRect, armySpace, queueSpace, armyCount, defCount, vbTick, vbDay, vbHits, vbStructs, posada, vbCheck, lootMax, ugledDelta, npcBase, npcCoins, vbPublic,
+    BK, TVR_BK, bkInit, bkCanDrop, bkDeploy, bkStep, bkPct, bkRes, bkRun, bkAuto, attackStart, attackEnd, attackNpcStart, attackNpcEnd,
     B_SPEED, B_UPTIME, SKL, ZID, UP, upMax, bLv, bSpeed, qMaxOf, bUpCost, builders, upsOf, upInfo, upTick, upName,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

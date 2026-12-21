@@ -306,7 +306,32 @@
     let prevUpd = 0;
     let place = null, edit = false, lastCnt = '', sheetAt = 0, syncAt = 0;
     let tipSeen = (() => { try { return !!localStorage.getItem('brk_fmTip'); } catch { return false; } })();
-    const world = window.FarmaWorld.create($('.fm-world'), { onTap, onHover });
+    const world = window.FarmaWorld.create($('.fm-world'), { onTap, onHover, onHold: (x, y) => { if (battle && battle.live) deployAt(x, y); } });
+    wrap.__world = world; // za testove u pregledniku (snimke ekrana)
+    // ⚔️ v2.50 bitka uživo: spuštanje vojnika, slanje serveru i kraj bitke
+    function deployAt(x, y) {
+      const B = world.battleNow(); if (!B || !battle || !battle.live || B.over) return;
+      let k = battle.sel;
+      if (!k || !(B.left[k] > 0)) { opts.toast('Odaberi vojnika dolje.'); return; }
+      const x10 = Math.round(x * 10), y10 = Math.round(y * 10);
+      if (!F.bkDeploy(B, k, x10 / 10, y10 / 10)) { world.battleFlash(x, y); return; }
+      battle.pend.push([B.t, k, x10, y10]);
+      world.battleDrop(x10 / 10, y10 / 10);
+      if (opts.sound && Date.now() - (battle.bp || 0) > 120) { battle.bp = Date.now(); opts.beep(520 + Math.random() * 80, 0.04); }
+      if (!(B.left[k] > 0)) { k = Object.keys(B.left).find(q => B.left[q] > 0) || null; battle.sel = k; world.battleSel(k); }
+      renderWorldBar();
+    }
+    function flushDeploy() { if (battle && battle.pend && battle.pend.length) opts.send({ type: 'farmaDeploy', d: battle.pend.splice(0, 60) }); }
+    /** bitka je gotova (sve srušeno, isteklo vrijeme, svi pali ili "Završi"): javi serveru do kojeg tika */
+    function battleOver() {
+      if (!battle || !battle.live) return;
+      const B = world.battleNow();
+      battle.live = false; battle.wait = true; clearInterval(battle.iv);
+      while (battle.pend.length) flushDeploy();
+      opts.send({ type: 'farmaAttackEnd', T: B ? B.t : 0 });
+      if (opts.sound) { const z = B ? (F.bkPct(B) >= 50) + (B.S[0].hp <= 0) : 0; if (z) { opts.beep(660, 0.1); setTimeout(() => opts.beep(880, 0.1), 120); } else opts.beep(220, 0.3); }
+      if (!closed) render(true);
+    }
     const wFarm = () => visit ? visit.f : f;
     const seedOf = () => F.CROPS[seed] && F.CROPS[seed].lv <= f.lv ? seed : 'psenica';
     function counts(t) {
@@ -324,7 +349,31 @@
       const zoom = `<button class="fm-zb" data-a="zin" aria-label="Približi">＋</button><button class="fm-zb" data-a="zout" aria-label="Udalji">－</button><button class="fm-zb" data-a="zc" aria-label="Na sredinu">🎯</button>`;
       if (visit && visit.scout) { // ⚔️ izviđanje i bitka
         const V = visit.f.vb || { l: 1, u: 0, n: 0, o: [] };
-        if (battle && !battle.done) tb.innerHTML = `<div class="fm-wl"><span class="fm-wtip">⚔️ <b>Bitka u tijeku…</b> ${esc(visit.name)}</span><button class="small ghost" data-a="bskip">⏩ Preskoči</button></div><div class="fm-wr">${zoom}</div>`;
+        if (battle && (battle.live || battle.wait) && !battle.done) {
+          const B = world.battleNow();
+          if (B) {
+            const pct = F.bkPct(B), z = (pct >= 50 ? 1 : 0) + (B.S[0].hp <= 0 ? 1 : 0) + (pct >= 100 ? 1 : 0), left = Math.max(0, Math.ceil((B.T - B.t) * F.BK.dt));
+            const any = Object.values(B.left).some(n => n > 0);
+            tb.innerHTML = `<div class="fm-wl"><span class="fm-wtip fm-bhud"><b>⚔️ ${esc(visit.name)}</b><br><span class="fm-bstar">${'★'.repeat(z)}<i>${'★'.repeat(3 - z)}</i></span> <b>${pct} %</b> · ⏱ ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}</span>${battle.live ? '<button class="small ghost" data-a="bend">🏳️ Završi bitku</button>' : '<span class="fm-wtip">⏳ Računam ishod…</span>'}</div><div class="fm-wr">${zoom}</div>`;
+            if (battle.live) {
+              // gumbi se mijenjaju na mjestu (bez novog HTML-a), da klik ne promaši dok se brojevi mijenjaju
+              const ks = Object.keys(B.left).filter(k => B.left[k] > 0 || B.sent[k]), cur = pb.querySelectorAll('.fm-tc');
+              if (pb.classList.contains('fm-bbar') && cur.length === ks.length && [...cur].every((e, i) => e.dataset.k === ks[i])) {
+                cur.forEach(e => { const k = e.dataset.k; e.classList.toggle('on', battle.sel === k); e.classList.toggle('off', !(B.left[k] > 0)); e.querySelector('b').textContent = '×' + B.left[k]; });
+                const hn = pb.querySelector('.fm-thint'), ht = any ? (battle.sel ? `Dodirni kartu izvan crvene zone da spustiš: <b>${esc(F.TROOPS[battle.sel].n)}</b>${F.TROOPS[battle.sel].sea ? ' (samo na moru)' : ''}. Drži prst za više.` : 'Odaberi vojnika.') : 'Svi su vojnici na bojištu.';
+                if (hn && hn.__t !== ht) { hn.innerHTML = ht; hn.__t = ht; }
+                pb.classList.remove('hid');
+                return;
+              }
+              pb.__h = null;
+              pb.innerHTML = `<div class="fm-tcs">${Object.keys(B.left).filter(k => B.left[k] > 0 || B.sent[k]).map(k => `<button class="fm-tc${battle.sel === k ? ' on' : ''}${B.left[k] > 0 ? '' : ' off'}" data-a="bsel" data-k="${k}" title="${esc(F.TROOPS[k].n)}"><span>${F.TROOPS[k].e}</span><b>×${B.left[k]}</b></button>`).join('')}</div><small class="fm-thint">${any ? (battle.sel ? `Dodirni kartu izvan crvene zone da spustiš: <b>${esc(F.TROOPS[battle.sel].n)}</b>${F.TROOPS[battle.sel].sea ? ' (samo na moru)' : ''}. Drži prst za više.` : 'Odaberi vojnika.') : 'Svi su vojnici na bojištu.'}</small>`;
+              pb.classList.remove('hid'); pb.classList.add('fm-bbar');
+            } else pb.classList.add('hid');
+            return;
+          }
+        }
+        pb.classList.remove('fm-bbar');
+        if (battle && !battle.done) tb.innerHTML = `<div class="fm-wl"><span class="fm-wtip">⏳ Bitka počinje…</span></div><div class="fm-wr">${zoom}</div>`;
         else if (battle) tb.innerHTML = `<div class="fm-wl"><span class="fm-wtip">${zvj(battle.res.z)} Srušeno ${battle.res.pct} %</span><button class="small" data-a="bres">📜 Rezultat</button><button class="small ghost" data-a="scoutEnd">🏡 Kući</button></div><div class="fm-wr">${zoom}</div>`;
         else tb.innerHTML = `<div class="fm-wl"><span class="fm-wtip">🏯 ${V.l} · 🏅 ${num(V.u)} · 🪖 posada ${V.n} · 🧱 ${V.o.length} obrana<br>💰 Možeš oteti do <b>${num(visit.loot)} 🪙</b>${visit.kind === 'gusari' ? '' : ' + stvari'}</span>
           <button class="small fm-pulse" data-a="attack">⚔️ Napadni!</button>${visit.kind !== 'gusari' && f.vb && f.vb.nk > 0 ? `<button class="small fm-nuke" data-a="attack" data-nk="1" title="Prije bitke sve zgrade i posada ostanu na ${Math.round(F.NUKE.left * 100)} % snage">☢️ S nuklearkom</button>` : ''}${visit.kind === 'trazi' ? `<button class="small ghost" data-a="vnext" ${f.c < F.VB.find * F.vbLv(f) ? 'disabled' : ''}>⏭ Dalje (${F.VB.find * F.vbLv(f)} 🪙)</button>` : ''}<button class="small ghost" data-a="scoutEnd">✕ Odustani</button></div><div class="fm-wr">${zoom}</div>`;
@@ -406,6 +455,7 @@
       if (hovEl) hovEl.hidden = true;
       if (h.wild && !visit && !place && !edit) { sheet = { k: 'catch', t: h.wild.t }; return render(true); }
       if (!f || closed) return;
+      if (battle && battle.live) { if (h.fx != null) deployAt(h.fx, h.fy); return; }
       if (visit && visit.scout) return;
       if (visit) {
         if (h.o && h.o.w === 'p') opts.send({ type: 'farmaWater', id: visit.id, i: [h.o.i] });
@@ -770,8 +820,8 @@
         h += `<p class="fm-left">🪖 Za napad je spremno: <b>${armyTxt(vb.tr)}</b></p>`;
         if (!has) h += '<p class="muted fm-note">Prvo obuči vojnike (🪖 Vojska).</p>';
         h += `<button class="fm-opt" data-a="vtrazi" ${!has || D.n >= F.VB.perDay || f.c < fee ? 'disabled' : ''}><span class="fm-oe">🔎</span><span class="fm-ot"><b>Traži protivnika</b><small>tvrđava sličnog ugleda · danas ${D.n}/${F.VB.perDay} napada</small></span><span class="fm-oc">${fee} 🪙</span></button>`;
-        h += `<button class="fm-opt" data-a="vgusari" ${!has || D.g >= F.VB.gusari ? 'disabled' : ''}><span class="fm-oe">🏴‍☠️</span><span class="fm-ot"><b>Gusarsko gnijezdo</b><small>vježba: plijen su samo novčići, nitko ništa ne gubi · danas ${D.g}/${F.VB.gusari}</small></span><span class="fm-oc">do ${F.npcCoins(vb.l, 100)} 🪙</span></button>`;
-        h += `<p class="muted fm-note">Prije napada vidiš protivnikov otok i koliko možeš oteti. U napad ide cijela spremna vojska. Srušiš li pola, dobiješ ⭐, tvrđavu ⭐ i sve ⭐. Oteti se može ${Math.round(F.VB.loot * 100)} % novčića iznad riznice (najviše ${num(T0.maxLoot)} 🪙) i do ${F.VB.items} stvari iz spremišta. Prijatelje možeš napasti i iz posjeta (Susjedi → Posjeti). Napadnuti dobiju štit 🛡 na ${Math.round(F.VB.shield / F.H)} h, a svaka tvrđava može biti napadnuta najviše ${F.VB.hitDay} puta na dan.</p>`;
+        h += `<button class="fm-opt" data-a="vgusari" ${!has || D.g >= F.VB.gusari ? 'disabled' : ''}><span class="fm-oe">🏴‍☠️</span><span class="fm-ot"><b>Gusarsko gnijezdo</b><small>vježba: plijen su samo novčići · danas ${D.g}/${F.VB.gusari}</small></span><span class="fm-oc">do ${F.npcCoins(vb.l, 100)} 🪙</span></button>`;
+        h += `<p class="muted fm-note">Prije napada vidiš protivnikov otok i koliko možeš oteti. U bitki sam/a spuštaš vojnike dodirom na kartu (izvan crvene zone oko zgrada, galije samo na more) i oni ruše zgradu po zgradu. Tko ne bude spušten, ostaje kod kuće, a tko padne, ne vraća se. Bitka traje najviše ${Math.round(F.BK.T * F.BK.dt / 60)} min. Srušiš li pola, dobiješ ⭐, tvrđavu ⭐ i sve ⭐. Oteti se može ${Math.round(F.VB.loot * 100)} % novčića iznad riznice (najviše ${num(T0.maxLoot)} 🪙) i do ${F.VB.items} stvari iz spremišta. Prijatelje možeš napasti i iz posjeta (Susjedi → Posjeti). Napadnuti dobiju štit 🛡 na ${Math.round(F.VB.shield / F.H)} h, a svaka tvrđava može biti napadnuta najviše ${F.VB.hitDay} puta na dan.</p>`;
       } else {
         const rp = vb.rp || [];
         h += rp.length ? `<ul class="fm-log fm-rp">${rp.map(r => {
@@ -790,7 +840,7 @@
       const T0 = F.TVR[vb.l], sp = F.armySpace(vb), cl = F.vbClosedCount(vb);
       let h = `<div class="fm-house"><div class="fm-hst"><span>🏯 <b>${vb.l}</b><small>razina</small></span><span>🪖 <b>${sp}/${T0.cap}</b><small>vojska</small></span><span>🏅 <b>${num(vb.u || 0)}</b><small>ugled</small></span><span>💰 <b>${num(T0.safe)}</b><small>riznica</small></span></div>`;
       h += vb.sh > t ? `<p class="fm-left">🛡 Štit: nitko te ne može napasti još <b class="fm-cd" data-e="${vb.sh}">${fmtLeft(vb.sh - t)}</b>. Ako ti napadneš nekoga, štit nestaje.</p>` : '<p class="fm-left">⚔️ Nemaš štit: drugi te mogu napasti.</p>';
-      h += `<p class="fm-left">🧱 Unutar zidina: <b>${cl.n}</b> od ${cl.of} zgrada</p><p class="muted fm-note">Zidine štite samo ono što potpuno zatvore u krug (bez rupa, i dijagonalno ne smije biti prolaza). Pješaci tada prvo moraju probiti zid, a strijelci i topnici gađaju preko njega.</p>`;
+      h += `<p class="fm-left">🧱 Unutar zidina: <b>${cl.n}</b> od ${cl.of} zgrada</p><p class="muted fm-note">Zidine štite samo ono što potpuno zatvore u krug (bez rupa, i dijagonalno ne smije biti prolaza). U bitki pješaci ne mogu proći kroz zid: moraju srušiti komad po komad, a obrane ih za to vrijeme gađaju. Strijelci, topnici i HIMARS gađaju preko zida kad su dovoljno blizu.</p>`;
       h += `<p class="muted fm-note">Tvrđava (${num(T0.hp)} ❤️, gađa ${T0.dps}) je srce baze: o njoj ovisi veličina vojske, koje vojarne i obrane smiješ graditi i koliko je novčića u riznici sigurno.</p>`;
       h += upRow('v') + `<div class="fm-row"><button data-a="vojska" style="flex:1">⚔️ Vojska i napadi</button></div><div class="fm-row"><button class="ghost" data-a="vshop" style="flex:1">🧱 Gradi vojarne i obrane</button><button class="ghost" data-a="move" data-mv="v" style="flex:1">✋ Premjesti</button></div></div>`;
       { const N = F.NUKE, need = Object.keys(N.f).map(it => `<span class="${(f.inv[it] || 0) >= N.f[it] ? '' : 'miss'}">${N.f[it]}${I[it].e}</span>`).join(' '), nk = vb.nk || 0, lock = vb.l < N.vl;
@@ -820,8 +870,12 @@
       const vb = f.vb, o = vb && vb.o[sheet.i];
       if (!o) return '';
       const D = D_[o[0]], l = o[3] || 1, m = F.defMul(l), mx = Math.min(5, vb.l), c = F.defUpCost(o[0], l);
-      let h = `<p class="fm-left">★ Razina ${l} · ❤️ ${Math.round(D.hp * m)}${D.dps ? ` · ⚔️ ${Math.round(D.dps * m)}${D.trap ? ' (jednom)' : ''}` : ''}</p><p class="muted fm-note">${D.wall ? 'Zidine usporavaju pješake (pola snage troše na njih), a strijelci i topnici gađaju preko njih. Ne broje se u postotak rušenja.' : D.trap ? 'Zamka opali jednom na početku napada i ne broji se u rušenje.' : D.spl ? 'Katapult pogađa sve vrste vojnika odjednom.' : D.melee ? 'Vrelo ulje pada na prednji red (pješake i konjanike).' : 'Gađa napadače dok god stoji.'}</p>`;
+      let h = `<p class="fm-left">★ Razina ${l} · ❤️ ${Math.round(D.hp * m)}${D.dps ? ` · ⚔️ ${Math.round(D.dps * m)}${D.trap ? ' (jednom)' : ''}` : ''}</p><p class="muted fm-note">${D.wall ? 'Pješaci ne mogu kroz zidine: moraju ih rušiti komad po komad. Strijelci, topnici i HIMARS gađaju preko njih kad su blizu. Ne broje se u postotak rušenja.' : D.trap ? 'Skrivena zamka: opali kad napadač stane na nju i rani sve oko sebe. Ne broji se u rušenje.' : D.spl ? `Katapult baca kamenje daleko (do ${D.r} polja, ali ne preblizu) i pogađa sve vojnike oko mjesta pada.` : D.melee ? 'Vrelo ulje pada na pješake i konjanike tik uz kulu (strijelci i topnici su predaleko).' : `Gađa napadače u dometu od ${D.r} polja dok god stoji.`}</p>`;
       h += l >= 5 ? '<p class="muted fm-note">⭐ Najviša razina.</p>' : `<button class="fm-opt" data-oup="${sheet.i}" ${l >= mx || f.c < c ? 'disabled' : ''}><span class="fm-oe">⬆️</span><span class="fm-ot"><b>Nadogradi na razinu ${l + 1}</b><small>${l >= mx ? `🔒 treba tvrđava razine ${l + 1}` : `❤️ ${Math.round(D.hp * F.defMul(l + 1))}${D.dps ? ` · ⚔️ ${Math.round(D.dps * F.defMul(l + 1))}` : ''}`}</small></span><span class="fm-oc">${num(c)} 🪙</span></button>`;
+      if (D.wall && l < 5) { // v2.50 (Ivan): cijeli red zidina odjednom
+        const rows = [['h', '↔️ Cijeli vodoravni red'], ['v', '↕️ Cijeli okomiti red'], ['sve', `🧱 Sve zidine razine ${l}`]].map(([r, n]) => [r, n, F.wallRow(vb, sheet.i, r).length]).filter(([r, , n], i, a) => n > 1 && (r !== 'sve' || n > Math.max(a[0][2], a[1][2])));
+        for (const [r, n, cnt] of rows) h += `<button class="fm-opt" data-oup="${sheet.i}" data-row="${r}" ${l >= mx || f.c < c ? 'disabled' : ''}><span class="fm-oe">⬆️</span><span class="fm-ot"><b>${n} (${cnt} kom)</b><small>${l >= mx ? `🔒 treba tvrđava razine ${l + 1}` : `svi na razinu ${l + 1}${f.c < c * cnt ? ` · novčića ima za ${Math.floor(f.c / c)}` : ''}`}</small></span><span class="fm-oc">${num(c * cnt)} 🪙</span></button>`;
+      }
       h += `<div class="fm-row"><button class="ghost" data-a="move" style="flex:1">✋ Premjesti</button><button class="ghost" data-a="remove" style="flex:1">🗑 Ukloni</button></div>`;
       return `<div class="fm-sbg" data-a="closeSheet"></div><div class="fm-sp"><div class="fm-sph"><b>${D.e} ${D.n}</b><button class="fm-ib" data-a="closeSheet" aria-label="Zatvori">✕</button></div><div class="fm-spl">${h}</div></div>`;
     }
@@ -947,7 +1001,7 @@
       if (d.a === 'lobby') { sheet = null; render(true); opts.chat(); return; }
       if (d.dm) { if (sheet && sheet.k === 'chat') { sheet = null; render(true); } opts.dm(+d.dm); return; }
       if (d.a === 'home') { visit = null; tab = 'susjedi'; world.set(f, nowS, { recenter: true }); opts.send({ type: 'farmaFriends' }); return render(); }
-      if (d.tab) { if (visit) { visit = null; world.set(f, nowS, { recenter: true }); } tab = d.tab; sheet = null; if (place) endPlace(); if (tab === 'susjedi') { opts.send({ type: 'farmaFriends' }); opts.send({ type: 'farmaTop' }); } body.scrollTop = 0; return render(); }
+      if (d.tab) { if (battle && battle.live) battleOver(); if (battle) { clearInterval(battle.iv); battle = null; } if (visit) { visit = null; world.set(f, nowS, { recenter: true }); } tab = d.tab; sheet = null; if (place) endPlace(); if (tab === 'susjedi') { opts.send({ type: 'farmaFriends' }); opts.send({ type: 'farmaTop' }); } body.scrollTop = 0; return render(); }
       if (!f) return;
       // na mobitelu dodir koji otvori izbornik pošalje i 'click' na pozadinu koja se upravo pojavila: to ne zatvara
       if (d.a === 'closeSheet') { if (b.classList.contains('fm-sbg') && Date.now() - sheetAt < 450) return; sheet = null; return render(true); }
@@ -970,10 +1024,11 @@
       if (d.a === 'nukeBuy') { b.disabled = true; return send({ type: 'nuklearka' }); }
       if (d.a === 'attack' && visit && visit.scout && !battle) { b.disabled = true; busy = Date.now(); opts.send(d.nk ? { type: 'farmaAttack', nuke: 1 } : { type: 'farmaAttack' }); return; }
       if (d.a === 'vnext' && visit && visit.scout) { b.disabled = true; opts.send({ type: 'farmaVb', k: 'trazi' }); return; }
-      if (d.a === 'bskip' && battle) { world.battleSkip(); return; }
+      if (d.a === 'bsel' && battle && battle.live) { battle.sel = d.k; world.battleSel(d.k); renderWorldBar(); return; }
+      if (d.a === 'bend' && battle && battle.live) { const B = world.battleNow(); if (B) B.over = true; return; }
       if (d.a === 'bres' && battle) { sheet = { k: 'bitka' }; return render(true); }
-      if (d.a === 'scoutEnd') { const was = !!battle; visit = null; battle = null; sheet = was ? { k: 'vojska', tab: 'rp' } : null; world.set(f, nowS, { recenter: true }); if (f.vb) world.lookAt(f.vb.p[0] + 1, f.vb.p[1] + 1); return render(); }
-      if (d.a === 'vagain') { visit = null; battle = null; world.set(f, nowS, { recenter: true }); sheet = { k: 'vojska', tab: 'napad' }; return render(); }
+      if (d.a === 'scoutEnd') { if (battle && battle.live) battleOver(); if (battle) clearInterval(battle.iv); const was = !!battle; visit = null; battle = null; sheet = was ? { k: 'vojska', tab: 'rp' } : null; world.set(f, nowS, { recenter: true }); if (f.vb) world.lookAt(f.vb.p[0] + 1, f.vb.p[1] + 1); return render(); }
+      if (d.a === 'vagain') { if (battle) clearInterval(battle.iv); visit = null; battle = null; world.set(f, nowS, { recenter: true }); sheet = { k: 'vojska', tab: 'napad' }; return render(); }
       if (d.a === 'vfriend' && visit && !visit.scout) { opts.send({ type: 'farmaVb', k: 'susjed', id: visit.id }); return; }
       if (visit) {
         if (d.a === 'waterAll') { opts.send({ type: 'farmaWater', id: visit.id, i: F.waterable(visit.f, nowS()) }); return; }
@@ -1008,7 +1063,7 @@
       if (d.train) return send({ type: 'vojnik', k: d.train, n: +d.n || 1 });
       if (d.trainx) return send({ type: 'vojnikX', k: d.trainx });
       if (d.vo && f.vb && f.vb.b && f.vb.b[d.vo]) { const p = f.vb.b[d.vo].p; sheet = { k: 'vojarna', t: d.vo, o: { w: 'k', i: d.vo, x: p[0], y: p[1], sw: 2, sh: 2 } }; return render(true); }
-      if (d.oup != null) return send({ type: 'obranaUp', i: +d.oup });
+      if (d.oup != null) return send(d.row ? { type: 'obranaUp', i: +d.oup, row: d.row } : { type: 'obranaUp', i: +d.oup });
       if (d.a === 'vtrazi') { b.disabled = true; opts.send({ type: 'farmaVb', k: 'trazi' }); return; }
       if (d.a === 'vgusari') { b.disabled = true; opts.send({ type: 'farmaVb', k: 'gusari' }); return; }
       if (d.osveta) { b.disabled = true; opts.send({ type: 'farmaVb', k: 'osveta', id: +d.osveta }); return; }
@@ -1180,16 +1235,25 @@
         world.set(m.f, nowS, { left: 0, scout: true, recenter: true });
         const n = m.f.i2 || 10; world.lookAt(F.ISLE.x + n / 2, F.ISLE.y + n / 2);
         render();
+      } else if (m.type === 'farmaBattleGo') {
+        // ⚔️ v2.50: bitka počinje – server je poslao bazu kakva je sad, posadu i moju vojsku
+        if (!visit || !visit.scout) { opts.send({ type: 'farmaAttackEnd', T: 0 }); return; }
+        visit.f = Object.assign({}, visit.f, { vb: m.vb, i2: m.n });
+        const B = F.bkInit(Object.assign({}, m.vb, { tr: m.g || {} }), m.army || {}, !!m.nk, m.n);
+        battle = { live: true, name: m.name, pend: [], sel: Object.keys(B.left).find(k => B.left[k] > 0) || null, nk: m.nk };
+        sheet = null;
+        world.set(visit.f, nowS, { left: 0, scout: true });
+        world.battleLive(B, battleOver);
+        world.battleSel(battle.sel);
+        battle.iv = setInterval(() => { if (closed) return; flushDeploy(); renderWorldBar(); }, 300);
+        if (opts.sound) { opts.beep(330, 0.12); setTimeout(() => opts.beep(440, 0.12), 140); }
+        render(true);
       } else if (m.type === 'farmaBattle') {
         if (!visit || !visit.scout) return;
-        battle = m; sheet = null;
-        if (opts.sound) { opts.beep(330, 0.12); setTimeout(() => opts.beep(440, 0.12), 140); }
-        world.battle(m.res, () => {
-          if (closed || battle !== m) return;
-          m.done = true; sheet = { k: 'bitka' };
-          if (opts.sound) { if (m.res.z) { opts.beep(660, 0.1); setTimeout(() => opts.beep(880, 0.1), 120); setTimeout(() => opts.beep(1100, 0.18), 240); } else opts.beep(220, 0.3); }
-          render(true);
-        });
+        if (battle) clearInterval(battle.iv);
+        battle = Object.assign({}, m, { done: true });
+        sheet = { k: 'bitka' };
+        if (opts.sound && m.res.z >= 2) setTimeout(() => opts.beep(1100, 0.18), 260);
         render(true);
       } else if (m.type === 'farmaKlan') {
         const was = kl && kl.my ? kl.my.id : 0; kl = m;
@@ -1209,6 +1273,8 @@
     }
     function close() {
       if (closed) return;
+      if (battle && battle.live) battleOver(); // izlaz usred bitke: bitka se završi s onim što je spušteno
+      if (battle) clearInterval(battle.iv);
       closed = true; clearInterval(timer); world.destroy(); if (G) G.stop();
       wrap.remove(); document.body.classList.remove('fm-on');
       opts.onExit();

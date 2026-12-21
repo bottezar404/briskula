@@ -7,6 +7,7 @@
 // test/version.js provjerava da se broj slaže s package.json.
 (function () {
   const NOTES = [
+  { v: '2.51.0', d: '2026-12-21', t: 'Novi početni zaslon: igre su na vrhu, profil je u gumbu gore lijevo, a 👥 Prijatelji gore desno.' },
   { v: '2.50.1', d: '2026-12-21', t: 'Popravljeno: izbornik i soba više ne skaču na vrh kad se prijatelj spoji, stigne poruka ili odabereš igru.' },
   { v: '2.50.0', d: '2026-12-21', t: 'Stancija: napadi na Školjiću su prava bitka – sam/a spuštaš vojnike, ruše zgradu po zgradu, a zidine ih stvarno zaustave.' },
   { v: '2.49.3', d: '2026-12-21', t: 'Skakavac i Galeb: rezultat se više ne gubi ako se veza na mobitelu prekine usred duge igre.' },

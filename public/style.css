@@ -1944,3 +1944,47 @@ button.fm-job { border: 0; padding: 0; cursor: pointer; font: inherit; font-size
 .sk-rp { position: absolute; top: calc(10px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); width: min(100%, 560px); display: flex; align-items: center; gap: 8px; padding: 0 110px 0 12px; pointer-events: none; }
 .sk-rp span { background: rgba(0,0,0,.5); color: #fff; padding: 6px 12px; border-radius: 99px; font-weight: 700; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .sk-rp .sk-spd { pointer-events: auto; flex: none; width: 42px; height: 42px; padding: 0; border-radius: 50%; background: rgba(0,0,0,.45); color: #fff; font-size: 14px; font-weight: 800; }
+
+/* ---------- početni zaslon: igrač gore lijevo, prijatelji gore desno, igre na vrhu ---------- */
+.home-top { position: relative; z-index: 20; display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+.prof-chip { display: flex; align-items: center; gap: 8px; min-width: 0; max-width: 70%; padding: 4px 12px 4px 4px; border-radius: 30px;
+  background: rgba(0,0,0,.25); border: 1px solid rgba(229,199,122,.35); color: var(--cream); font-weight: 400; text-align: left; }
+.prof-chip:hover { background: rgba(0,0,0,.35); }
+.prof-chip[aria-expanded="true"] { border-color: var(--gold); }
+.prof-chip .pc-n { display: flex; flex-direction: column; min-width: 0; line-height: 1.2; }
+.prof-chip .pc-n b { color: var(--gold); font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.prof-chip .pc-n small { font-size: 12px; opacity: .85; white-space: nowrap; display: flex; align-items: center; gap: 4px; }
+.prof-chip .pc-arr { font-size: 12px; opacity: .7; transition: transform .15s; }
+.prof-chip[aria-expanded="true"] .pc-arr { transform: rotate(180deg); }
+.friends-top { position: relative; margin-left: auto; flex: none; display: flex; align-items: center; gap: 2px; padding: 10px 14px; border-radius: 30px; border: 1px solid rgba(229,199,122,.35); }
+.friends-top .badge { position: absolute; top: -6px; right: -4px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--red); color: #fff; font-size: 11px; font-weight: 800; line-height: 18px; text-align: center; box-shadow: 0 0 0 2px var(--felt2); }
+.prof-pop { position: absolute; left: 0; top: calc(100% + 8px); width: min(440px, 100%); margin: 0; z-index: 21;
+  background: #173f2a; border: 1px solid rgba(229,199,122,.45); box-shadow: 0 8px 30px rgba(0,0,0,.5); animation: fade .15s; }
+.prof-pop[hidden] { display: none; }
+body[class*="tb-"] .prof-pop { background: var(--felt2); }
+@media (prefers-color-scheme: dark) { .prof-pop { background: #102e1f; } }
+/* mobitel: manji logo, da igre budu što više gore */
+@media (max-width: 899px), (max-height: 519px) {
+  .menu.home .logo { margin-bottom: 10px; }
+  .menu.home .logo .fan { height: 80px; margin-top: 0; }
+  .menu.home .logo .fan > div { width: 42px; margin: 0 -8px; }
+  .menu.home .logo h1 { font-size: 34px; margin-top: 2px; }
+}
+@media (max-width: 380px) { .friends-top .ft-l { display: none; } }
+/* mobitel: traka s igračem i prijateljima ostaje gore i kad se pomiče izbornik (zato nema više jezička uz desni rub) */
+@media (max-width: 899px), (max-height: 519px) {
+  .menu.home > .home-top { position: sticky; top: -14px; margin: -14px -16px 6px; padding: 10px 16px 8px; transition: background .15s, box-shadow .15s; }
+  .menu.home > .home-top.stuck { background: #17482f; box-shadow: 0 4px 14px rgba(0,0,0,.35); }
+  body[class*="tb-"] .menu.home > .home-top.stuck { background: var(--felt2); }
+  body.side-f .sf-tab { display: none; }
+}
+/* PC: igre lijevo (gdje je bio igrač), izabrana igra i online desno */
+@media (min-width: 900px) and (min-height: 520px) {
+  /* gumbi gore u istom redu kao logo (logo je u sredini), da igre budu više gore */
+  .menu.home > .home-top { grid-column: 1 / -1; grid-row: 1; align-self: start; margin: 4px 0 0; pointer-events: none; }
+  .menu.home > .home-top > * { pointer-events: auto; }
+  .menu.home > .logo { grid-row: 1; }
+  .menu.home > .home-kinds { grid-column: 1; align-self: start; }
+  .menu.home > .home-play { grid-column: 2; }
+  .menu.home .logo { margin-bottom: 10px; }
+}

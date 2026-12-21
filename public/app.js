@@ -283,6 +283,7 @@
 
   let room = null;       // trenutni prikaz sobe (lokalne ili online)
   let ctrl = null;       // kontroler: LocalGame ili Net
+  let profOpen = false;  // početni zaslon: otvoreni podaci o igraču (gumb gore lijevo)
   let modal = null;      // 'rules' | 'last' | 'settings' | null
   let installEvt = null;
 
@@ -1135,18 +1136,10 @@
     const fan = ['kupe-1', 'spade-13', 'dinari-3', 'bate-12'].map((c, i) => `<div style="transform: rotate(${(i - 1.5) * 12}deg) translateY(${Math.abs(i - 1.5) * 6}px)">${Art.face(c)}</div>`).join('');
     const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) && !window.navigator.standalone;
     $app.innerHTML = `<div class="menu home">
+      ${homeTopHtml()}
       <div class="logo"><div class="fan">${fan}</div><h1>Shuffle</h1></div>
       ${lobbyBtn('lobbyBtn', 'ghost lobby-main')}
-      <div class="panel profile">
-        <h2 class="desk-only">Igrač</h2>
-        <div class="prof-row">
-          <button class="av-pick" id="avBtn" aria-label="Odaberi avatar">${avatar({ av: myAv(), name: S.name, cos: myCos() }, 'lg')}<span class="pen">✎</span></button>
-          <input id="name" maxlength="20" placeholder="Tvoje ime" value="${esc(S.name)}">
-        </div>
-        ${window.BRK_OFFLINE ? '' : profStatsHtml()}
-        ${window.BRK_OFFLINE ? '' : accountRow()}
-      </div>
-      <div class="panel">
+      <div class="panel home-kinds">
         <h2>Vrsta igre</h2>
         ${kindGrid('kind', MENU_KINDS, S.kind)}
         ${hasLow(S.kind) ? seg('naManje', LOWS, S.naManje) : ''}
@@ -1154,6 +1147,7 @@
         ${S.kind === 'treseta' && !S.naManje ? seg('akuze', AKUZE_OPTS, S.akuze) : ''}
         <p class="muted" style="margin:0">${kindDesc(S.kind, S.naManje)}</p>
       </div>
+      <div class="home-play">
       ${S.kind === 'skok' ? skokPanelHtml() : S.kind === 'galeb' ? galebPanelHtml() : S.kind === 'zmija' ? zmijaPanelHtml() : S.kind === 'kriz' ? krizPanelHtml() : S.kind === 'farma' ? farmaPanelHtml() : `<div class="panel">
         <h2>Igraj protiv botova</h2>
         ${seg('botMode', modeSeg(S.kind), modeOf(S.kind, S.botMode))}
@@ -1175,6 +1169,7 @@
         </div>
         <p class="muted" style="margin:10px 0 0">Napravi sobu i pošalji link prijateljima. Prazna mjesta možeš popuniti botovima.</p>
       </div>`}`}
+      </div>
       <div class="links">
         <button class="ghost small" id="rules">Pravila</button>
         <button class="ghost small" id="settings">Postavke</button>
@@ -1190,9 +1185,10 @@
     nameEl.oninput = () => { S.name = nameEl.value.trim(); save(); };
     // prazno ime se ne sprema: vrati ime s računa (ili nasumično za gosta)
     nameEl.onblur = () => { if (!S.name) { S.name = (loggedIn() && (acc.user.name || acc.user.uname)) || 'Igrač' + Math.floor(Math.random() * 900 + 100); nameEl.value = S.name; save(); } };
-    $app.querySelector('#avBtn').onclick = () => { modal = 'avatar'; render(); };
+    $app.querySelector('#avBtn').onclick = () => { profOpen = false; modal = 'avatar'; render(); };
+    bindHomeTop();
     const psb = $app.querySelector('#profStats');
-    if (psb) psb.onclick = () => { if (loggedIn()) { modal = 'stats'; net && net.send({ type: 'account' }); } else { modal = 'account'; acc.err = ''; } render(); };
+    if (psb) psb.onclick = () => { profOpen = false; if (loggedIn()) { modal = 'stats'; net && net.send({ type: 'account' }); } else { modal = 'account'; acc.err = ''; } render(); };
     bindSegs();
     const needName = () => { if (!S.name) { S.name = 'Igrač' + Math.floor(Math.random() * 900 + 100); save(); } };
     if (S.kind === 'skok') { bindSkokPanel(needName); }
@@ -3468,21 +3464,58 @@
   }
   function accountRow() {
     if (!loggedIn()) return `<div class="acc-row guest"><span class="muted">Igraš kao gost</span><span class="row-btns"><button class="ghost small" id="shopBtn" title="Trgovina">🛒</button><button class="small" id="accBtn">Prijava / registracija</button></span></div>`;
-    const fc = friendCounts();
     return `<div class="acc-row">
       <button class="ghost small" id="accBtn" title="Račun">👤 ${esc(acc.user.uname)}</button>
       <button class="ghost small" id="statsBtn">📊 Statistika</button>
       <button class="ghost small" id="walletBtn" title="Žetoni na računu (poker)">${walletHtml(acc.user.chips)}</button>
       <button class="ghost small" id="shopBtn" title="Trgovina (dukati)">🛒 ${dukHtml(acc.user.duk)}</button>
-      <button class="ghost small" id="friendsBtn">👥 Prijatelji${fc.on ? ` <span class="on-n">${fc.on}</span>` : ''}${fc.req + fc.msg ? `<span class="badge">${fc.req + fc.msg > 9 ? '9+' : fc.req + fc.msg}</span>` : ''}</button>
     </div>`;
   }
+  // početni zaslon: gore lijevo gumb s igračem (otvara podatke o igraču), gore desno prijatelji
+  function homeTopHtml() {
+    const fc = loggedIn() ? friendCounts() : null;
+    const x = loggedIn() ? statSum(acc.user.stats) : null;
+    const sub = x ? `🏆 ${x.w} · ${dukHtml(acc.user.duk)}` : 'Igraš kao gost';
+    return `<div class="home-top">
+      <button class="prof-chip" id="profChip" aria-expanded="${profOpen}" aria-controls="profPop" title="Moj profil">${avatar({ av: myAv(), name: S.name, cos: myCos() }, 'md')}<span class="pc-n"><b>${esc(S.name || 'Igrač')}</b><small>${sub}</small></span><span class="pc-arr" aria-hidden="true">▾</span></button>
+      ${fc ? `<button class="ghost friends-top" id="homeFriends" aria-label="Prijatelji">👥<span class="ft-l"> Prijatelji</span>${fc.on ? `<span class="on-n" title="Online">${fc.on}</span>` : ''}${fc.req + fc.msg ? `<span class="badge">${fc.req + fc.msg > 9 ? '9+' : fc.req + fc.msg}</span>` : ''}</button>` : ''}
+      <div class="panel profile prof-pop" id="profPop"${profOpen ? '' : ' hidden'}>
+        <div class="prof-row">
+          <button class="av-pick" id="avBtn" aria-label="Odaberi avatar">${avatar({ av: myAv(), name: S.name, cos: myCos() }, 'lg')}<span class="pen">✎</span></button>
+          <input id="name" maxlength="20" placeholder="Tvoje ime" value="${esc(S.name)}">
+        </div>
+        ${window.BRK_OFFLINE ? '' : profStatsHtml()}
+        ${window.BRK_OFFLINE ? '' : accountRow()}
+      </div>
+    </div>`;
+  }
+  const isWide = () => window.matchMedia('(min-width: 900px) and (min-height: 520px)').matches;
+  function setProfOpen(v) {
+    profOpen = v;
+    const pop = $app.querySelector('#profPop'), chip = $app.querySelector('#profChip');
+    if (pop) pop.hidden = !v;
+    if (chip) chip.setAttribute('aria-expanded', String(v));
+  }
+  function bindHomeTop() {
+    const chip = $app.querySelector('#profChip'); if (chip) chip.onclick = () => setProfOpen(!profOpen);
+    // mobitel: traka gore dobije pozadinu tek kad se izbornik pomakne
+    const menu = $app.querySelector('.menu.home'), top = $app.querySelector('.home-top');
+    if (menu && top) { const f = () => top.classList.toggle('stuck', menu.scrollTop > 4); menu.addEventListener('scroll', f, { passive: true }); f(); }
+    // PC: online prijatelji su već stalno s desne strane, gumb otvara sve prijatelje; mobitel: ladica s online prijateljima
+    const fb = $app.querySelector('#homeFriends');
+    if (fb) fb.onclick = () => { setProfOpen(false); if (isWide()) { modal = 'friends'; render(); } else { side.open = true; renderSideF(); } };
+    // promijenjeno ime se odmah vidi i na gumbu
+    const nameEl = $app.querySelector('#name'), nm = chip && chip.querySelector('.pc-n b');
+    if (nameEl && nm) nameEl.addEventListener('input', () => { nm.textContent = nameEl.value.trim() || 'Igrač'; });
+  }
+  // klik izvan ili Esc zatvara podatke o igraču
+  document.addEventListener('pointerdown', e => { if (profOpen && !e.target.closest('#profPop, #profChip')) setProfOpen(false); }, true);
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && profOpen) setProfOpen(false); });
   function bindAccountRow() {
-    const a = $app.querySelector('#accBtn'); if (a) a.onclick = () => { acc.err = ''; modal = 'account'; render(); };
-    const st = $app.querySelector('#statsBtn'); if (st) st.onclick = () => { modal = 'stats'; net && net.send({ type: 'account' }); render(); };
-    const wb = $app.querySelector('#walletBtn'); if (wb) wb.onclick = () => { modal = 'stats'; net && net.send({ type: 'account' }); render(); };
-    const fr = $app.querySelector('#friendsBtn'); if (fr) fr.onclick = () => { modal = 'friends'; render(); };
-    const sb = $app.querySelector('#shopBtn'); if (sb) sb.onclick = () => { modal = 'shop'; net && net.send({ type: 'account' }); render(); };
+    const a = $app.querySelector('#accBtn'); if (a) a.onclick = () => { profOpen = false; acc.err = ''; modal = 'account'; render(); };
+    const st = $app.querySelector('#statsBtn'); if (st) st.onclick = () => { profOpen = false; modal = 'stats'; net && net.send({ type: 'account' }); render(); };
+    const wb = $app.querySelector('#walletBtn'); if (wb) wb.onclick = () => { profOpen = false; modal = 'stats'; net && net.send({ type: 'account' }); render(); };
+    const sb = $app.querySelector('#shopBtn'); if (sb) sb.onclick = () => { profOpen = false; modal = 'shop'; net && net.send({ type: 'account' }); render(); };
   }
   const storageNote = () => acc.storage && acc.storage !== 'postgres' ? '<p class="warn">Server još nema spojenu bazu, pa se računi mogu izgubiti kod restarta servera.</p>' : '';
   function accountHtml() {

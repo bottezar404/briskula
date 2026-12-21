@@ -7,6 +7,7 @@
 // test/version.js provjerava da se broj slaže s package.json.
 (function () {
   const NOTES = [
+  { v: '2.48.2', d: '2026-12-21', t: 'Stancija: zidine na Školjiću izgledaju drukčije na svakoj razini, od drvene palisade do utvrde sa zastavicama.' },
   { v: '2.48.1', d: '2026-12-21', t: 'Stancija: grafikon na burzi dionica više ne izlazi preko gumba za zatvaranje.' },
   { v: '2.48.0', d: '2026-12-21', t: 'Stancija: 🛡️ klanovi od razine 12 – osnuj ili se pridruži, klanski chat, zajednička blagajna, a članove klana ne možeš napasti.' },
   { v: '2.47.0', d: '2026-12-21', t: 'Stancija: 🚀 HIMARS i ☢️ nuklearka za tvrđavu 5, te 📈 burza dionica s cijenama koje se mijenjaju uživo.' },

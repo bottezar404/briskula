@@ -107,9 +107,11 @@ const server = http.createServer((req, res) => {
   if (p === '/health') { res.writeHead(200); return res.end('ok'); }
   if (p.startsWith('/api/prijedlozi')) return sugApi(req, res, p);
   if (p === '/api/telegram') return TG.handle(req, res);
+  // nul-znak (npr. /%00) bi u fs.readFile bacio iznimku izvan callbacka i srušio server
+  if (p.includes('\0')) { res.writeHead(400); return res.end(); }
   if (p === '/') p = '/index.html';
   const file = path.normalize(path.join(PUB, p));
-  if (!file.startsWith(PUB)) { res.writeHead(403); return res.end(); }
+  if (!file.startsWith(PUB + path.sep)) { res.writeHead(403); return res.end(); }
   fs.readFile(file, (err, data) => {
     if (err) { // SPA fallback
       return fs.readFile(path.join(PUB, 'index.html'), (e2, d2) => { res.writeHead(e2 ? 404 : 200, { 'Content-Type': TYPES['.html'] }); res.end(d2); });

@@ -1491,9 +1491,16 @@ const SCORE_SLACK = 3000; // tolerancija za kašnjenje mreže (ms)
 // poker protiv botova: pobjeda se priznaje tek nakon barem POKER_BOT_MIN igre i najviše POKER_BOT_DAY puta na dan
 const POKER_BOT_MIN = 45000, POKER_BOT_DAY = 10;
 // koliko je stvarno prošlo od početka igre (poruka skokStart/galebStart); početak vrijedi za jedan rezultat
+// početak igre pamti se i po korisniku, ne samo po vezi: mobitel se usred duge igre zna ponovno spojiti,
+// a nova veza ne bi znala kad je igra počela pa bi se rezultat izgubio (v2.49.3, Skakavac 200+ katova)
+const GAME_T0 = new Map();
+function gameStart(c, key) {
+  c[key] = Date.now();
+  if (c.uid) { if (GAME_T0.size > 20000) GAME_T0.clear(); GAME_T0.set(c.uid + ':' + key, c[key]); }
+}
 function playedMs(c, key) {
-  const t0 = c[key];
-  c[key] = 0;
+  const gk = c.uid + ':' + key, t0 = c[key] || GAME_T0.get(gk);
+  c[key] = 0; GAME_T0.delete(gk);
   return t0 ? (Date.now() - t0) * SCORE_SCALE + SCORE_SLACK : -1;
 }
 
@@ -1686,8 +1693,8 @@ function accountMessage(m, token, c, ws, ip) {
       pushAccount(u.id);
       return;
     }
-    case 'skokStart': c.skokT0 = Date.now(); return;
-    case 'galebStart': c.galebT0 = Date.now(); return;
+    case 'skokStart': gameStart(c, 'skokT0'); return;
+    case 'galebStart': gameStart(c, 'galebT0'); return;
     case 'zmijaStart': c.zmijaT0 = Date.now(); c.zmijaSeed = (+m.seed >>> 0) || 1; return;
     case 'skokEnd': {
       // završena igra Skakavca (igra se u pregledniku, pa server samo provjeri je li rezultat moguć)
@@ -1706,7 +1713,9 @@ function accountMessage(m, token, c, ws, ip) {
       if (m.rep && typeof m.rep === 'object' && typeof m.rep.d === 'string' && m.rep.d.length <= SKOK_REP_MAX) {
         const g = ms <= 30 * 60e3 ? SKOK.simulate(m.rep, Math.ceil(ms * 0.06) + 600) : null; // dulje od 30 min se ne provjerava (bez snimke)
         if (g && g.over && SKOK.score(g) === score && g.maxFloor === floor) rep = { v: m.rep.v, s: m.rep.s, h: m.rep.h, d: m.rep.d };
-      }
+        // da se u Render logu vidi zašto rekord nema ▶️ (snimka ne odgovara rezultatu)
+        else console.warn('skakavac: snimka odbijena', u.uname, 'rezultat', score, floor, 'snimka', g ? [SKOK.score(g), g.maxFloor, g.t, g.over] : 'neispravna', 'ms', ms, 'duljina', m.rep.d.length);
+      } else if (!m.rep) console.warn('skakavac: rezultat bez snimke (stara verzija igre?)', u.uname, score);
       const res = ACC.addSkok(u, score, floor, Math.max(0, combo), ms, rep);
       REP.game('skok', ms);
       const n = Math.min(Shop.EARN.skokMax, Math.floor(floor / Shop.EARN.skokPer));

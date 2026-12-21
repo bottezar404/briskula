@@ -823,7 +823,7 @@
     // 📈 burza (v2.47): cijene stižu sa servera (farmaBurza), osvježavaju se dok je prozor otvoren
     let bz = null, bzAsk = 0;
     const spark = (h, up) => { if (!h || h.length < 2) return ''; const lo = Math.min(...h), hi = Math.max(...h), w = 90, ht = 26, d = hi - lo || 1;
-      return `<svg class="fm-spark" viewBox="0 0 ${w} ${ht}" width="${w}" height="${ht}" aria-hidden="true"><polyline fill="none" stroke="${up ? '#2e8b3e' : '#c0392b'}" stroke-width="1.6" points="${h.map((p, i) => `${(i * w / (h.length - 1)).toFixed(1)},${(ht - 2 - (p - lo) / d * (ht - 4)).toFixed(1)}`).join(' ')}"/></svg>`; };
+      return `<svg class="fm-bzsp" viewBox="0 0 ${w} ${ht}" width="${w}" height="${ht}" aria-hidden="true"><polyline fill="none" stroke="${up ? '#2e8b3e' : '#c0392b'}" stroke-width="1.6" points="${h.map((p, i) => `${(i * w / (h.length - 1)).toFixed(1)},${(ht - 2 - (p - lo) / d * (ht - 4)).toFixed(1)}`).join(' ')}"/></svg>`; };
     function burzaSheet() {
       const B = F.BURZA, mine = f.bz || {};
       let h = '';

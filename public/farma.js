@@ -553,6 +553,7 @@
     if (D.n >= VB.perDay) return `Danas si već napao/la ${VB.perDay} puta. Vojska se odmara do sutra.`;
     if (D.to.includes(vid)) return 'Ovu tvrđavu si danas već napao/la.';
     if (vbHits(vic.vb, day) >= VB.hitDay) return 'Ova tvrđava je danas već dovoljno puta napadnuta.';
+    if (att.kl && vic.kl === att.kl) return 'To je član tvog klana. Svoje ne napadaš!';
     if (!osveta && vic.vb.sh > now) return 'Tvrđava je pod štitom 🛡. Pokušaj kasnije.';
     return null;
   }
@@ -615,6 +616,11 @@
     const pl = got - paid;
     return { ok: true, c: got, msg: `📉 Prodano ${m} × ${S.e} ${S.n} za ${got} 🪙 (${pl >= 0 ? 'zarada +' : 'gubitak '}${pl} 🪙)` };
   }
+  // 🛡️ klanovi (v2.48, prijedlog #48): igrači se udružuju; članovi se ne napadaju međusobno, imaju zajednički razgovor,
+  // blagajnu i ljestvicu klanova (zbroj ugleda članova). Klan je na serveru u ključu stklan:<id>, a imanje pamti f.kl = id
+  const KLAN = { lv: 12, c: 5000, max: 20, nameMax: 20, chat: 60, txtMax: 200, logMax: 30, e: ['🛡️', '⚔️', '🦁', '🐺', '🦅', '🐗', '⚓', '🌊', '🔥', '🍇', '🫒', '🏰', '👑', '🌻', '🐟', '🐐'] };
+  /** očisti ime klana: bez znakova za HTML, bez višestrukih razmaka; vraća '' ako ne valja */
+  const klanName = v => String(v == null ? '' : v).replace(/[<>&"'`\u0000-\u001f]/g, '').replace(/\s+/g, ' ').trim().slice(0, KLAN.nameMax);
   /** zašto se sad ne može ispaliti nuklearka (null ako može) */
   function nukeWhy(att, vic, now) {
     if (!att.vb || !(att.vb.nk > 0)) return 'Nemaš nuklearku. Kupi je u tvrđavi.';
@@ -1861,7 +1867,7 @@
     NAME, NAME_MAX, farmName, feedFor, WEATHER, weatherAt, setWeather: k => { fixedW = k || null; }, GUARD_REST, guardReady, RAIN, HAIL, hailTick, GROW_RATE, FERT, fertCost, lvCoins, LEVEL_DUK_OLD, DAILY, WILD, RARITY, HUNT, wildTick, wildTier, wildCoins, FISH, FISHING, baitOf, TRADE, tradeOffer, tradeAnswer, tradeCancel, tradeClean, tradeTxt, tradeWhy, RAIDS, RAID, raid, ORDER_SLOTS, ordersOf, SPECIAL, makeSpecial, raidCheck, repairCost, HOUSE, houseOf, houseUp, capOf, ITEMS, CROPS, TREES, ANIMALS, BUILDINGS, RECIPES, DECOS, DECO_MAX, LAND, SIZE, landCost, landLv, ISLE, isleCost, isleLv, MARKET, mkCap, mkSrc, mkSat, mkFullLeft, priceMul, sellValue, SLOW, SELO, RANKS, TAX, LAWS, selOf, housing, prosperity, popWant, rankOf, happy, taxRate, selTick, supplyMax, orderBonus, BUNAR, LUKA, baitMax, lands, inLand, onIsle, PLOT5, freePlots, objects, fits, freeSpot, migrate, QMAX, LV_MAX, START, MAX, CAP_STEP, WATER, HELP_DAY, HELP_PAY, GIFT_RCV, BOX_MAX, ORDERS, LEVEL_DUK, MIN, H,
     xpAt, levelOf, cropMs, wiltMs, readyAt, plotState, treeReady, penReady, plotsMax, treesMax, pensMax, plotCost, treeSlotCost, penCost, capCost,
     invCount, has, fmtNeed, producible, newFarm, tick, act, bldJobs, helpLeft, waterable, water, gift, publicView, addXp, unlocksAt,
-    VB, TVR, TROOPS, DEF, VOJARNE, NUKE, nukeWhy, BURZA, burzaStep, burzaNew, burzaTrade, vojQMax, vbClosed, vbClosedCount, defMul, defUpCost, TV_UPTIME, vbLv, onIsleRect, armySpace, queueSpace, armyCount, defCount, vbTick, vbDay, vbHits, vbStructs, posada, battle, vbCheck, lootMax, ugledDelta, attack, npcBase, npcCoins, attackNpc, vbPublic,
+    VB, TVR, TROOPS, DEF, VOJARNE, NUKE, nukeWhy, BURZA, burzaStep, burzaNew, burzaTrade, KLAN, klanName, vojQMax, vbClosed, vbClosedCount, defMul, defUpCost, TV_UPTIME, vbLv, onIsleRect, armySpace, queueSpace, armyCount, defCount, vbTick, vbDay, vbHits, vbStructs, posada, battle, vbCheck, lootMax, ugledDelta, attack, npcBase, npcCoins, attackNpc, vbPublic,
     B_SPEED, B_UPTIME, SKL, ZID, UP, upMax, bLv, bSpeed, qMaxOf, bUpCost, builders, upsOf, upInfo, upTick, upName,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

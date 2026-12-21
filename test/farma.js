@@ -794,6 +794,37 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   assert(!docs.get('farma:1').bz.ulje && docs.get('farma:1').c < c0, 'prodaja (provizija)');
   console.log('stancija na serveru: izviđanje, napad, gusari, nuklearka i burza ok');
 }
+{ // v2.48 (prijedlog #48): klanovi na serveru
+  const FS = require('../server/farma.js');
+  const docs = new Map(), users = {}, out = [], pushed = [];
+  for (let i = 1; i <= 4; i++) users[i] = { id: i, uname: 'k' + i };
+  const fm = FS.create({ store: { docs, get: k => docs.get(k), put: (k, v) => docs.set(k, v) }, ACC: { user: id => users[id], addDuk: () => 0 }, send: (ws, m) => out.push(m), toUser: (uid, m) => pushed.push([uid, m]), userRow: x => x, newImgs: () => ({}), day: () => '2026-12-21' });
+  const t0 = fm.now(), I = F.ISLE, c = {}, last = () => out[out.length - 1], K = (uid, x) => fm.message(Object.assign({ type: 'farmaKlan' }, x), c, null, users[uid]);
+  const mk = (x) => { const f = F.newFarm(t0); f.c = 50000; f.lv = 18; f.xp = F.xpAt(18); F.migrate(f); F.act(f, { type: 'isle' }, t0); F.act(f, { type: 'tvrdava', x: I.x + x, y: I.y + 1 }, t0); f.vb.sh = 0; return f; };
+  for (let i = 1; i <= 3; i++) docs.set('farma:' + i, mk(i)); const low = F.newFarm(t0); low.lv = 5; docs.set('farma:4', low);
+  K(1, { k: 'my' }); assert(last().type === 'farmaKlan' && !last().my && Array.isArray(last().list));
+  K(1, { k: 'create', n: '<b>' }); assert(/3 znaka/.test(last().msg), 'kratko ime');
+  K(1, { k: 'create', n: ' Bura  ', e: '🌊' }); const cr = out.filter(m => m.type === 'farmaKlan').pop();
+  assert(cr.my && cr.my.n === 'Bura' && cr.my.e === '🌊' && docs.get('farma:1').kl === cr.my.id && docs.get('farma:1').c === 50000 - F.TVR[1].c - F.isleCost(0) - F.KLAN.c, 'osnivanje');
+  K(2, { k: 'create', n: 'bura' }); assert(/već postoji/.test(last().msg), 'jedinstveno ime');
+  K(4, { k: 'join', id: cr.my.id }); assert(/razine/.test(last().msg), 'razina za klan');
+  K(2, { k: 'join', id: cr.my.id }); assert(docs.get('farma:2').kl === cr.my.id && docs.get('stklan:' + cr.my.id).m.length === 2, 'pridruživanje');
+  assert(pushed.some(([u, m]) => u === 1 && m.type === 'farmaKlan' && m.my.m.length === 2), 'vođa vidi novog člana');
+  // svoje ne napadaš, a traženje ne nudi člana klana
+  const A = docs.get('farma:1'), B = docs.get('farma:2');
+  assert(/klana/.test(F.vbCheck(B, 2, Object.assign(A, { vb: Object.assign(A.vb, { tr: { uskok: 5 } }) }), 1, t0, '2026-12-21')), 'bez napada na člana');
+  K(2, { k: 'chat', x: 'Bok svima\u0007' }); assert.strictEqual(docs.get('stklan:' + cr.my.id).ch[0].x, 'Bok svima', 'razgovor');
+  K(2, { k: 'give', c: 300 }); assert(docs.get('stklan:' + cr.my.id).kasa === 300 && docs.get('farma:2').c === 50000 - F.TVR[1].c - F.isleCost(0) - 300, 'uplata');
+  K(2, { k: 'pay', id: 2, c: 100 }); assert(/vođa/.test(last().msg), 'samo vođa dijeli');
+  K(1, { k: 'pay', id: 2, c: 1000 }); assert(/Neispravan/.test(last().msg), 'ne više od blagajne');
+  K(1, { k: 'pay', id: 2, c: 200 }); assert(docs.get('stklan:' + cr.my.id).kasa === 100, 'vođa dijeli');
+  K(2, { k: 'kick', id: 1 }); assert(/vođa/.test(last().msg));
+  K(1, { k: 'kick', id: 2 }); assert(!docs.get('farma:2').kl && docs.get('stklan:' + cr.my.id).m.length === 1, 'izbacivanje');
+  K(2, { k: 'join', id: cr.my.id }); K(1, { k: 'leave' });
+  assert(!docs.get('farma:1').kl && docs.get('stklan:' + cr.my.id).o === 2, 'vođa ode, novi vođa');
+  K(2, { k: 'leave' }); K(3, { k: 'my' }); assert(!last().list.some(x => x.id === cr.my.id), 'prazan klan nestane s popisa');
+  console.log('stancija: klanovi ok');
+}
 { // v2.47 (prijedlog #48): HIMARS, nuklearka, burza
   assert(F.TROOPS.himars && F.VOJARNE.himars && F.TROOPS.himars.vl === 5 && F.TROOPS.himars.rng, 'HIMARS');
   let sd = 7; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;

@@ -279,7 +279,8 @@
     function susjediHtml() {
       const friends = opts.friends();
       const d = fr ? Object.fromEntries(fr.list.map(x => [x.id, x])) : {};
-      let h = `<section class="fm-sec">${secH('👥 Susjedi', '<span class="muted">tvoji prijatelji</span>')}`;
+      let h = `<section class="fm-sec">${f.lv >= F.KLAN.lv ? `<button data-a="klan" style="width:100%">${kl && kl.my ? `${kl.my.e} Klan: ${esc(kl.my.n)}` : '🛡️ Klanovi'}</button>` : `<p class="muted fm-note">🛡️ Klanovi se otvaraju na razini ${F.KLAN.lv}.</p>`}</section>`;
+      h += `<section class="fm-sec">${secH('👥 Susjedi', '<span class="muted">tvoji prijatelji</span>')}`;
       if (!friends.length) h += '<p class="muted">Još nemaš prijatelja. Dodaj ih u izborniku (Prijatelji) pa im posjeti imanja: zalij im usjeve i pošalji dar.</p>';
       else h += `<div class="fm-nb">${friends.map(x => { const k = d[x.id];
         return `<div class="fm-nbr">${opts.avatar(x, 'sm')}<span class="fm-nn"><b>${esc(x.name)}</b><small>${!k ? '…' : k.lv ? `${k.nm ? '🏡 ' + esc(k.nm) + ' · ' : ''}Razina ${k.lv}${k.w ? ` · 💧 može ${k.w}` : k.left <= 0 ? ' · danas si pomogao/la' : ''}` : 'Još nema stanciju'}</small></span>
@@ -462,6 +463,7 @@
       if (sheet.k === 'weather') return weatherSheet();
       if (sheet.k === 'lvup') return lvUpSheet();
       if (sheet.k === 'burza') return burzaSheet();
+      if (sheet.k === 'klan') return klanSheet();
       if (sheet.k === 'selo') return `<div class="fm-sbg" data-a="closeSheet"></div><div class="fm-sp"><div class="fm-sph"><b>🏘️ Selo i vijeće</b><button class="fm-ib" data-a="closeSheet" aria-label="Zatvori">✕</button></div><div class="fm-spl">${seloHtml()}</div></div>`;
       if (sheet.k === 'majstor') return `<div class="fm-sbg" data-a="closeSheet"></div><div class="fm-sp"><div class="fm-sph"><b>👷 Majstor i nadogradnje</b><button class="fm-ib" data-a="closeSheet" aria-label="Zatvori">✕</button></div><div class="fm-spl">${majstorHtml()}</div></div>`;
       if (sheet.k === 'name') return `<div class="fm-sbg" data-a="closeSheet"></div><div class="fm-sp"><div class="fm-sph"><b>🏷️ Ime imanja</b><button class="fm-ib" data-a="closeSheet" aria-label="Zatvori">✕</button></div><div class="fm-spl"><p class="muted fm-note">Daj svom imanju ime, kao da osnivaš svoje selo ili grad. Vide ga i susjedi kad te posjete.</p><div class="fm-row"><input class="fm-nmi" maxlength="${F.NAME_MAX}" placeholder="${F.NAME}" value="${esc(f.nm || '')}" style="flex:1;min-width:0"><button class="small" data-a="nmSave">Spremi</button></div>${f.nm ? `<div class="fm-row"><button class="ghost" data-a="nmReset" style="flex:1">Vrati na ${F.NAME}</button></div>` : ''}</div></div>`;
@@ -843,6 +845,41 @@
       }
       return `<div class="fm-sbg" data-a="closeSheet"></div><div class="fm-sp"><div class="fm-sph"><b>📈 Burza dionica</b><button class="fm-ib" data-a="closeSheet" aria-label="Zatvori">✕</button></div><div class="fm-spl">${h}</div></div>`;
     }
+    // 🛡️ klan (v2.48): stanje stiže sa servera (farmaKlan); razgovor se osvježava kad netko piše
+    let kl = null;
+    const hhmm = t => new Date(t - off).toLocaleTimeString('hr-HR', { hour: '2-digit', minute: '2-digit' });
+    function klanSheet() {
+      const KL = F.KLAN; let h = '', ttl = '🛡️ Klanovi';
+      if (!kl) h = '<p class="muted">Učitavam…</p>';
+      else if (!kl.my) {
+        const tab = sheet.tab || 'list';
+        h += `<div class="fm-cats"><button class="small ${tab === 'list' ? '' : 'ghost'}" data-kt="list">🏆 Klanovi</button><button class="small ${tab === 'new' ? '' : 'ghost'}" data-kt="new">➕ Osnuj klan</button></div>`;
+        if (tab === 'list') {
+          h += '<p class="muted fm-note">Udružite se! Članovi klana ne mogu napasti jedni druge, imaju svoj razgovor i zajedničku blagajnu. Klanovi su poredani po zbroju ugleda 🏅 svojih članova.</p>';
+          h += kl.list && kl.list.length ? kl.list.map((x, i) => `<div class="fm-opt fm-kl"><span class="fm-oe">${x.e}</span><span class="fm-ot"><b>${i + 1}. ${esc(x.n)}</b><small>👥 ${x.nm}/${KL.max} · 🏅 ${num(x.score)}</small></span><button class="small" data-kj="${x.id}" ${x.nm >= KL.max ? 'disabled' : ''}>${x.nm >= KL.max ? 'Pun' : 'Pridruži se'}</button></div>`).join('') : '<p class="muted">Još nema klanova. Osnuj prvi!</p>';
+        } else {
+          const e0 = sheet.e || KL.e[0];
+          h += `<p class="muted fm-note">Osnivanje košta ${num(KL.c)} 🪙. Ti si vođa: možeš izbaciti člana i dijeliti novčiće iz blagajne.</p><input class="fm-nmi fm-kn" maxlength="${KL.nameMax}" placeholder="Ime klana" value="${esc(sheet.n || '')}" style="width:100%;box-sizing:border-box"><div class="fm-kle">${KL.e.map(e => `<button class="small ${e === e0 ? '' : 'ghost'}" data-ke="${e}">${e}</button>`).join('')}</div><button data-a="klanNew" style="width:100%" ${f.c < KL.c ? 'disabled' : ''}>${e0} Osnuj klan · ${num(KL.c)} 🪙</button>`;
+        }
+      } else {
+        const K = kl.my, lead = K.o === K.me, tab = sheet.tab || 'chat';
+        ttl = `${K.e} ${esc(K.n)}`;
+        h += `<div class="fm-house"><div class="fm-hst"><span>👥 <b>${K.m.length}/${KL.max}</b><small>članova</small></span><span>🏅 <b>${num(K.score)}</b><small>ugled</small></span><span>💰 <b>${num(K.kasa)}</b><small>blagajna</small></span></div></div>`;
+        h += `<div class="fm-cats">${[['chat', '💬 Razgovor'], ['m', '👥 Članovi'], ['kasa', '💰 Blagajna']].map(([k, n]) => `<button class="small ${tab === k ? '' : 'ghost'}" data-kt="${k}">${n}</button>`).join('')}</div>`;
+        if (tab === 'chat') {
+          h += `<div class="fm-kch">${K.ch.length ? K.ch.map(c => `<p class="${c.u === K.me ? 'me' : ''}"><b>${esc(c.n)}</b> <small class="muted">${hhmm(c.t)}</small><br>${esc(c.x)}</p>`).join('') : '<p class="muted">Još nitko nije ništa napisao. Pozdravi klan!</p>'}</div>`;
+          h += `<div class="fm-row"><input class="fm-nmi fm-kx" maxlength="${KL.txtMax}" placeholder="Poruka klanu…" style="flex:1;min-width:0"><button class="small" data-a="klanSay">Pošalji</button></div>`;
+        } else if (tab === 'm') {
+          h += K.m.map(x => `<div class="fm-opt fm-kl"><span class="fm-oe">${x.o ? '👑' : '🧑‍🌾'}</span><span class="fm-ot"><b>${esc(x.name)}</b><small>Razina ${x.lv}${x.tv ? ` · 🏯 ${x.tv}` : ''} · 🏅 ${num(x.u)}</small></span>${lead && !x.o ? `<button class="small ghost" data-kk="${x.id}">Izbaci</button>` : ''}</div>`).join('');
+          h += `<div class="fm-row"><button class="ghost" data-a="klanLeave" style="flex:1">🚪 Izađi iz klana</button></div>`;
+        } else {
+          h += `<p class="muted fm-note">Svatko može uplatiti novčiće u blagajnu, a vođa ih dijeli članovima kojima trebaju (npr. za obranu ili nadogradnju).</p><div class="fm-row"><input class="fm-nmi fm-kc" type="number" min="1" max="${f.c}" placeholder="Iznos" style="flex:1;min-width:0"><button class="small" data-a="klanGive">💰 Uplati</button></div>`;
+          if (lead && K.kasa) h += `<p class="fm-left">👑 Podijeli iz blagajne:</p>` + K.m.map(x => `<div class="fm-row"><span style="flex:1">${esc(x.name)}</span>${[100, 500, 1000].filter(c => c <= K.kasa).map(c => `<button class="small ghost" data-kp="${x.id}" data-c="${c}">${c} 🪙</button>`).join('')}</div>`).join('');
+          h += K.log.length ? `<ul class="fm-log">${K.log.slice(0, 15).map(l => `<li>${esc(l.x)} <small class="muted">${new Date(l.t - off).toLocaleString('hr-HR', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' })}</small></li>`).join('')}</ul>` : '';
+        }
+      }
+      return `<div class="fm-sbg" data-a="closeSheet"></div><div class="fm-sp"><div class="fm-sph"><b>${ttl}</b><button class="fm-ib" data-a="closeSheet" aria-label="Zatvori">✕</button></div><div class="fm-spl">${h}</div></div>`;
+    }
     function bitkaSheet() {
       const B = battle; if (!B) return '';
       const R = B.res, lt = lootLine(B.coins, B.items);
@@ -874,11 +911,16 @@
       if (sheet && sh.classList.contains('hid')) sheetAt = Date.now();
       // isti prozor je već otvoren: novi sadržaj bez ponovnog ulijetanja odozdo
       const still = !!sheet && !sh.classList.contains('hid') && shownK === sheet.k;
-      // tražilica sjemena ne gubi fokus kad stigne novo stanje imanja
-      const ae = document.activeElement, seek = ae && ae.classList && ae.classList.contains('fm-seek') && sh.contains(ae) ? [ae.selectionStart, ae.selectionEnd] : null;
+      // polja za pisanje (tražilica sjemena, poruka klanu…) ne gube tekst ni fokus kad stigne novo stanje imanja
+      const KEEP = ['fm-seek', 'fm-kx', 'fm-kn', 'fm-kc'], ae = document.activeElement, kept = {};
+      if (still) for (const c of KEEP) { const e = sh.querySelector('.' + c); if (e) kept[c] = { v: e.value, sel: e === ae ? [e.selectionStart, e.selectionEnd] : null }; }
       const spl0 = sh.querySelector('.fm-spl'), spY = still && spl0 ? spl0.scrollTop : 0;
       sh.innerHTML = f ? sheetHtml() : '';
-      if (seek) { const s2 = sh.querySelector('.fm-seek'); if (s2) { s2.focus(); try { s2.setSelectionRange(seek[0], seek[1]); } catch (_) {} } const sp2 = sh.querySelector('.fm-spl'); if (sp2) sp2.scrollTop = spY; }
+      if (still) {
+        for (const c in kept) { const e = sh.querySelector('.' + c); if (!e) continue; e.value = kept[c].v; if (kept[c].sel) { e.focus(); try { e.setSelectionRange(kept[c].sel[0], kept[c].sel[1]); } catch (_) {} } }
+        const sp2 = sh.querySelector('.fm-spl'); if (sp2 && spY) sp2.scrollTop = spY;
+      }
+      { const ch = sh.querySelector('.fm-kch'); if (ch) ch.scrollTop = ch.scrollHeight; }
       if (still) { const sp = sh.querySelector('.fm-sp'); if (sp) sp.classList.add('fm-keep'); }
       shownK = sheet ? sheet.k : null;
       sh.classList.toggle('hid', !sheet || !sh.innerHTML);
@@ -903,6 +945,19 @@
       // na mobitelu dodir koji otvori izbornik pošalje i 'click' na pozadinu koja se upravo pojavila: to ne zatvara
       if (d.a === 'closeSheet') { if (b.classList.contains('fm-sbg') && Date.now() - sheetAt < 450) return; sheet = null; return render(true); }
       // ⚔️ izviđanje, bitka i rezultat
+      if (d.a === 'klan') { sheet = { k: 'klan' }; opts.send({ type: 'farmaKlan', k: 'my' }); return render(true); }
+      if (sheet && sheet.k === 'klan') {
+        const val = c => { const e = wrap.querySelector(c); return e ? e.value : ''; }, K = (k, x) => { busy = Date.now(); opts.send(Object.assign({ type: 'farmaKlan', k }, x || {})); };
+        if (d.kt) { sheet.n = val('.fm-kn') || sheet.n; sheet.tab = d.kt; return render(true); }
+        if (d.ke) { sheet.n = val('.fm-kn'); sheet.e = d.ke; return render(true); }
+        if (d.kj) { b.disabled = true; return K('join', { id: +d.kj }); }
+        if (d.a === 'klanNew') { b.disabled = true; return K('create', { n: val('.fm-kn'), e: sheet.e || F.KLAN.e[0] }); }
+        if (d.a === 'klanSay') { const x = val('.fm-kx').trim(); if (!x) return; const e = wrap.querySelector('.fm-kx'); if (e) e.value = ''; return K('chat', { x }); }
+        if (d.a === 'klanGive') { const c = Math.floor(+val('.fm-kc')); if (!(c > 0)) return opts.toast('Upiši iznos.'); return K('give', { c }); }
+        if (d.kp) return K('pay', { id: +d.kp, c: +d.c });
+        if (d.kk) { const x = kl && kl.my && kl.my.m.find(q => q.id === +d.kk); if (x && !window.confirm(`Izbaciti ${x.name} iz klana?`)) return; return K('kick', { id: +d.kk }); }
+        if (d.a === 'klanLeave') { if (!window.confirm('Sigurno želiš izaći iz klana?')) return; return K('leave'); }
+      }
       if (d.a === 'burza') { sheet = { k: 'burza' }; bzAsk = Date.now(); opts.send({ type: 'farmaBurza' }); return render(true); }
       if (d.bz && sheet && sheet.k === 'burza') { b.disabled = true; busy = Date.now(); opts.send({ type: 'farmaBurzaTrade', k: d.bz, n: +d.n }); return; }
       if (d.a === 'nukeBuy') { b.disabled = true; return send({ type: 'nuklearka' }); }
@@ -1011,6 +1066,11 @@
       if (d.tcancel) { busy = Date.now(); opts.send({ type: 'farmaTradeCancel', tid: d.tcancel }); return; }
     });
 
+    wrap.addEventListener('keydown', e => {
+      if (e.key !== 'Enter' || !e.target.classList) return;
+      const b = e.target.classList.contains('fm-kx') ? wrap.querySelector('[data-a=klanSay]') : e.target.classList.contains('fm-kn') ? wrap.querySelector('[data-a=klanNew]') : e.target.classList.contains('fm-kc') ? wrap.querySelector('[data-a=klanGive]') : null;
+      if (b && !b.disabled) { e.preventDefault(); b.click(); }
+    });
     wrap.addEventListener('input', e => {
       const el = e.target;
       if (el.classList && el.classList.contains('fm-seek') && sheet && sheet.k === 'seed') {
@@ -1083,7 +1143,7 @@
           // prozor s nagradom i popisom otključanog; ne prekida hvatanje, pecanje ni razmjenu
           if (!sheet || !['catch', 'fish', 'trade'].includes(sheet.k)) { sheet = { k: 'lvup', from: sheet && sheet.k === 'lvup' ? sheet.from : plv, to: f.lv }; if (place) { place = null; world.setMode(null); } }
         }
-        if (first) { opts.send({ type: 'farmaFriends' }); }
+        if (first) { opts.send({ type: 'farmaFriends' }); if (f.kl || f.lv >= F.KLAN.lv) opts.send({ type: 'farmaKlan', k: 'my' }); }
         busy = 0;
         render(!first);
       } else if (m.type === 'farmaFriends') {
@@ -1118,6 +1178,13 @@
           render(true);
         });
         render(true);
+      } else if (m.type === 'farmaKlan') {
+        const was = kl && kl.my ? kl.my.id : 0; kl = m;
+        if (m.err) opts.toast(m.err);
+        if (sheet && sheet.k === 'klan') {
+          if ((m.my ? m.my.id : 0) !== was) sheet = { k: 'klan' };
+          render(true);
+        } else if (tab === 'susjedi' && !visit) render(true);
       } else if (m.type === 'farmaBurza') {
         bz = m; off = m.now - Date.now();
         if (sheet && sheet.k === 'burza') { const sp = wrap.querySelector('.fm-spl'), y = sp ? sp.scrollTop : 0; render(true); const s2 = wrap.querySelector('.fm-spl'); if (s2) s2.scrollTop = y; }

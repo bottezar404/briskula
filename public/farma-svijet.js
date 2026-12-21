@@ -1241,17 +1241,20 @@
       ptrs.set(e.pointerId, local(e));
       if (ptrs.size === 1) {
         const [sx, sy] = local(e); drag = { sx, sy, cx: cam.x, cy: cam.y, moved: false, type: e.pointerType };
-        // ⚔️ u bitki: drži prst/miš na mjestu i vojnici se spuštaju jedan za drugim
-        if (bat && !bat.ended && bat.sel && opts.onHold) {
-          const d0 = drag; if (hold) clearInterval(hold);
-          let n = 0;
-          hold = setInterval(() => {
-            if (drag !== d0 || d0.moved || !bat || bat.ended) { clearInterval(hold); hold = null; return; }
-            if (++n < 3) return; // prvih 300 ms je običan dodir
-            d0.held = true;
-            const [wx, wy] = toWorld(d0.sx, d0.sy);
-            opts.onHold((wx / HW + wy / HH) / 2, (wy / HH - wx / HW) / 2);
-          }, 100);
+        // ⚔️ v2.50.1 (Ivan): u bitki prst na dopuštenom mjestu odmah spusti vojnika, a dok ga držiš spuštaju se
+        // jedan za drugim (i prate prst ako ga povlačiš). Prst na zabranjenom mjestu pomiče kartu kao inače.
+        if (bat && !bat.ended && bat.sel && opts.onPress) {
+          const tf = (x, y) => { const [wx, wy] = toWorld(x, y); return [(wx / HW + wy / HH) / 2, (wy / HH - wx / HW) / 2]; };
+          const [fx, fy] = tf(sx, sy);
+          if (opts.onPress(fx, fy, true)) {
+            const d0 = drag; d0.dep = true; d0.lx = sx; d0.ly = sy;
+            if (hold) clearInterval(hold);
+            hold = setInterval(() => {
+              if (drag !== d0 || !bat || bat.ended) { clearInterval(hold); hold = null; return; }
+              const [x, y] = tf(d0.lx, d0.ly);
+              if (!opts.onPress(x, y, false)) { clearInterval(hold); hold = null; }
+            }, 110);
+          }
         }
       }
       else if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), z: cam.z }; drag = null; if (hold) { clearInterval(hold); hold = null; } }
@@ -1265,6 +1268,7 @@
         zoomAt(k, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2);
         return;
       }
+      if (drag && drag.dep) { drag.lx = p[0]; drag.ly = p[1]; return; } // spuštanje vojnika: karta stoji
       if (drag && ptrs.size === 1) {
         const dx = p[0] - drag.sx, dy = p[1] - drag.sy;
         if (!drag.moved && Math.hypot(dx, dy) > 7) drag.moved = true;
@@ -1288,13 +1292,14 @@
         else if (wasDrag.type !== 'mouse') { const [wx, wy] = toWorld(p[0], p[1]); const [x, y] = toTile(wx, wy); hover = { x, y }; }
         dirty = true;
         const [wx, wy] = toWorld(p[0], p[1]); h.fx = (wx / HW + wy / HH) / 2; h.fy = (wy / HH - wx / HW) / 2;
-        if (!wasDrag.held) opts.onTap(h, hover, [e.clientX, e.clientY]);
+        if (!wasDrag.dep) opts.onTap(h, hover, [e.clientX, e.clientY]);
       }
       if (hold) { clearInterval(hold); hold = null; }
       if (ptrs.size === 0) drag = null;
     };
     cv.addEventListener('pointerup', up);
-    cv.addEventListener('pointercancel', e => { ptrs.delete(e.pointerId); drag = null; pinch = null; });
+    cv.addEventListener('pointercancel', e => { ptrs.delete(e.pointerId); drag = null; pinch = null; if (hold) { clearInterval(hold); hold = null; } });
+    cv.addEventListener('contextmenu', e => e.preventDefault()); // dugi pritisak na mobitelu ne otvara izbornik
     cv.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') { if (opts.onHover) opts.onHover(null); if (!mode) { hover = null; dirty = true; } } });
     cv.addEventListener('wheel', e => { e.preventDefault(); const [sx, sy] = local(e); zoomAt(Math.exp(-e.deltaY * 0.0015), sx, sy); }, { passive: false });
 

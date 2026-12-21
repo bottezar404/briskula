@@ -306,15 +306,23 @@
     let prevUpd = 0;
     let place = null, edit = false, lastCnt = '', sheetAt = 0, syncAt = 0;
     let tipSeen = (() => { try { return !!localStorage.getItem('brk_fmTip'); } catch { return false; } })();
-    const world = window.FarmaWorld.create($('.fm-world'), { onTap, onHover, onHold: (x, y) => { if (battle && battle.live) deployAt(x, y); } });
+    const world = window.FarmaWorld.create($('.fm-world'), { onTap, onHover, onPress: (x, y, first) => {
+      // prvi dodir: samo ako se tu smije spustiti (inače prst pomiče kartu); dok se drži: isti vojnik dok ih ima
+      const B = world.battleNow(); if (!B || !battle || !battle.live || B.over) return false;
+      const k = battle.sel; if (!k || !(B.left[k] > 0)) return false;
+      if (first) { if (!F.bkCanDrop(B, k, Math.round(x * 10) / 10, Math.round(y * 10) / 10)) return false; battle.hk = k; }
+      else if (battle.hk !== k) return false;
+      deployAt(x, y, !first);
+      return B.left[k] > 0;
+    } });
     wrap.__world = world; // za testove u pregledniku (snimke ekrana)
     // ⚔️ v2.50 bitka uživo: spuštanje vojnika, slanje serveru i kraj bitke
-    function deployAt(x, y) {
+    function deployAt(x, y, quiet) {
       const B = world.battleNow(); if (!B || !battle || !battle.live || B.over) return;
       let k = battle.sel;
       if (!k || !(B.left[k] > 0)) { opts.toast('Odaberi vojnika dolje.'); return; }
       const x10 = Math.round(x * 10), y10 = Math.round(y * 10);
-      if (!F.bkDeploy(B, k, x10 / 10, y10 / 10)) { world.battleFlash(x, y); return; }
+      if (!F.bkDeploy(B, k, x10 / 10, y10 / 10)) { if (!quiet) world.battleFlash(x, y); return; }
       battle.pend.push([B.t, k, x10, y10]);
       world.battleDrop(x10 / 10, y10 / 10);
       if (opts.sound && Date.now() - (battle.bp || 0) > 120) { battle.bp = Date.now(); opts.beep(520 + Math.random() * 80, 0.04); }
@@ -360,13 +368,13 @@
               const ks = Object.keys(B.left).filter(k => B.left[k] > 0 || B.sent[k]), cur = pb.querySelectorAll('.fm-tc');
               if (pb.classList.contains('fm-bbar') && cur.length === ks.length && [...cur].every((e, i) => e.dataset.k === ks[i])) {
                 cur.forEach(e => { const k = e.dataset.k; e.classList.toggle('on', battle.sel === k); e.classList.toggle('off', !(B.left[k] > 0)); e.querySelector('b').textContent = '×' + B.left[k]; });
-                const hn = pb.querySelector('.fm-thint'), ht = any ? (battle.sel ? `Dodirni kartu izvan crvene zone da spustiš: <b>${esc(F.TROOPS[battle.sel].n)}</b>${F.TROOPS[battle.sel].sea ? ' (samo na moru)' : ''}. Drži prst za više.` : 'Odaberi vojnika.') : 'Svi su vojnici na bojištu.';
+                const hn = pb.querySelector('.fm-thint'), ht = any ? (battle.sel ? `Dodirni kartu izvan crvene zone da spustiš: <b>${esc(F.TROOPS[battle.sel].n)}</b>${F.TROOPS[battle.sel].sea ? ' (samo na moru)' : ''}. Drži prst (i povlači) za više.` : 'Odaberi vojnika.') : 'Svi su vojnici na bojištu.';
                 if (hn && hn.__t !== ht) { hn.innerHTML = ht; hn.__t = ht; }
                 pb.classList.remove('hid');
                 return;
               }
               pb.__h = null;
-              pb.innerHTML = `<div class="fm-tcs">${Object.keys(B.left).filter(k => B.left[k] > 0 || B.sent[k]).map(k => `<button class="fm-tc${battle.sel === k ? ' on' : ''}${B.left[k] > 0 ? '' : ' off'}" data-a="bsel" data-k="${k}" title="${esc(F.TROOPS[k].n)}"><span>${F.TROOPS[k].e}</span><b>×${B.left[k]}</b></button>`).join('')}</div><small class="fm-thint">${any ? (battle.sel ? `Dodirni kartu izvan crvene zone da spustiš: <b>${esc(F.TROOPS[battle.sel].n)}</b>${F.TROOPS[battle.sel].sea ? ' (samo na moru)' : ''}. Drži prst za više.` : 'Odaberi vojnika.') : 'Svi su vojnici na bojištu.'}</small>`;
+              pb.innerHTML = `<div class="fm-tcs">${Object.keys(B.left).filter(k => B.left[k] > 0 || B.sent[k]).map(k => `<button class="fm-tc${battle.sel === k ? ' on' : ''}${B.left[k] > 0 ? '' : ' off'}" data-a="bsel" data-k="${k}" title="${esc(F.TROOPS[k].n)}"><span>${F.TROOPS[k].e}</span><b>×${B.left[k]}</b></button>`).join('')}</div><small class="fm-thint">${any ? (battle.sel ? `Dodirni kartu izvan crvene zone da spustiš: <b>${esc(F.TROOPS[battle.sel].n)}</b>${F.TROOPS[battle.sel].sea ? ' (samo na moru)' : ''}. Drži prst (i povlači) za više.` : 'Odaberi vojnika.') : 'Svi su vojnici na bojištu.'}</small>`;
               pb.classList.remove('hid'); pb.classList.add('fm-bbar');
             } else pb.classList.add('hid');
             return;

@@ -7,6 +7,7 @@
 // test/version.js provjerava da se broj slaže s package.json.
 (function () {
   const NOTES = [
+  { v: '2.51.2', d: '2026-12-21', t: 'Stancija: u bitki drži prst na karti i vojnici se spuštaju jedan za drugim (možeš i povlačiti prst).' },
   { v: '2.51.1', d: '2026-12-21', t: 'Na PC-u se popis online prijatelja otvara klikom na 👥 Prijatelji gore desno, pa izbornik ima više mjesta.' },
   { v: '2.51.0', d: '2026-12-21', t: 'Novi početni zaslon: igre su na vrhu, profil je u gumbu gore lijevo, a 👥 Prijatelji gore desno.' },
   { v: '2.50.1', d: '2026-12-21', t: 'Popravljeno: izbornik i soba više ne skaču na vrh kad se prijatelj spoji, stigne poruka ili odabereš igru.' },

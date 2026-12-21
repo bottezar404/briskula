@@ -1067,7 +1067,26 @@
   setInterval(soloSync, 1500);
   document.addEventListener('visibilitychange', () => soloSync());
   // ---------- prikaz ----------
+  // izbornik, ekran prijave i soba su .menu koji se pomiče sam (ne cijela stranica). Svaki render() ga
+  // napravi ispočetka (npr. kad se prijatelj spoji ili stigne poruka), pa bi skočio na vrh: zapamti
+  // koliko je bio pomaknut i vrati ga ako je nakon crtanja i dalje isti ekran.
+  function screenKey() {
+    if (mustLogin()) return 'gate';
+    if (skokRun || galebRun || zmijaRun || krizRun || farmaRun) return null;
+    if (!room) return 'home';
+    return room.game ? null : 'soba:' + (room.code || '');
+  }
   function render() {
+    const key = screenKey(), old = $app.firstElementChild;
+    const top = key && old && old.classList.contains('menu') && old.dataset.scr === key ? old.scrollTop : 0;
+    renderScreen();
+    const cur = $app.firstElementChild;
+    if (key && cur && cur.classList.contains('menu') && screenKey() === key) {
+      cur.dataset.scr = key;
+      if (top && cur !== old) cur.scrollTop = top;
+    }
+  }
+  function renderScreen() {
     if (mustLogin()) { renderGate(); return; }
     if (skokRun || galebRun || zmijaRun || krizRun || farmaRun) { /* Skakavac, Galeb, Zmija i Križaljka crtaju sami preko cijelog ekrana */ }
     else if (!room) { maybeWhatsNew(); renderMenu(); }

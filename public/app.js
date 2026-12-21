@@ -3489,7 +3489,6 @@
       </div>
     </div>`;
   }
-  const isWide = () => window.matchMedia('(min-width: 900px) and (min-height: 520px)').matches;
   function setProfOpen(v) {
     profOpen = v;
     const pop = $app.querySelector('#profPop'), chip = $app.querySelector('#profChip');
@@ -3501,16 +3500,16 @@
     // mobitel: traka gore dobije pozadinu tek kad se izbornik pomakne
     const menu = $app.querySelector('.menu.home'), top = $app.querySelector('.home-top');
     if (menu && top) { const f = () => top.classList.toggle('stuck', menu.scrollTop > 4); menu.addEventListener('scroll', f, { passive: true }); f(); }
-    // PC: online prijatelji su već stalno s desne strane, gumb otvara sve prijatelje; mobitel: ladica s online prijateljima
+    // gumb otvara/zatvara popis online prijatelja (PC: ploča ispod gumba, mobitel: ladica s desne strane)
     const fb = $app.querySelector('#homeFriends');
-    if (fb) fb.onclick = () => { setProfOpen(false); if (isWide()) { modal = 'friends'; render(); } else { side.open = true; renderSideF(); } };
+    if (fb) fb.onclick = () => { setProfOpen(false); side.open = !side.open; renderSideF(); };
     // promijenjeno ime se odmah vidi i na gumbu
     const nameEl = $app.querySelector('#name'), nm = chip && chip.querySelector('.pc-n b');
     if (nameEl && nm) nameEl.addEventListener('input', () => { nm.textContent = nameEl.value.trim() || 'Igrač'; });
   }
   // klik izvan ili Esc zatvara podatke o igraču
   document.addEventListener('pointerdown', e => { if (profOpen && !e.target.closest('#profPop, #profChip')) setProfOpen(false); }, true);
-  document.addEventListener('keydown', e => { if (e.key === 'Escape' && profOpen) setProfOpen(false); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && profOpen) setProfOpen(false); if (e.key === 'Escape' && side.open && !modal) { side.open = false; renderSideF(); } });
   function bindAccountRow() {
     const a = $app.querySelector('#accBtn'); if (a) a.onclick = () => { profOpen = false; acc.err = ''; modal = 'account'; render(); };
     const st = $app.querySelector('#statsBtn'); if (st) st.onclick = () => { profOpen = false; modal = 'stats'; net && net.send({ type: 'account' }); render(); };

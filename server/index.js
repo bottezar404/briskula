@@ -1706,7 +1706,9 @@ function accountMessage(m, token, c, ws, ip) {
       if (m.rep && typeof m.rep === 'object' && typeof m.rep.d === 'string' && m.rep.d.length <= SKOK_REP_MAX) {
         const g = ms <= 30 * 60e3 ? SKOK.simulate(m.rep, Math.ceil(ms * 0.06) + 600) : null; // dulje od 30 min se ne provjerava (bez snimke)
         if (g && g.over && SKOK.score(g) === score && g.maxFloor === floor) rep = { v: m.rep.v, s: m.rep.s, h: m.rep.h, d: m.rep.d };
-      }
+        // da se u Render logu vidi zašto rekord nema ▶️ (snimka ne odgovara rezultatu)
+        else console.warn('skakavac: snimka odbijena', u.uname, 'rezultat', score, floor, 'snimka', g ? [SKOK.score(g), g.maxFloor, g.t, g.over] : 'neispravna', 'ms', ms, 'duljina', m.rep.d.length);
+      } else if (!m.rep) console.warn('skakavac: rezultat bez snimke (stara verzija igre?)', u.uname, score);
       const res = ACC.addSkok(u, score, floor, Math.max(0, combo), ms, rep);
       REP.game('skok', ms);
       const n = Math.min(Shop.EARN.skokMax, Math.floor(floor / Shop.EARN.skokPer));

@@ -17,7 +17,9 @@
  *   farmaTradeAns { from, tid, yes }     → farma obojici (razmjena ili odbijeno)
  *   farmaTradeCancel { tid }             → farma (ponuda povučena)
  *   farmaVb { k: 'trazi'|'gusari'|'osveta'|'susjed', id? } → farmaScout { id, name, kind, f (njegov otok), loot } (v2.40 izviđanje)
- *   farmaAttack                          → farmaBattle { res (krugovi bitke), coins, items, du } + farma; branitelju farma + note (i Telegram)
+ *   farmaBurza                           → farmaBurza { p, h, ev, next, now } (v2.47 burza, cijene iste za sve)
+ *   farmaBurzaTrade { k, n }             → farma (+ msg/err) + farmaBurza; n > 0 kupnja, n < 0 prodaja
+ *   farmaAttack { nuke? }                → farmaBattle { res (krugovi bitke), coins, items, du } + farma; branitelju farma + note (i Telegram)
  */
 'use strict';
 const F = require('../public/farma.js');
@@ -26,7 +28,7 @@ const F = require('../public/farma.js');
 const SCALE = +process.env.BRK_FARMA_SCALE || 1;
 const T0 = Date.now();
 const now = () => SCALE === 1 ? Date.now() : Math.round(T0 + (Date.now() - T0) * SCALE);
-const MSGS = new Set(['farmaOpen', 'farmaAct', 'farmaFriends', 'farmaVisit', 'farmaWater', 'farmaGift', 'farmaTop', 'farmaRaid', 'farmaFeed', 'farmaTrade', 'farmaTradeAns', 'farmaTradeCancel', 'farmaVb', 'farmaAttack']);
+const MSGS = new Set(['farmaOpen', 'farmaAct', 'farmaFriends', 'farmaVisit', 'farmaWater', 'farmaGift', 'farmaTop', 'farmaRaid', 'farmaFeed', 'farmaTrade', 'farmaTradeAns', 'farmaTradeCancel', 'farmaVb', 'farmaAttack', 'farmaBurza', 'farmaBurzaTrade']);
 
 function create({ store, ACC, send, toUser, userRow, newImgs, day, tg, pushAccount, isAdmin }) {
   const key = uid => 'farma:' + uid;
@@ -45,6 +47,19 @@ function create({ store, ACC, send, toUser, userRow, newImgs, day, tg, pushAccou
     return f;
   }
   const nameOf = u => u.name || u.uname;
+  // 📈 burza: jedno stanje za sve igrače (ključ bez 'farma:' da ga ne broje ljestvice), cijene se računaju unatrag kad netko pogleda
+  const BZ_KEY = 'stburza';
+  function burza() {
+    const t = now(), st = F.BURZA.step;
+    let B = store.get(BZ_KEY), ch = false;
+    if (!B || !B.p) { B = F.burzaNew(t); ch = true; }
+    let n = Math.floor((t - B.t) / st);
+    if (n > F.BURZA.hist) { B.t = t - F.BURZA.hist * st; n = F.BURZA.hist; } // dugo nitko nije gledao: dovoljno je zadnjih hist koraka
+    for (let i = 0; i < n; i++) { B.t += st; F.burzaStep(B); ch = true; }
+    if (ch) store.put(BZ_KEY, B);
+    return B;
+  }
+  const burzaMsg = () => { const B = burza(); return { type: 'farmaBurza', p: B.p, h: B.h, ev: B.ev, next: B.t + F.BURZA.step, now: now() }; };
   const friendsOk = (u, fid) => u.friends && u.friends[fid] === 'ok';
   // poruka s mojim imanjem (sve osim polja help/gift koja služe samo serveru)
   function view(uid, f, extra) {
@@ -178,6 +193,15 @@ function create({ store, ACC, send, toUser, userRow, newImgs, day, tg, pushAccou
         return true;
       }
       case 'farmaFriends': send(ws, friendsMsg(u)); return true;
+      case 'farmaBurza': send(ws, burzaMsg()); return true;
+      case 'farmaBurzaTrade': {
+        const me = mine(u.id), B = burza(), k = typeof m.k === 'string' ? m.k : '';
+        const r = F.burzaTrade(me, k, m.n, B.p[k]);
+        if (r.err) { err(r.err); return true; }
+        save(u.id, me);
+        send(ws, view(u.id, me, { msg: r.msg })); send(ws, burzaMsg());
+        return true;
+      }
       case 'farmaTop': send(ws, topMsg(c, u)); return true;
       case 'farmaVisit': {
         const fid = Math.floor(+m.id);
@@ -323,15 +347,15 @@ function create({ store, ACC, send, toUser, userRow, newImgs, day, tg, pushAccou
         }
         const fid = S.id, fu = ACC.user(fid), vic = fu ? theirs(fid) : null;
         if (!vic) { err('Toga igrača više nema.'); return true; }
-        const res = F.attack(vic, fid, nameOf(fu), me, u.id, nameOf(u), t, d, Math.random, S.kind === 'osveta');
+        const res = F.attack(vic, fid, nameOf(fu), me, u.id, nameOf(u), t, d, Math.random, S.kind === 'osveta', !!(m && m.nuke));
         if (res.err) { send(ws, view(u.id, me, { err: res.err })); return true; }
         save(fid, vic); save(u.id, me);
         const lv = levelReward(u, me, res.lvUp);
-        send(ws, { type: 'farmaBattle', name: nameOf(fu), id: fid, res: res.res, coins: res.coins, items: res.items, du: res.du, xp: res.xp });
+        send(ws, { type: 'farmaBattle', name: nameOf(fu), id: fid, nk: res.res.nk ? 1 : 0, res: res.res, coins: res.coins, items: res.items, du: res.du, xp: res.xp });
         toUser(u.id, view(u.id, me, lv ? { msg: lv } : null));
         const R = res.res, stars = '⭐'.repeat(R.z) || 'bez zvjezdica';
         const lootTxt = [res.coins ? res.coins + ' 🪙' : '', ...Object.keys(res.items).map(it => `${res.items[it]} ${F.ITEMS[it].e}`)].filter(Boolean).join(', ');
-        const note = R.z ? `⚔️ ${nameOf(u)} je napao/la tvoju tvrđavu na Školjiću: srušeno ${R.pct} % (${stars})${lootTxt ? `, oteto: ${lootTxt}` : ''}. Pogledaj izvještaj i osveti se!`
+        const note = R.z ? `${R.nk ? '☢️ ' + nameOf(u) + ' je ispalio/la NUKLEARKU i' : '⚔️ ' + nameOf(u) + ' je'} napao/la tvoju tvrđavu na Školjiću: srušeno ${R.pct} % (${stars})${lootTxt ? `, oteto: ${lootTxt}` : ''}. Pogledaj izvještaj i osveti se!`
           : `🛡 ${nameOf(u)} je napao/la tvoju tvrđavu, ali obrana je izdržala (${R.pct} %)! Nagrada za obranu: +${res.defPay} 🪙.`;
         push(fid, { note });
         if (tg && tg.can && tg.can(fu) && !tg.active(fid)) tg.send(fu, '🌾 <b>Stancija</b>: ' + note.replace(/[<>&]/g, ''));

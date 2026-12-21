@@ -389,6 +389,8 @@
     konjanik: { n: 'Konjanik', e: '🐎', vl: 3, sp: 4, atk: 48, hp: 210, c: 70, f: { kukuruz: 5, mrkva: 3 }, m: 4 },
     topnik: { n: 'Topnik', e: '💣', vl: 4, sp: 5, atk: 34, hp: 80, c: 120, f: { ulje: 1 }, m: 5, rng: 1, str: 3 },
     galija: { n: 'Galija', e: '⛵', vl: 5, sp: 12, atk: 120, hp: 750, c: 350, f: { vino: 2, kruh: 2 }, m: 12 },
+    // v2.47 (prijedlog #48, Ivan): raketni bacač, gađa izdaleka i dobro ruši zgrade, ali je skup i krhak
+    himars: { n: 'HIMARS', e: '🚀', vl: 5, sp: 15, atk: 120, hp: 240, c: 700, f: { ulje: 2, kruh: 3 }, m: 20, rng: 1, str: 3 },
   };
   // obrane (1 × 1, samo na Školjiću): max[l] = koliko ih smije biti uz tvrđavu razine l; trap = zamka (jednom opali, ne broji se u rušenje)
   // spl = šteta ide svim skupinama vojske; melee = gađa samo prednji red
@@ -415,7 +417,11 @@
     konjanik: { n: 'Konjušnica', e: '🐴', c: 3000 },
     topnik: { n: 'Ljevaonica topova', e: '🔩', c: 5000 },
     galija: { n: 'Brodogradilište', e: '⚓', c: 9000 },
+    himars: { n: 'Raketna baza', e: '🛰️', c: 15000 },
   };
+  // ☢️ nuklearka (v2.47, prijedlog #48): jednokratni udar prije bitke. Sve zgrade i posada ostanu na NUKE.left svoje snage.
+  // Skupa je, ima je najviše NUKE.max, a ista tvrđava ne može biti nuklearno pogođena češće od NUKE.cd
+  const NUKE = { n: 'Nuklearka', e: '☢️', vl: 5, c: 25000, f: { ulje: 6, vino: 6 }, max: 1, left: 0.4, cd: 24 * H };
   const vojQMax = vb => 4 + vb.l;
   const queueSpace = vb => (vb.q || []).reduce((a, j) => a + TROOPS[j.k].sp, 0) + Object.keys(vb.b || {}).reduce((a, k) => a + (vb.b[k].q || []).length * TROOPS[k].sp, 0);
   const armyCount = vb => Object.values(armyOf(vb)).reduce((a, b) => a + b, 0);
@@ -465,12 +471,12 @@
     return { hp: Math.round(hp), atk: Math.round(atk) };
   }
   // red napada: prvo posada, pa zidine, pa obrane, a tvrđava zadnja
-  const MELEE_ORDER = ['galija', 'konjanik', 'uskok', 'seljak', 'strijelac', 'topnik'];
+  const MELEE_ORDER = ['galija', 'konjanik', 'uskok', 'seljak', 'strijelac', 'topnik', 'himars'];
   /** bitka (čista funkcija): army = { vojnik: broj }, vb = braniteljeva baza → { st, rounds, pct, tv, z, sent, lost, back } */
-  function battle(army, vb, rnd) {
+  function battle(army, vb, rnd, nuke) {
     rnd = rnd || Math.random;
-    const st = vbStructs(vb), hp = st.map(s => s.hp), P = posada(vb);
-    let gh = P.hp;
+    const st = vbStructs(vb), hp = st.map(s => nuke && !s.trap ? s.hp * NUKE.left : s.hp), P = posada(vb);
+    let gh = nuke ? P.hp * NUKE.left : P.hp;
     const grp = MELEE_ORDER.filter(k => army[k] > 0).map(k => ({ k, n: army[k], cur: TROOPS[k].hp }));
     const sent = Object.fromEntries(grp.map(g => [g.k, g.n]));
     // zamke se ne broje, a zidine su samo prepreka: ruše se prve, ali se ne broje u postotak
@@ -550,18 +556,85 @@
     if (!osveta && vic.vb.sh > now) return 'Tvrđava je pod štitom 🛡. Pokušaj kasnije.';
     return null;
   }
+  // 📈 burza (v2.47, prijedlog #48): dionice izmišljenih tvrtki, cijene se mijenjaju uživo (na serveru, svakih BURZA.step)
+  // i iste su za sve igrače. Kupuješ i prodaješ novčićima, uz malu proviziju. Imanje drži f.bz = { dionica: { n (komada), c (plaćeno) } }
+  const BURZA = { lv: 10, fee: 0.015, step: 5 * MIN, hist: 72, max: 2000, rev: 0.04,
+    s: {
+      ulje: { n: 'Istarsko ulje d.d.', e: '🫒', b: 60, v: 0.025 },
+      vino: { n: 'Malvazija d.d.', e: '🍷', b: 90, v: 0.03 },
+      brod: { n: 'Brodogradilište Školjić', e: '⚓', b: 140, v: 0.04 },
+      prsut: { n: 'Pršut i sir d.d.', e: '🥓', b: 45, v: 0.02 },
+      bura: { n: 'Bura energija', e: '🌬️', b: 30, v: 0.06 },
+      tartuf: { n: 'Zlatni tartuf', e: '🍄', b: 220, v: 0.05 },
+    },
+    news: [
+      ['ulje', 1, 'Rekordna berba maslina'], ['ulje', -1, 'Mraz u maslinicima'],
+      ['vino', 1, 'Malvazija osvojila zlatnu medalju'], ['vino', -1, 'Kiša pokvarila berbu grožđa'],
+      ['brod', 1, 'Brodogradilište dobilo veliku narudžbu'], ['brod', -1, 'Štrajk u brodogradilištu'],
+      ['prsut', 1, 'Turisti ne mogu bez pršuta'], ['prsut', -1, 'Pršut se nije stigao osušiti'],
+      ['bura', 1, 'Puše jaka bura, vjetrenjače rade punom snagom'], ['bura', -1, 'Tjedan bez vjetra'],
+      ['tartuf', 1, 'Pronađen tartuf od kilograma'], ['tartuf', -1, 'Psi ne nalaze tartufe'],
+    ],
+  };
+  const bzRound = (k, p) => Math.max(1, Math.min(BURZA.s[k].b * 5, Math.round(p * 10) / 10));
+  /** novo stanje burze (čista funkcija): B = { t, p: { k: cijena }, h: { k: [cijene] }, ev }; korak po korak, rnd daje [0, 1) */
+  function burzaStep(B, rnd) {
+    rnd = rnd || Math.random;
+    const gauss = () => { let u = 0; while (!u) u = rnd(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * rnd()); };
+    let ev = null;
+    if (rnd() < 0.03) { const N = BURZA.news[Math.floor(rnd() * BURZA.news.length)]; ev = { k: N[0], d: N[1], t: N[2] }; }
+    for (const k in BURZA.s) {
+      const S = BURZA.s[k], p0 = B.p[k] || S.b;
+      let r = S.v * gauss() + BURZA.rev * Math.log(S.b / p0);
+      if (ev && ev.k === k) r += ev.d * (0.08 + 0.1 * rnd());
+      const p = bzRound(k, Math.max(S.b * 0.2, p0 * Math.exp(r)));
+      B.p[k] = p; const h = B.h[k] || (B.h[k] = []); h.push(p); if (h.length > BURZA.hist) h.splice(0, h.length - BURZA.hist);
+    }
+    if (ev) B.ev = Object.assign({ at: B.t }, ev);
+    return B;
+  }
+  const burzaNew = t => { const B = { t, p: {}, h: {}, ev: null }; for (const k in BURZA.s) { B.p[k] = BURZA.s[k].b; B.h[k] = [BURZA.s[k].b]; } return B; };
+  /** kupnja (n > 0) ili prodaja (n < 0) dionica po cijeni p; vraća { err } ili { ok, msg, c (novčići +/-) } */
+  function burzaTrade(f, k, n, p) {
+    const S = own(BURZA.s, k) ? BURZA.s[k] : null;
+    if (!S || !Number.isFinite(p) || p <= 0) return { err: 'Nepoznata dionica.' };
+    if ((f.lv || 0) < BURZA.lv) return { err: `Burza se otvara na razini ${BURZA.lv}.` };
+    n = Math.trunc(+n); if (!Number.isFinite(n) || !n || Math.abs(n) > BURZA.max) return { err: 'Neispravna količina.' };
+    const bz = f.bz || (f.bz = {}), H0 = bz[k] || { n: 0, c: 0 };
+    if (n > 0) {
+      if (H0.n + n > BURZA.max) return { err: `Najviše ${BURZA.max} dionica jedne tvrtke.` };
+      const cost = Math.ceil(n * p * (1 + BURZA.fee));
+      if (f.c < cost) return { err: 'Nemaš dovoljno novčića.' };
+      f.c -= cost; bz[k] = { n: H0.n + n, c: H0.c + cost };
+      return { ok: true, c: -cost, msg: `📈 Kupljeno ${n} × ${S.e} ${S.n} za ${cost} 🪙` };
+    }
+    const m = Math.min(-n, H0.n); if (!m) return { err: 'Nemaš tih dionica.' };
+    const got = Math.floor(m * p * (1 - BURZA.fee)), paid = Math.round(H0.c * m / H0.n);
+    f.c += got;
+    if (m === H0.n) delete bz[k]; else bz[k] = { n: H0.n - m, c: H0.c - paid };
+    const pl = got - paid;
+    return { ok: true, c: got, msg: `📉 Prodano ${m} × ${S.e} ${S.n} za ${got} 🪙 (${pl >= 0 ? 'zarada +' : 'gubitak '}${pl} 🪙)` };
+  }
+  /** zašto se sad ne može ispaliti nuklearka (null ako može) */
+  function nukeWhy(att, vic, now) {
+    if (!att.vb || !(att.vb.nk > 0)) return 'Nemaš nuklearku. Kupi je u tvrđavi.';
+    if (vic && vic.vb && vic.vb.nkt && now - vic.vb.nkt < NUKE.cd) return 'Ta tvrđava je nedavno već pogođena nuklearkom. Pokušaj sutra.';
+    return null;
+  }
   /** koliko se novčića može oteti (prije bitke, za izviđanje): sve iznad riznice × VB.loot, ograničeno razinom napadačeve tvrđave */
   const lootMax = (vic, att) => Math.min(TVR[vbLv(att)].maxLoot, Math.floor(Math.max(0, vic.c - TVR[vbLv(vic)].safe) * VB.loot));
   /** ugled: koliko napadač dobije (i branitelj izgubi) */
   const ugledDelta = (z, ua, ud) => z ? Math.max(4, Math.min(30, Math.round(6 + 5 * z + (ud - ua) / 25))) : -Math.max(3, Math.min(20, Math.round(6 + (ua - ud) / 30)));
   const vbRp = (vb, e) => { (vb.rp || (vb.rp = [])).unshift(e); if (vb.rp.length > VB.rpMax) vb.rp.length = VB.rpMax; };
   /** napad na igrača: bitka + plijen + izvještaji obojici. vraća { err } ili { ok, res, coins, items, du } */
-  function attack(vic, vid, vname, att, aid, aname, now, day, rnd, osveta) {
+  function attack(vic, vid, vname, att, aid, aname, now, day, rnd, osveta, nuke) {
     rnd = rnd || Math.random;
     vbTick(att, now); vbTick(vic, now);
     const why = vbCheck(vic, vid, att, aid, now, day, osveta); if (why) return { err: why };
     const A = att.vb, V = vic.vb, army = Object.assign({}, A.tr);
-    const res = battle(army, V, rnd), p = res.pct / 100;
+    if (nuke) { const nw = nukeWhy(att, vic, now); if (nw) return { err: nw }; A.nk--; V.nkt = now; }
+    const res = battle(army, V, rnd, nuke), p = res.pct / 100;
+    if (nuke) res.nk = 1;
     // plijen: novčići iznad riznice i dio najvrjednijih stvari iz spremišta (ide u darove 🎁)
     const coins = res.pct ? Math.min(vic.c, Math.round(lootMax(vic, att) * p)) : 0;
     const items = {};
@@ -581,8 +654,8 @@
     const defPay = res.z ? 0 : 40 * V.l;
     vic.c += defPay;
     const xp = 3 + 4 * res.z;
-    vbRp(A, { t: now, a: 1, id: vid, n: String(vname).slice(0, 40), z: res.z, pct: res.pct, c: coins, it: items, lost: res.lost, du });
-    vbRp(V, { t: now, a: 0, id: aid, n: String(aname).slice(0, 40), z: res.z, pct: res.pct, c: coins, it: items, du: -du, dp: defPay, rv: 0 });
+    vbRp(A, Object.assign({ t: now, a: 1, id: vid, n: String(vname).slice(0, 40), z: res.z, pct: res.pct, c: coins, it: items, lost: res.lost, du }, nuke ? { nk: 1 } : {}));
+    vbRp(V, Object.assign({ t: now, a: 0, id: aid, n: String(aname).slice(0, 40), z: res.z, pct: res.pct, c: coins, it: items, du: -du, dp: defPay, rv: 0 }, nuke ? { nk: 1 } : {}));
     if (osveta) { const r0 = (A.rp || []).find(r => !r.a && r.id === vid && !r.rv); if (r0) r0.rv = 1; }
     const lvUp = addXp(att, xp);
     return { ok: true, res, coins, items, du, xp, lvUp, defPay };
@@ -1174,6 +1247,16 @@
         if (f.c < V.c) return { err: 'Nemaš dovoljno novčića.' };
         f.c -= V.c; (vb.b || (vb.b = {}))[a.k] = { p: [a.x, a.y], q: [] }; xp += Math.max(2, Math.round(V.c / 150));
         return done(`${V.e} Izgrađeno: ${V.n}! Ovdje se obučavaju: ${T.e} ${T.n}.`);
+      }
+      case 'nuklearka': {
+        const vb = f.vb;
+        if (!vb) return { err: 'Prvo izgradi tvrđavu.' };
+        if (vb.l < NUKE.vl) return { err: `${NUKE.e} ${NUKE.n}: treba tvrđava razine ${NUKE.vl}.` };
+        if ((vb.nk || 0) >= NUKE.max) return { err: `Već imaš nuklearku (najviše ${NUKE.max}).` };
+        if (f.c < NUKE.c) return { err: 'Nemaš dovoljno novčića.' };
+        if (!has(f, NUKE.f)) return { err: 'Nedostaje: ' + fmtNeed(NUKE.f) };
+        f.c -= NUKE.c; take(f, NUKE.f); vb.nk = (vb.nk || 0) + 1; xp += 40;
+        return done(`${NUKE.e} Nuklearka je spremna u silosu! Ispali je u sljedećem napadu na igrača.`);
       }
       case 'vojnik': {
         const T = TROOPS[a.k], vb = f.vb;
@@ -1778,7 +1861,7 @@
     NAME, NAME_MAX, farmName, feedFor, WEATHER, weatherAt, setWeather: k => { fixedW = k || null; }, GUARD_REST, guardReady, RAIN, HAIL, hailTick, GROW_RATE, FERT, fertCost, lvCoins, LEVEL_DUK_OLD, DAILY, WILD, RARITY, HUNT, wildTick, wildTier, wildCoins, FISH, FISHING, baitOf, TRADE, tradeOffer, tradeAnswer, tradeCancel, tradeClean, tradeTxt, tradeWhy, RAIDS, RAID, raid, ORDER_SLOTS, ordersOf, SPECIAL, makeSpecial, raidCheck, repairCost, HOUSE, houseOf, houseUp, capOf, ITEMS, CROPS, TREES, ANIMALS, BUILDINGS, RECIPES, DECOS, DECO_MAX, LAND, SIZE, landCost, landLv, ISLE, isleCost, isleLv, MARKET, mkCap, mkSrc, mkSat, mkFullLeft, priceMul, sellValue, SLOW, SELO, RANKS, TAX, LAWS, selOf, housing, prosperity, popWant, rankOf, happy, taxRate, selTick, supplyMax, orderBonus, BUNAR, LUKA, baitMax, lands, inLand, onIsle, PLOT5, freePlots, objects, fits, freeSpot, migrate, QMAX, LV_MAX, START, MAX, CAP_STEP, WATER, HELP_DAY, HELP_PAY, GIFT_RCV, BOX_MAX, ORDERS, LEVEL_DUK, MIN, H,
     xpAt, levelOf, cropMs, wiltMs, readyAt, plotState, treeReady, penReady, plotsMax, treesMax, pensMax, plotCost, treeSlotCost, penCost, capCost,
     invCount, has, fmtNeed, producible, newFarm, tick, act, bldJobs, helpLeft, waterable, water, gift, publicView, addXp, unlocksAt,
-    VB, TVR, TROOPS, DEF, VOJARNE, vojQMax, vbClosed, vbClosedCount, defMul, defUpCost, TV_UPTIME, vbLv, onIsleRect, armySpace, queueSpace, armyCount, defCount, vbTick, vbDay, vbHits, vbStructs, posada, battle, vbCheck, lootMax, ugledDelta, attack, npcBase, npcCoins, attackNpc, vbPublic,
+    VB, TVR, TROOPS, DEF, VOJARNE, NUKE, nukeWhy, BURZA, burzaStep, burzaNew, burzaTrade, vojQMax, vbClosed, vbClosedCount, defMul, defUpCost, TV_UPTIME, vbLv, onIsleRect, armySpace, queueSpace, armyCount, defCount, vbTick, vbDay, vbHits, vbStructs, posada, battle, vbCheck, lootMax, ugledDelta, attack, npcBase, npcCoins, attackNpc, vbPublic,
     B_SPEED, B_UPTIME, SKL, ZID, UP, upMax, bLv, bSpeed, qMaxOf, bUpCost, builders, upsOf, upInfo, upTick, upName,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

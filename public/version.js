@@ -7,6 +7,7 @@
 // test/version.js provjerava da se broj slaže s package.json.
 (function () {
   const NOTES = [
+  { v: '2.47.0', d: '2026-12-21', t: 'Stancija: 🚀 HIMARS i ☢️ nuklearka za tvrđavu 5, te 📈 burza dionica s cijenama koje se mijenjaju uživo.' },
   { v: '2.46.0', d: '2026-12-21', t: 'Stancija: tražilica u izborniku sjemena, a štit tvrđave nakon napada traje 6 sati umjesto do 14.' },
   { v: '2.45.4', d: '2026-12-16', t: 'Sigurnosni popravak: server se više ne može srušiti neispravnom adresom.' },
   { v: '2.45.3', d: '2026-12-12', t: 'Stancija: obavijest „Gotovo” za završenu nadogradnju više ne iskače stalno iznova.' },

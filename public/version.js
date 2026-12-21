@@ -7,6 +7,7 @@
 // test/version.js provjerava da se broj slaže s package.json.
 (function () {
   const NOTES = [
+  { v: '2.49.3', d: '2026-12-21', t: 'Skakavac i Galeb: rezultat se više ne gubi ako se veza na mobitelu prekine usred duge igre.' },
   { v: '2.49.2', d: '2026-12-21', t: 'Skakavac: server bilježi zašto neki rekord nema snimku ▶️, da ih lakše popravimo.' },
   { v: '2.49.1', d: '2026-12-21', t: 'Stancija: tražilica 🔍 i u spremištu, pa brzo nađeš ono što želiš prodati.' },
   { v: '2.49.0', d: '2026-12-21', t: 'Skakavac: nova mjesečna ljestvica s pobjednikom prošlog mjeseca, a rekordne igre s ljestvice možeš pogledati kao snimku ▶️.' },

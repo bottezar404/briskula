@@ -844,9 +844,15 @@ function skokTopMsg(c) {
   return { type: 'skokTop', top, me: t.me ? row(t.me) : null, players: t.players, mtop, mme: mt.me ? row(mt.me) : null, mplayers: mt.players, month: ACC.monthKey(Date.now()), champ, guest: !me, imgs: newImgs(c, top.concat(mtop).map(x => x.av)) };
 }
 // snimka rekorda s ljestvice Skakavca (b = 'a' svih vremena, 'm' ovaj mjesec; rank = mjesto)
+// snimka može imati do 200 kB, pa je jedan igrač smije tražiti najviše jednom u sekundi (inače lako potroši promet servera)
+const REP_AT = new Map(), REP_GAP = 1000;
 function skokRepMsg(c, m) {
   const me = c && c.uid && ACC.user(c.uid), b = m && m.b === 'm' ? 'm' : 'a', rank = Math.floor(+(m && m.rank));
   if (!me || !(rank >= 1 && rank <= 10)) return null;
+  const now = Date.now();
+  if (now - (REP_AT.get(me.id) || 0) < REP_GAP) return { type: 'skokRep', err: 'Polako, pričekaj sekundu.' };
+  if (REP_AT.size > 20000) REP_AT.clear();
+  REP_AT.set(me.id, now);
   const x = ACC.skokTop(10, me, b).top[rank - 1], r = x && ACC.skokRep(x.u.id, b);
   if (!r) return { type: 'skokRep', err: 'Snimka te igre nije dostupna.' };
   return { type: 'skokRep', b, rank, name: x.u.name || x.u.uname, pts: r.pts, floor: r.floor, rep: { v: r.v, s: r.s, h: r.h, d: r.d } };
@@ -1712,7 +1718,7 @@ function accountMessage(m, token, c, ws, ip) {
       let rep = null;
       if (m.rep && typeof m.rep === 'object' && typeof m.rep.d === 'string' && m.rep.d.length <= SKOK_REP_MAX) {
         const g = ms <= 30 * 60e3 ? SKOK.simulate(m.rep, Math.ceil(ms * 0.06) + 600) : null; // dulje od 30 min se ne provjerava (bez snimke)
-        if (g && g.over && SKOK.score(g) === score && g.maxFloor === floor) rep = { v: m.rep.v, s: m.rep.s, h: m.rep.h, d: m.rep.d };
+        if (g && g.over && SKOK.score(g) === score && g.maxFloor === floor) rep = { v: m.rep.v, s: m.rep.s, h: m.rep.h, d: m.rep.d.slice(0, g.used) };
         // da se u Render logu vidi zašto rekord nema ▶️ (snimka ne odgovara rezultatu)
         else console.warn('skakavac: snimka odbijena', u.uname, 'rezultat', score, floor, 'snimka', g ? [SKOK.score(g), g.maxFloor, g.t, g.over] : 'neispravna', 'ms', ms, 'duljina', m.rep.d.length);
       } else if (!m.rep) console.warn('skakavac: rezultat bez snimke (stara verzija igre?)', u.uname, score);

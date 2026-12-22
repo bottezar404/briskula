@@ -875,14 +875,15 @@
     vic.c -= coins; att.c += coins;
     for (const it in items) { if (att.box.length < BOX_MAX + 5) att.box.push({ f: '⚔️ ' + vname, it, n: items[it] }); else put(att, it, items[it]); }
     const du = ugledDelta(res.z, A.u || 0, (V && V.u) || 0);
-    A.u = Math.max(0, (A.u || 0) + du); if (V) V.u = Math.max(0, (V.u || 0) - du);
+    const none = !Object.keys(res.sent).length; // nitko nije spušten: nema bitke, pa ni nagrade ni ugleda branitelju (dogovoreni prazni napadi)
+    A.u = Math.max(0, (A.u || 0) + du); if (V && !none) V.u = Math.max(0, (V.u || 0) - du);
     if (V && res.pct >= 40) V.sh = Math.max(V.sh || 0, now + VB.shield); // v2.46 (Ivan): 6 h umjesto 8–14 h
     // obrana se isplati: ako napad nije uspio, branitelj dobije nagradu
-    const defPay = res.z || !V ? 0 : 40 * V.l;
+    const defPay = res.z || !V || none ? 0 : 40 * V.l;
     vic.c += defPay;
-    const xp = 3 + 4 * res.z;
+    const xp = none ? 0 : 3 + 4 * res.z;
     vbRp(A, Object.assign({ t: now, a: 1, id: vid, n: String(vname).slice(0, 40), z: res.z, pct: res.pct, c: coins, it: items, lost: res.lost, du }, P.nk ? { nk: 1 } : {}));
-    if (V) vbRp(V, Object.assign({ t: now, a: 0, id: aid, n: String(aname).slice(0, 40), z: res.z, pct: res.pct, c: coins, it: items, du: -du, dp: defPay, rv: 0 }, P.nk ? { nk: 1 } : {}));
+    if (V) vbRp(V, Object.assign({ t: now, a: 0, id: aid, n: String(aname).slice(0, 40), z: res.z, pct: res.pct, c: coins, it: items, du: none ? 0 : -du, dp: defPay, rv: 0 }, P.nk ? { nk: 1 } : {}));
     if (P.osveta) { const r0 = (A.rp || []).find(r => !r.a && r.id === vid && !r.rv); if (r0) r0.rv = 1; }
     const lvUp = addXp(att, xp);
     return { ok: true, res, coins, items, du, xp, lvUp, defPay };
@@ -920,7 +921,7 @@
     const res = bkRun(P.snap, P.army, dep, end, false, P.n);
     const coins = npcCoins(P.snap.l, res.pct);
     att.c += coins; vbLose(att.vb, res.lost);
-    const xp = 2 + 3 * res.z;
+    const xp = Object.keys(res.sent).length ? 2 + 3 * res.z : 0;
     vbRp(att.vb, { t: now, a: 1, npc: 1, n: 'Gusarsko gnijezdo', z: res.z, pct: res.pct, c: coins, it: {}, lost: res.lost, du: 0 });
     return { ok: true, res, coins, items: {}, du: 0, xp, lvUp: addXp(att, xp) };
   }

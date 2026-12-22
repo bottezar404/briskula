@@ -24,6 +24,31 @@ const Shop = require('../public/shop.js');
   console.log('stancija i trgovina: naslijeđeni ključevi odbijeni ok');
 }
 
+{ // Stancija (provjera 22.12.2026.): ista vojska ne može u više bitaka odjednom (više kartica), a prazan napad ne nosi nagradu
+  const FS = require('../server/farma.js'), docs = new Map(), users = {}, out = [], I = F.ISLE;
+  for (let i = 1; i <= 3; i++) users[i] = { id: i, uname: 'u' + i, friends: { 1: 'ok', 2: 'ok', 3: 'ok' } };
+  const fm = FS.create({ store: { docs, get: k => docs.get(k), put: (k, v) => docs.set(k, v) }, ACC: { user: id => users[id], addDuk: () => 0 }, send: (ws, m) => out.push(m), toUser: () => {}, userRow: x => x, newImgs: () => ({}), day: () => 'd' });
+  const t = fm.now(), farm = i => docs.get('farma:' + i);
+  for (const i in users) {
+    const f = F.newFarm(t); f.c = 100000; f.lv = 20; f.xp = F.xpAt(20); F.migrate(f);
+    F.act(f, { type: 'isle' }, t); assert(F.act(f, { type: 'tvrdava', x: I.x + 3, y: I.y + 3 }, t).ok); f.vb.sh = 0; docs.set('farma:' + i, f);
+  }
+  farm(1).vb.l = 2; farm(1).vb.tr = { seljak: 6 };
+  const k1 = {}, k2 = {}, say = (c, m) => { fm.message(m, c, null, users[1]); return out[out.length - 1]; };
+  say(k1, { type: 'farmaVb', k: 'susjed', id: 2 }); say(k2, { type: 'farmaVb', k: 'susjed', id: 3 });
+  const go = say(k1, { type: 'farmaAttack' }); assert.strictEqual(go.type, 'farmaBattleGo');
+  say(k1, { type: 'farmaDeploy', d: F.bkAuto(Object.assign({}, go.vb, { tr: go.g }), { seljak: 4 }, go.n) });
+  farm(2).vb.o = []; k1.vbA.P.snap = F.npcBase(5, () => 0.4); // jaka obrana: svi spušteni padnu
+  const go2 = say(k2, { type: 'farmaAttack' });
+  assert(!k1.vbA, 'prva bitka je završena prije druge');
+  assert.strictEqual(go2.type, 'farmaBattleGo'); assert.deepStrictEqual(go2.army, { seljak: 2 }, 'u drugu bitku ide samo ono što je ostalo');
+  const c3 = farm(3).c, u3 = farm(3).vb.u, xp = farm(1).xp; // druga bitka: nitko nije spušten
+  say(k2, { type: 'farmaAttackEnd', T: F.BK.T });
+  assert.strictEqual(farm(3).c, c3, 'prazan napad: branitelj bez nagrade'); assert.strictEqual(farm(3).vb.u, u3, 'i bez ugleda'); assert.strictEqual(farm(1).xp, xp, 'napadač bez iskustva');
+  assert.deepStrictEqual(farm(1).vb.tr, { seljak: 2 });
+  console.log('Stancija: jedna bitka odjednom, prazan napad bez nagrade ok');
+}
+
 { // prijava istječe nakon 30 dana bez korištenja, a korištenje je produžuje
   const S = require('../server/store.js').open({ url: '', file: ':memory:' });
   const A = require('../server/accounts.js').create(S);

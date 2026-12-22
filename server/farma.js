@@ -180,10 +180,13 @@ function create({ store, ACC, send, toUser, userRow, newImgs, day, tg, pushAccou
 
   // ⚔️ v2.50 bitka uživo: preglednik javlja spuštanja vojnika, server na kraju ponovi bitku i podijeli plijen
   const DEP_LATE = 60, DEP_AHEAD = 20, DEP_MAX = 400; // tikovi (6 s kašnjenja mreže, 2 s unaprijed), najviše spuštanja
+  // sigurnost: jedan igrač = jedna bitka; inače bi s više kartica istom vojskom odjednom napao više tvrđava (uid → veza)
+  const inBattle = new Map();
   /** završi bitku veze c (kraj, odlazak ili nova bitka); T = do kojeg tika (bez T: do kraja vremena) */
   function finish(c, T) {
     const A = c.vbA; if (!A) return;
     c.vbA = null;
+    if (inBattle.get(A.uid) === c) inBattle.delete(A.uid);
     const u = ACC.user(A.uid); if (!u) return;
     const me = mine(A.uid), t = now();
     if (A.P.npc) {
@@ -207,7 +210,7 @@ function create({ store, ACC, send, toUser, userRow, newImgs, day, tg, pushAccou
     const R = res.res, stars = '⭐'.repeat(R.z) || 'bez zvjezdica';
     const lootTxt = [res.coins ? res.coins + ' 🪙' : '', ...Object.keys(res.items).map(it => `${res.items[it]} ${F.ITEMS[it].e}`)].filter(Boolean).join(', ');
     const note = R.z ? `${R.nk ? '☢️ ' + nameOf(u) + ' je ispalio/la NUKLEARKU i' : '⚔️ ' + nameOf(u) + ' je'} napao/la tvoju tvrđavu na Školjiću: srušeno ${R.pct} % (${stars})${lootTxt ? `, oteto: ${lootTxt}` : ''}. Pogledaj izvještaj i osveti se!`
-      : `🛡 ${nameOf(u)} je napao/la tvoju tvrđavu, ali obrana je izdržala (${R.pct} %)! Nagrada za obranu: +${res.defPay} 🪙.`;
+      : `🛡 ${nameOf(u)} je napao/la tvoju tvrđavu, ali obrana je izdržala (${R.pct} %)!${res.defPay ? ` Nagrada za obranu: +${res.defPay} 🪙.` : ''}`;
     push(fid, { note });
     if (tg && tg.can && tg.can(fu) && !tg.active(fid)) tg.send(fu, '🌾 <b>Stancija</b>: ' + note.replace(/[<>&]/g, ''));
   }
@@ -471,6 +474,7 @@ function create({ store, ACC, send, toUser, userRow, newImgs, day, tg, pushAccou
       }
       case 'farmaAttack': { // v2.50: početak bitke uživo
         if (c.vbA) finish(c); // stara bitka koja nije završena
+        if (inBattle.has(u.id)) finish(inBattle.get(u.id)); // bitka u drugoj kartici ili na drugom uređaju: prvo se odigra do kraja
         const S = c.vbS, me = mine(u.id), t = now(), d = day();
         if (!S || Date.now() - S.t > F.VB.scout) { c.vbS = null; err('Izviđanje je isteklo. Potraži protivnika ponovno.'); return true; }
         c.vbS = null;
@@ -487,6 +491,7 @@ function create({ store, ACC, send, toUser, userRow, newImgs, day, tg, pushAccou
         save(u.id, me);
         const P = st.P;
         c.vbA = { uid: u.id, id: fid, name, P, t0: Date.now(), dep: [], n: 0, ws };
+        inBattle.set(u.id, c);
         send(ws, { type: 'farmaBattleGo', name, id: fid, npc: S.npc ? 1 : 0, nk: P.nk ? 1 : 0, vb: F.vbPublic(P.snap), army: P.army, g: P.snap.tr || {}, n: P.n, T: F.BK.T, dt: F.BK.dt });
         toUser(u.id, view(u.id, me));
         return true;

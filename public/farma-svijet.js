@@ -619,6 +619,50 @@
       ctx.drawImage(emo('⚓'), lx - 8, ly - 24, 16, 16);
       for (const [ox, oy, c] of [[34, 14, '#a8743f'], [42, 8, '#c99a4f'], [38, 4, '#8a5a35']]) { ctx.fillStyle = c; ctx.fillRect(g.cx + ox - 5, g.cy + oy - 9, 10, 9); }
     }
+    // 🦓 v2.53: safari nastamba 3 × 3: ograda, tlo i životinje koje šeću; rijetke boje su obojene
+    const SAF_LOOK = { paun: ['#8fbf5a', 20], ljama: ['#b9b46a', 26], zebra: ['#c9b35f', 28], deva: ['#dcc182', 30], zirafa: ['#b7b45c', 38], slon: ['#c2a568', 38] };
+    const TINT = [null, 'rgba(235,90,160,.42)', 'rgba(255,255,255,.62)', 'rgba(255,196,20,.6)'], tinted = new Map();
+    function safEmo(e, v) {
+      if (!TINT[v]) return emo(e);
+      const key = e + v; let c = tinted.get(key);
+      if (!c) {
+        c = document.createElement('canvas'); c.width = c.height = 72; const x = c.getContext('2d');
+        x.drawImage(emo(e), 0, 0); x.globalCompositeOperation = 'source-atop'; x.fillStyle = TINT[v]; x.fillRect(0, 0, 72, 72); tinted.set(key, c);
+      }
+      return c;
+    }
+    function drawSafari(o, t) {
+      const Z = farm.sf && farm.sf.z[o.i], A = F.SAFARI[o.i], now = nowFn(); if (!Z || !A) return;
+      const [col, sz] = SAF_LOOK[o.i] || SAF_LOOK.zebra, [cx, cy] = iso(o.x + 1.5, o.y + 1.5), K = 2.8, fed = Z.g > now;
+      diamond(cx, cy, K, col);
+      const P = (u, v) => iso(o.x + u, o.y + v);
+      for (let i = 0; i < 7; i++) { const [x, y] = P(0.4 + hash(i, o.x) * 2.2, 0.4 + hash(i, o.y + 9) * 2.2); ctx.fillStyle = i % 2 ? 'rgba(90,120,50,.45)' : 'rgba(120,95,50,.3)'; ctx.beginPath(); ctx.ellipse(x, y, 6, 2.6, 0, 0, Math.PI * 2); ctx.fill(); }
+      const [wx, wy] = P(0.8, 2.2); ctx.fillStyle = '#8c8570'; ctx.beginPath(); ctx.ellipse(wx, wy, 15, 7, 0, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#5bb7d6'; ctx.beginPath(); ctx.ellipse(wx, wy, 12, 5.2, 0, 0, Math.PI * 2); ctx.fill();
+      const [fx, fy] = P(2.3, 0.8); ctx.fillStyle = '#7a5532'; ctx.fillRect(fx - 10, fy - 6, 20, 6); if (fed) { ctx.fillStyle = '#e8cf7a'; ctx.beginPath(); ctx.ellipse(fx, fy - 6, 9, 4, 0, 0, Math.PI * 2); ctx.fill(); }
+      const k = K, pts = [[cx, cy - HH * k], [cx + HW * k, cy], [cx, cy + HH * k], [cx - HW * k, cy]];
+      const side = i => { // jedna strana ograde
+        const [a, b] = pts[i], [c, d] = pts[(i + 1) % 4]; ctx.strokeStyle = '#8a6136'; ctx.lineWidth = 2.2;
+        for (const z of [6, 13]) { ctx.beginPath(); ctx.moveTo(a, b - z); ctx.lineTo(c, d - z); ctx.stroke(); }
+        ctx.fillStyle = '#6f4b27'; for (let q = 0; q <= 4; q++) ctx.fillRect(a + (c - a) * q / 4 - 1.6, b + (d - b) * q / 4 - 16, 3.2, 16);
+      };
+      side(3); side(0);
+      // životinje: svaka polako šeće između nasumičnih točaka
+      const kid = Z.b && now >= Z.b.e, all = Z.v.map((v, i) => [v, i, sz]); if (kid) all.push([Z.b.v || 0, 9, sz * 0.62]);
+      all.map(([v, i, s]) => {
+        const per = 9 + hash(i, 3) * 5, T = t / 1000 + i * 5.7, n = Math.floor(T / per), q = Math.min(1, (T / per - n) / 0.55), e = q * q * (3 - 2 * q);
+        const fr = z => { const h = Math.sin(z) * 43758.5453; return h - Math.floor(h); }, at = m => [0.5 + fr(m * 12.9898 + i * 78.233) * 2, 0.5 + fr(m * 39.346 + i * 11.135) * 2], a = at(n), b = at(n + 1);
+        const u = a[0] + (b[0] - a[0]) * e, w = a[1] + (b[1] - a[1]) * e, [x, y] = P(u, w);
+        return { v, s, x, y, right: b[0] - a[0] - (b[1] - a[1]) > 0, hop: q < 1 ? Math.abs(Math.sin(t / 170 + i)) * 2 : 0 };
+      }).sort((a, b) => a.y - b.y).forEach(a => {
+        ctx.fillStyle = 'rgba(0,0,0,.2)'; ctx.beginPath(); ctx.ellipse(a.x, a.y + 1, a.s * 0.36, a.s * 0.14, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.save(); ctx.translate(a.x, a.y - a.hop); if (a.right) ctx.scale(-1, 1); ctx.drawImage(safEmo(A.e, a.v), -a.s / 2, -a.s * 0.92, a.s, a.s); ctx.restore();
+        if (a.v === 3 && Math.sin(t / 300 + a.x) > 0) ctx.drawImage(emo('✨'), a.x + a.s * 0.2, a.y - a.s, 11, 11);
+      });
+      // posjetitelji uz ogradu, dok su životinje site
+      if (fed) for (let i = 0; i < Math.min(5, 1 + Z.v.length); i++) { const q = 0.15 + i * 0.17, [x, y] = P(3.02, 0.2 + q * 2.8); ctx.drawImage(emo(PEOPLE[(i + o.x) % PEOPLE.length]), x - 6.5, y - 13 - Math.abs(Math.sin(t / 400 + i * 2)) * 1.5, 13, 13); }
+      side(1); side(2);
+      if (!ro) { if (kid) bubble(cx, cy - 34, '🍼', t); else if (!fed) bubble(cx, cy - 34, '🥕', t); }
+    }
     // 📦 skladište (v2.32): kamena zgrada s velikim vratima i sanducima; raste s razinom
     function drawSkl(o, t) {
       const l = farm.skl || 0, u = (farm.ups || []).find(x => x.k === 's'), now = nowFn();
@@ -1324,6 +1368,7 @@
       else if (o.w === 'v') drawTvr(o, t);
       else if (o.w === 'r') drawArena(o, t);
       else if (o.w === 'u') drawPort(o, t);
+      else if (o.w === 'n') drawSafari(o, t);
       else if (o.w === 'o') drawDef(o, t);
       else if (o.w === 'k') drawVoj(o, t);
       else if (o.w === 'd') { drawDeco(o, t); const D = F.DECOS[o.k]; if (D && D.g && farm.gcd && farm.gcd[o.k] > nowFn()) { const [cx, cy] = iso(o.x + 0.5, o.y + 0.5); ctx.globalAlpha = 0.6 + 0.4 * Math.sin(t / 500); ctx.drawImage(emo('💤'), cx + 6, cy - 44, 14, 14); ctx.globalAlpha = 1; } }

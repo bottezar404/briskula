@@ -1992,3 +1992,9 @@ body[class*="tb-"] .prof-pop { background: var(--felt2); }
 .fm-arr .fm-pbar { display: block; margin: 4px 0 0; height: 6px; }
 .fm-arr .fm-pbar i { display: block; }
 .fm-arb { display: flex; gap: 5px; flex-wrap: wrap; justify-content: flex-end; }
+/* 🦓 safari park (v2.53): boje životinja */
+.fm-boja { display: inline-block; padding: 2px 9px; border-radius: 99px; font-size: 13px; font-weight: 600; background: #e3d3ac; color: #4a3820; }
+.fm-boja.b1 { background: #f3b4d3; }
+.fm-boja.b2 { background: #fff; box-shadow: 0 0 0 1px #cbbd97; }
+.fm-boja.b3 { background: #ffcf3f; }
+.fm-boja.no { background: none; box-shadow: inset 0 0 0 1px #cbbd97; color: #8a7a5c; font-weight: 400; }

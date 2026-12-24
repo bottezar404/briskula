@@ -34,7 +34,7 @@
     kukuruz: { n: 'Kukuruz', e: '🌽', p: 16 },
     paprika: { n: 'Paprika', e: '🫑', p: 21 },
     jagoda: { n: 'Jagode', e: '🍓', p: 19 },
-    rastika: { n: 'Raštika', e: '🥦', p: 22 }, // v2.37 (prijedlog #45): broskva
+    rastika: { n: 'Broskva', e: '🥦', p: 22 }, // v2.37 (prijedlog #45): raštika, od v2.51.4 se zove Broskva (ključ ostaje rastika jer je spremljen u imanjima)
     buca: { n: 'Buča', e: '🎃', p: 62 },
     lubenica: { n: 'Lubenica', e: '🍉', p: 100 },
     grozde: { n: 'Grožđe', e: '🍇', p: 12 },

@@ -236,7 +236,7 @@
       }
       left--; return cur;
     }
-    return { g, get bad() { return bad; }, next() { if (g.over) return false; const i = input(); if (!i) return false; step(g, i); return true; } };
+    return { g, get bad() { return bad; }, get pos() { return pos; }, next() { if (g.over) return false; const i = input(); if (!i) return false; step(g, i); return true; } };
   }
   /** odigra cijelu snimku bez crtanja (server provjerava rezultat); null = neispravna ili preduga */
   function simulate(rep, maxFrames) {
@@ -244,7 +244,9 @@
     const R = replayer(rep);
     let n = 0;
     while (R.next()) if (++n > maxFrames) return null;
-    return R.bad ? null : R.g;
+    if (R.bad) return null;
+    R.g.used = R.pos; // dokle je zapis stvarno odigran (server ne sprema ništa iza kraja igre)
+    return R.g;
   }
 
   const Engine = { REPV, qInp, cInp, recorder, replayer, simulate, setView, dsin, itemX, SPRING_V, W, WALL, FH, PW, PH, COMBO_T, START_FLOOR, LEVEL_T, MAX_LEVEL, ZONES, zoneOf, speedOf, newGame, step, plat, score };

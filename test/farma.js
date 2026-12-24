@@ -870,6 +870,15 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   K(2, { k: 'pay', id: 2, c: 100 }); assert(/vođa/.test(last().msg), 'samo vođa dijeli');
   K(1, { k: 'pay', id: 2, c: 1000 }); assert(/Neispravan/.test(last().msg), 'ne više od blagajne');
   K(1, { k: 'pay', id: 2, c: 200 }); assert(docs.get('stklan:' + cr.my.id).kasa === 100, 'vođa dijeli');
+  { // v2.51.3: iz blagajne najviše KLAN.payDay na dan po igraču, i nakon izlaska iz klana
+    const id = cr.my.id, max = F.KLAN.payDay, got = () => docs.get('farma:2').c, c0 = got();
+    docs.get('stklan:' + id).kasa = 3 * max;
+    K(1, { k: 'pay', id: 2, c: max }); assert(/još najviše/.test(last().msg) && got() === c0, 'preko dnevnog limita');
+    K(1, { k: 'pay', id: 2, c: max - 200 }); assert.strictEqual(got(), c0 + max - 200, 'do limita');
+    K(2, { k: 'leave' }); K(2, { k: 'join', id });
+    K(1, { k: 'pay', id: 2, c: 1 }); assert(/već dobio/.test(last().msg) && got() === c0 + max - 200, 'izlazak iz klana ne vraća limit');
+    docs.get('farma:2').kp.d = 'jučer'; K(1, { k: 'pay', id: 2, c: 1 }); assert.strictEqual(got(), c0 + max - 199, 'novi dan');
+    docs.get('stklan:' + id).kasa = 100; }
   K(2, { k: 'kick', id: 1 }); assert(/vođa/.test(last().msg));
   K(1, { k: 'kick', id: 2 }); assert(!docs.get('farma:2').kl && docs.get('stklan:' + cr.my.id).m.length === 1, 'izbacivanje');
   K(2, { k: 'join', id: cr.my.id }); K(1, { k: 'leave' });

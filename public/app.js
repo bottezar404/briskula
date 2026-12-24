@@ -494,7 +494,7 @@
         else if (m.type === 'zmijaTop') { if (m.imgs) Object.assign(imgCache, m.imgs); zmTop = m; zmTopAt = Date.now(); zmTopPaint(); }
         else if (m.type === 'zmijaSaved') { zmTopAt = 0; if (m.rec) toast('🏆 Novi rekord u Zmiji je spremljen na račun!'); }
         else if (m.type === 'skokRep') { if (m.err) { toast(m.err); skTopPaint(); } else startSkokReplay(m); }
-        else if (m.type === 'skokSaved') { skTopAt = 0; if (m.rec) toast('🏆 Novi rekord u Skakavcu je spremljen na račun!'); }
+        else if (m.type === 'skokSaved') { skTopAt = 0; if (m.rec) toast('🏆 Novi rekord u Skakavcu je spremljen na račun!'); else if (m.norep) toast('Rezultat nije ušao na ljestvicu jer nema ispravne snimke igre. Osvježi stranicu i pokušaj ponovno.'); }
         else if (m.type === 'kvTop') { if (m.imgs) Object.assign(imgCache, m.imgs); kvTop = m; kvTopPaint(); }
         else if (m.type === 'poke') onPoke(m);
         else if (m.type === 'poked') toast('👉 ' + m.name + ' je bocnut/a!');
@@ -2788,7 +2788,7 @@
       const top = b === 'm' ? t.mtop || [] : t.top, me = b === 'm' ? t.mme : t.me;
       body = t.champ ? `<p class="sk-champ">👑 Pobjednik mjeseca (${esc(mjesec(t.champ.k))}): <b>${esc(t.champ.name || 'skriveno')}</b>${t.champ.me ? ' (ti!)' : ''} · ${t.champ.pts} bodova</p>` : '';
       body += top.length ? `<ol class="kv-board">${top.map(row).join('')}${me && me.rank > top.length ? `<li class="gap">…</li>${row(me)}` : ''}</ol>` : `<p class="muted">${b === 'm' ? 'Ovaj mjesec još nitko nema rezultat. Budi prvi/a!' : 'Još nitko nema rezultat. Budi prvi/a!'}</p>`;
-      body += `<p class="muted kv-tnote">${t.guest ? 'Imena na ljestvici vide samo prijavljeni. Prijavi se da ti se rekord pamti i da uđeš na ljestvicu.' : `${b === 'm' ? 'Mjesečna ljestvica kreće ispočetka 1. u mjesecu. ' : ''}▶️ pokreće snimku rekordne igre. Za svakih ${SH.EARN.skokPer} katova dobiješ 1 ${SH.cur(1)} (najviše ${SH.EARN.skokMax} po igri).`}</p>`;
+      body += `<p class="muted kv-tnote">${t.guest ? 'Imena na ljestvici vide samo prijavljeni. Prijavi se da ti se rekord pamti i da uđeš na ljestvicu.' : `${b === 'm' ? 'Mjesečna ljestvica kreće ispočetka 1. u mjesecu. ' : ''}▶️ pokreće snimku rekordne igre. Na ljestvicu ulaze samo rezultati s ispravnom snimkom. Za svakih ${SH.EARN.skokPer} katova dobiješ 1 ${SH.cur(1)} (najviše ${SH.EARN.skokMax} po igri).`}</p>`;
     }
     const tab = (k, n) => `<button class="small ${b === k ? '' : 'ghost'}" data-skb="${k}">${n}</button>`;
     return `<div class="kv-th">🏆 Ljestvica rekorda</div><div class="sk-tabs">${tab('m', '📅 ' + (t && t.month ? mjesec(t.month)[0].toUpperCase() + mjesec(t.month).slice(1) : 'Ovaj mjesec'))}${tab('a', '🏆 Svih vremena')}</div>${body}`;

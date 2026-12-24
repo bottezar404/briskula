@@ -104,6 +104,7 @@
     // građa i roba koju dovoze brodovi (ključ m_): ne kradu je susjedi, ne traži se u narudžbama
     m_mramor: { n: 'Mramor', e: '⚪', p: 150 },
     m_svila: { n: 'Svila', e: '🧣', p: 180 },
+    m_kamen: { n: 'Kamen', e: '🪨', p: 45 },
     m_zacini: { n: 'Začini', e: '🧂', p: 200 },
     // ribe s pecanja (v2.25): prodaju se u spremištu, ne traže se u narudžbama
     r_srdela: { n: 'Srdela', e: '🐟', p: 9, r: 0 }, r_rak: { n: 'Rak', e: '🦀', p: 11, r: 0 }, r_skoljka: { n: 'Dagnje', e: '🐚', p: 8, r: 0 },
@@ -332,7 +333,7 @@
   }
   /** koliko još hrane stane u seoske zalihe (u "obrocima"; 1 obrok = 1 🪙 vrijednosti) */
   const supplyMax = f => Math.max(200, Math.ceil(selOf(f).n * SELO.eat * SELO.sMax));
-  const orderBonus = f => 1 + 0.04 * rankOf(selOf(f).n) + (law(f, 'sajam') ? 0.15 : 0) + (arHas(f, 1) ? 0.05 : 0) + (arHas(f, 6) ? 0.05 : 0) + (arHas(f, 10) ? 0.1 : 0);
+  const orderBonus = f => 1 + 0.04 * rankOf(selOf(f).n) + (law(f, 'sajam') ? 0.15 : 0) + (arHas(f, 1) ? 0.05 : 0) + (arHas(f, 6) ? 0.05 : 0) + (arHas(f, 10) ? 0.1 : 0) + (artFull(f, 'novci') ? 0.04 : 0);
   // ---------- nepodopštine: napad na susjedovo imanje za novčiće ----------
   // kill = koliko usjeva uništi; bld = pokvari radionicu (treba je popraviti); zaštita (ukras g) ih otjera s GUARD šansom
   // v2.35 (Ivan: "preslabo, ništa se ne događa"): puno jače, i napadač dobije plijen (u darove 🎁)
@@ -440,7 +441,7 @@
   ];
   const arLv = l => 30 + l; // razina igrača za fazu l
   const arHas = (f, l) => !!(f.ar && f.ar.l >= l);
-  const arLuck = f => (arHas(f, 2) ? 0.02 : 0) + (arHas(f, 7) ? 0.03 : 0);
+  const arLuck = f => (arHas(f, 2) ? 0.02 : 0) + (arHas(f, 7) ? 0.03 : 0) + (artFull(f, 'mozaik') ? 0.03 : 0);
   /** faza koja je na redu (ili null kad je Arena gotova) */
   const arNext = f => f.ar && f.ar.l < ARENA.length - 1 ? ARENA[f.ar.l + 1] : null;
   // priredbe: al = od koje faze, h = trajanje, c = zarada, pop = dodatno po stanovniku, v = novčići gostu, vx = iskustvo gostu, xp = domaćinu
@@ -460,7 +461,7 @@
     dubrovnik: { n: 'Dubrovnik', e: '🏰', lv: 34, h: 9, k: 1.3, m: { m_zacini: { per: 1800, max: 5 }, m_mramor: { per: 1600, max: 6 } } },
   };
   const BROD = { hold: 20, min: 1000, ask: 1.4, askN: 3, askT: 12 * H, buy: [{ lv: 31, c: 0 }, { lv: 33, c: 45000 }, { lv: 36, c: 90000 }] };
-  const brodHold = f => BROD.hold + (arHas(f, 4) ? 5 : 0);
+  const brodHold = f => BROD.hold + (arHas(f, 4) ? 5 : 0) + (artFull(f, 'keramika') ? 5 : 0);
   const brodMs = (f, to) => Math.round(PORTS[to].h * H * (arHas(f, 9) ? 0.85 : 1));
   /** što se u luci sada posebno traži (plaća 40 % više); mijenja se svakih 12 h i isto je za sve igrače */
   function portAsk(to, now) {
@@ -505,7 +506,7 @@
   const SF = { max: 6, feed: 12, sell: 30, alb: 0.01, pop: 600, popMax: 0.5, par: 0.25 };
   // Stanje: f.sf = { t (dokad su ulaznice obračunate), c (blagajna), al: { vrsta: bitovi boja }, z: { vrsta: { p: [x, y], v: [boje], g (sita do), b: { e, v } } } }
   const sfAlbum = f => Object.values((f.sf && f.sf.al) || {}).reduce((a, m) => a + BOJE.filter((_, i) => m >> i & 1).length, 0);
-  const sfMul = f => (1 + SF.alb * sfAlbum(f)) * (1 + Math.min(SF.popMax, selOf(f).n / SF.pop));
+  const sfMul = f => (1 + SF.alb * sfAlbum(f) + (artFull(f, 'dino') ? 0.2 : 0)) * (1 + Math.min(SF.popMax, selOf(f).n / SF.pop));
   const sfRate = (f, k) => { const Z = f.sf && f.sf.z[k]; return Z ? SAFARI[k].a * Z.v.reduce((a, v) => a + BOJE[v].k, 0) * sfMul(f) : 0; }; // ulaznice na sat dok je nastamba sita
   const sfBuy = (k, n) => Math.round(SAFARI[k].c * 0.15 * n); // sljedeća životinja, kad ih je već n
   const sfFood = (k, n) => { const o = {}; for (const it in SAFARI[k].f) o[it] = SAFARI[k].f[it] * n; return o; };
@@ -531,6 +532,61 @@
   }
   /** upiši boju u album; vraća nagradu ako je nova */
   function sfNew(f, k, v) { const m = f.sf.al[k] || 0; if (m >> v & 1) return 0; f.sf.al[k] = m | 1 << v; const c = SAFARI[k].a * BOJE[v].r; f.c += c; return c; }
+  // ---------- ⛏️ v2.54 (Ivan): kamenolom, iskopine i muzej na Brijunu ----------
+  const BRG = { // gradilišta 3 × 3, po jedno od svakog; w = oznaka na karti
+    kam: { n: 'Kamenolom', e: '⛏️', w: 'q', lv: 32, c: 40000, need: {} },
+    isk: { n: 'Iskopine', e: '🏺', w: 'j', lv: 33, c: 50000, need: {} },
+    muz: { n: 'Muzej', e: '🖼️', w: 'm', lv: 34, c: 80000, need: { m_kamen: 20 } },
+  };
+  const brgOf = w => Object.keys(BRG).find(k => BRG[k].w === w);
+  // Kamenolom: f.kam = { p, l, j: { k, e, y, m } }; smjena traži hranu za radnike i donosi kamen (viša razina više, a duga smjena i mramor)
+  const SMJENE = { kratka: { n: 'Kratka smjena', h: 2, need: { kruh: 3 }, y: 4, m: 0 }, dnevna: { n: 'Dnevna smjena', h: 6, need: { kruh: 5, sir: 2 }, y: 10, m: 0 }, duga: { n: 'Duga smjena', h: 12, need: { manestra: 1, vino: 3 }, y: 18, m: 1 } };
+  const KAM = { max: 5, up: 0.25 };
+  const kamUp = l => l < KAM.max ? { c: 30000 * l, need: { m_kamen: 15 * l } } : null;
+  const kamY = (f, k) => { const S = SMJENE[k], l = f.kam.l; return { y: Math.round(S.y * (1 + KAM.up * (l - 1))), m: S.m ? 1 + Math.floor((l - 1) / 2) : 0 }; };
+  // Predmeti: w = učestalost u zbirci, v = cijena duplikata, a = zarada muzeja na sat; množi se s k zbirke. s = koliko polja zauzima pod zemljom
+  const ZB = {
+    novci: { n: 'Rimski novac', e: '🪙', lv: 33, k: 1, s: [[0, 0]], b: 'narudžbe plaćaju 4 % više' },
+    keramika: { n: 'Keramika', e: '🏺', lv: 33, k: 1.3, s: [[0, 0], [0, 1]], b: 'svaki brod prima 5 komada više' },
+    mozaik: { n: 'Mozaici', e: '🔷', lv: 35, k: 1.8, s: [[0, 0], [1, 0], [0, 1], [1, 1]], b: 'sreća +3 %' },
+    dino: { n: 'Dinosauri', e: '🦖', lv: 37, k: 2.2, s: [[0, 0], [1, 0], [2, 0]], b: 'ulaznice safari parka 20 % više' },
+  };
+  const ZW = [40, 28, 18, 10, 4], ZV = [150, 300, 700, 1800, 6000], ZA = [8, 12, 20, 35, 80];
+  const ART = {};
+  [['novci', [['Brončani as', '🟤'], ['Mjedeni sestercij', '🟠'], ['Srebrni denar', '⚪'], ['Zlatni aureus', '🟡'], ['Carski medaljon', '🏅']]],
+    ['keramika', [['Zdjelica', '🥣'], ['Uljanica', '🪔'], ['Vrč za ulje', '🍶'], ['Vinska amfora', '🏺'], ['Careva urna', '⚱️']]],
+    ['mozaik', [['Mozaik s valovima', '🌀'], ['Mozaik s ribom', '🐟'], ['Mozaik s dupinom', '🐬'], ['Mozaik s paunom', '🦚'], ['Mozaik boga Sunca', '🌞']]],
+    ['dino', [['Otisak stopala', '🐾'], ['Okamenjeno jaje', '🥚'], ['Kost', '🦴'], ['Zub', '🦷'], ['Cijeli kostur', '🦕']]]]
+    .forEach(([z, L]) => L.forEach(([n, e], i) => { ART[z + i] = { n, e, z, i, v: Math.round(ZV[i] * ZB[z].k), a: ZA[i] * ZB[z].k }; }));
+  // f.art = { predmet: komada }
+  const artFull = (f, z) => !!f.art && ZW.every((_, i) => f.art[z + i] > 0);
+  const artN = f => Object.keys(f.art || {}).filter(k => f.art[k] > 0).length;
+  const artDup = f => Object.keys(f.art || {}).reduce((a, k) => a + Math.max(0, f.art[k] - 1) * ART[k].v, 0);
+  // Iskopine: f.isk = { p, n (redni broj nalazišta), s, t (lopatice i kad su zadnji put dodane), g: 25 polja (null = neiskopano), h: { a: [{ k, c: [polja] }], x: { polje: 'c' | 'k' } } }
+  // h je skriveni raspored: server ga NIKAD ne šalje pregledniku (server/farma.js view)
+  const ISK = { side: 5, max: 12, every: 30 * MIN, arts: 3, skip: { m_kamen: 5 }, tool: { m_kamen: 8 }, toolN: 3 };
+  function iskNew(f, rnd) {
+    const S = f.isk, N = ISK.side, used = {}, a = [], zs = Object.keys(ZB).filter(z => f.lv >= ZB[z].lv);
+    for (let tries = 0; a.length < ISK.arts && tries < 300; tries++) {
+      const z = zs[Math.floor(rnd() * zs.length) % zs.length], turn = rnd() < 0.5, sh = ZB[z].s.map(([x, y]) => turn ? [y, x] : [x, y]);
+      const ox = Math.floor(rnd() * N), oy = Math.floor(rnd() * N), c = sh.map(([x, y]) => ox + x < N && oy + y < N ? (oy + y) * N + ox + x : -1);
+      if (c.some(q => q < 0 || used[q])) continue;
+      let q = rnd() * 100, i = 0; while (i < 4 && q >= ZW[i]) q -= ZW[i++];
+      c.forEach(p => { used[p] = 1; }); a.push({ k: z + i, c });
+    }
+    const x = {}; for (let p = 0; p < N * N; p++) if (!used[p]) { const q = rnd(); if (q < 0.12) x[p] = 'c'; else if (q < 0.22) x[p] = 'k'; }
+    S.n = (S.n || 0) + 1; S.g = Array(N * N).fill(null); S.h = { a, x };
+  }
+  /** lopatice se vraćaju same: { n, next } */
+  function iskLop(f, now) { const S = f.isk, k = Math.max(0, Math.floor((now - S.t) / ISK.every)), n = Math.min(ISK.max, S.s + k); return { n, next: n < ISK.max ? S.t + (k + 1) * ISK.every : 0 }; }
+  function iskSet(f, now) { const S = f.isk, L = iskLop(f, now); S.t = L.next ? L.next - ISK.every : now; S.s = L.n; }
+  // Muzej: f.muz = { p, l, t (dokad je zarada obračunata), c }; sam izlaže najvrjednije predmete koji stanu
+  const MUZ = [null, { cap: 7 }, { cap: 13, c: 120000, need: { m_kamen: 60, m_mramor: 10 } }, { cap: 20, c: 220000, need: { m_kamen: 140, m_mramor: 20, m_svila: 6 } }];
+  const MUZ_H = 24; // zarada se skuplja najviše jedan dan
+  const muzShow = f => Object.keys(f.art || {}).filter(k => f.art[k] > 0).sort((a, b) => ART[b].a - ART[a].a).slice(0, f.muz ? MUZ[f.muz.l].cap : 0);
+  const muzRate = f => muzShow(f).reduce((a, k) => a + ART[k].a, 0);
+  const muzCash = (f, now) => f.muz ? Math.min(muzRate(f) * MUZ_H, f.muz.c + muzRate(f) * Math.max(0, now - f.muz.t) / H) : 0;
+  function muzTick(f, now) { if (f.muz && now > f.muz.t) { f.muz.c = Math.max(f.muz.c, muzCash(f, now)); f.muz.t = now; } }
   const onBrijunRect = (x, y, w, h) => onBrijun(x, y) && onBrijun(x + w - 1, y + h - 1);
   /** kupljena zemlja: [[x, y, stranica]] (glavni otok pa Školjić pa Brijun) */
   const lands = f => [[0, 0, f.land]].concat(f.i2 ? [[ISLE.x, ISLE.y, f.i2]] : [], f.i3 ? [[BRIJUN.x, BRIJUN.y, f.i3]] : []);
@@ -1354,7 +1410,7 @@
   }
 
   // ---------- karta ----------
-  const SIZE = { p: [1, 1], t: [1, 1], a: [1, 1], d: [1, 1], b: [2, 2], h: [2, 2], s: [2, 2], v: [2, 2], o: [1, 1], k: [2, 2], n: [3, 3] };
+  const SIZE = { p: [1, 1], t: [1, 1], a: [1, 1], d: [1, 1], b: [2, 2], h: [2, 2], s: [2, 2], v: [2, 2], o: [1, 1], k: [2, 2], n: [3, 3], q: [3, 3], j: [3, 3], m: [3, 3] };
   // svi zauzeti komadi: [{ w (vrsta), i, x, y, sw, sh }]
   function objects(f) {
     const P = f.pos, out = [];
@@ -1368,6 +1424,7 @@
     if (f.vb && f.vb.p) { out.push({ w: 'v', i: 0, x: f.vb.p[0], y: f.vb.p[1], sw: 2, sh: 2 }); (f.vb.o || []).forEach((q, i) => out.push({ w: 'o', i, k: q[0], x: q[1], y: q[2], sw: 1, sh: 1 })); for (const k in f.vb.b || {}) out.push({ w: 'k', i: k, x: f.vb.b[k].p[0], y: f.vb.b[k].p[1], sw: 2, sh: 2 }); } // v2.40 tvrđava i obrane
     if (f.i3) { out.push({ w: 'r', i: 0, x: ARENA_AT[0], y: ARENA_AT[1], sw: 4, sh: 4 }); out.push({ w: 'u', i: 0, x: PORT_AT[0], y: PORT_AT[1], sw: 2, sh: 2 }); } // v2.52 Arena i luka na Brijunu
     if (f.sf) for (const k in f.sf.z) out.push({ w: 'n', i: k, x: f.sf.z[k].p[0], y: f.sf.z[k].p[1], sw: 3, sh: 3 }); // v2.53 safari
+    for (const k in BRG) if (f[k]) out.push({ w: BRG[k].w, i: 0, x: f[k].p[0], y: f[k].p[1], sw: 3, sh: 3 }); // v2.54 kamenolom, iskopine, muzej
     return out;
   }
   // je li pravokutnik slobodan (ign = komad koji se premješta)
@@ -1454,7 +1511,7 @@
     specialTick(f, now, rnd);
     hailTick(f, now, rnd);
     upTick(f, now);
-    arTick(f, now); sfTick(f, now, rnd);
+    arTick(f, now); sfTick(f, now, rnd); muzTick(f, now);
     selTick(f, now);
     vbTick(f, now);
   }
@@ -1489,7 +1546,7 @@
   function act(f, a, now, rnd) {
     rnd = rnd || Math.random;
     const L = f.lv;
-    sfTick(f, now, rnd); // ulaznice se obračunaju prije nego što se u parku nešto promijeni
+    sfTick(f, now, rnd); muzTick(f, now); // zarada parka i muzeja obračuna se prije nego što se nešto promijeni
     const idxs = v => (Array.isArray(v) ? v : [v]).map(x => Math.floor(+x)).filter((x, i, arr) => Number.isInteger(x) && arr.indexOf(x) === i);
     let xp = 0, lucky = 0, found = 0;
     // 🍀 sreća: ponekad dupli urod i vrećica novčića (veća kuća = više sreće)
@@ -1571,12 +1628,13 @@
         if (!sz) return { err: 'Krivo.' };
         const i = w === 'b' || w === 'k' || w === 'n' ? String(a.i) : Math.floor(+a.i);
         if ((w === 'b' && !own(f.pos.b, i)) || (w === 'k' && !(f.vb && own(f.vb.b, i))) || (w === 'n' && !(f.sf && own(f.sf.z, i)))) return { err: 'Toga više nema.' };
-        const cur = w === 'n' ? f.sf.z[i].p : w === 'h' ? f.pos.h : w === 's' ? f.pos.s : w === 'b' ? f.pos.b[i] : w === 'd' ? f.pos.d[i] : w === 'v' ? f.vb && f.vb.p : w === 'o' ? f.vb && f.vb.o && f.vb.o[i] : w === 'k' ? f.vb && f.vb.b && f.vb.b[a.i] && f.vb.b[a.i].p : f.pos[w][i];
+        const G = brgOf(w), cur = G ? f[G] && f[G].p : w === 'n' ? f.sf.z[i].p : w === 'h' ? f.pos.h : w === 's' ? f.pos.s : w === 'b' ? f.pos.b[i] : w === 'd' ? f.pos.d[i] : w === 'v' ? f.vb && f.vb.p : w === 'o' ? f.vb && f.vb.o && f.vb.o[i] : w === 'k' ? f.vb && f.vb.b && f.vb.b[a.i] && f.vb.b[a.i].p : f.pos[w][i];
         if (!cur) return { err: 'Toga više nema.' };
-        if (!fits(f, a.x, a.y, sz[0], sz[1], { w, i: w === 'h' || w === 's' || w === 'v' ? 0 : i })) return { err: 'Tu nema mjesta.' };
+        if (!fits(f, a.x, a.y, sz[0], sz[1], { w, i: G || w === 'h' || w === 's' || w === 'v' ? 0 : i })) return { err: 'Tu nema mjesta.' };
         if ((w === 'v' || w === 'o' || w === 'k') && !onIsleRect(a.x, a.y, sz[0], sz[1])) return { err: 'Vojne zgrade stoje samo na Školjiću.' };
-        if (w === 'n' && !onBrijunRect(a.x, a.y, 3, 3)) return { err: 'Safari park je samo na Brijunu.' };
-        if (w === 'n') f.sf.z[i].p = [a.x, a.y];
+        if ((G || w === 'n') && !onBrijunRect(a.x, a.y, 3, 3)) return { err: 'To može stajati samo na Brijunu.' };
+        if (G) f[G].p = [a.x, a.y];
+        else if (w === 'n') f.sf.z[i].p = [a.x, a.y];
         else if (w === 'h') f.pos.h = [a.x, a.y];
         else if (w === 'v') f.vb.p = [a.x, a.y];
         else if (w === 'k') f.vb.b[i].p = [a.x, a.y];
@@ -1733,6 +1791,97 @@
         const nw = sfNew(f, k, v), c = sold < 0 ? 0 : sfSell(k, sold);
         f.c += c; Z.b = null; xp += SAFARI[k].a * 2;
         return done(`${SAFARI[k].e} ${a.keep ? 'Mladunče ostaje u parku' : 'Mladunče je prodano'} (${BOJE[v].n} boja)${c ? `: +${c} 🪙` : '.'}${nw ? ` 📖 Novo u albumu! +${nw} 🪙` : ''}`);
+      }
+      // ---------- ⛏️ kamenolom, iskopine i muzej (v2.54) ----------
+      case 'gradiB': {
+        const k = String(a.k), B = own(BRG, k) ? BRG[k] : null;
+        if (!B) return { err: 'Nepoznata zgrada.' };
+        if (!f.i3) return { err: `${B.n}: prvo kupi otok Brijun.` };
+        if (f[k]) return { err: 'To već imaš.' };
+        if (L < B.lv) return { err: `${B.n}: treba razina ${B.lv}.` };
+        if (f.c < B.c) return { err: 'Nemaš dovoljno novčića.' };
+        if (!has(f, B.need)) return { err: 'Nedostaje: ' + fmtNeed(B.need) };
+        if (!fits(f, a.x, a.y, 3, 3) || !onBrijunRect(a.x, a.y, 3, 3)) return { err: 'Treba 3 × 3 slobodna mjesta na Brijunu.' };
+        f.c -= B.c; take(f, B.need); xp += Math.round(B.c / 100);
+        if (k === 'kam') f.kam = { p: [a.x, a.y], l: 1, j: null };
+        else if (k === 'isk') { f.isk = { p: [a.x, a.y], n: 0, s: ISK.max, t: now }; f.art = f.art || {}; iskNew(f, rnd); }
+        else f.muz = { p: [a.x, a.y], l: 1, t: now, c: 0 };
+        return done(`${B.e} ${B.n}: izgrađeno!`);
+      }
+      case 'smjena': {
+        const S = SMJENE[a.k];
+        if (!f.kam) return { err: 'Još nemaš kamenolom.' };
+        if (!S) return { err: 'Nepoznata smjena.' };
+        if (f.kam.j) return { err: now < f.kam.j.e ? 'Radnici već kopaju.' : 'Prvo pokupi kamen.' };
+        if (!has(f, S.need)) return { err: 'Nedostaje: ' + fmtNeed(S.need) };
+        take(f, S.need); f.kam.j = Object.assign({ k: a.k, e: now + S.h * H }, kamY(f, a.k));
+        return done(`⛏️ Radnici su krenuli na posao. Gotovo za ${S.h} h.`);
+      }
+      case 'kamUzmi': {
+        const J = f.kam && f.kam.j;
+        if (!J || now < J.e) return { err: 'Još nema kamena za skupiti.' };
+        if (invCount(f) + J.y + J.m > f.cap) return { err: 'Spremište je puno!' };
+        const got = { m_kamen: J.y }; put(f, 'm_kamen', J.y); if (J.m) { put(f, 'm_mramor', J.m); got.m_mramor = J.m; }
+        f.kam.j = null; xp += J.y * 8;
+        return done('', got);
+      }
+      case 'kamUp': case 'muzUp': {
+        const M = a.type === 'muzUp', o = M ? f.muz : f.kam, U = o && (M ? MUZ[o.l + 1] : kamUp(o.l));
+        if (!o) return { err: 'To još nemaš.' };
+        if (!U) return { err: 'Već je na najvišoj razini.' };
+        if (f.c < U.c) return { err: 'Nemaš dovoljno novčića.' };
+        if (!has(f, U.need)) return { err: 'Nedostaje: ' + fmtNeed(U.need) };
+        f.c -= U.c; take(f, U.need); o.l++; xp += Math.round(U.c / 100);
+        return done(`${M ? '🖼️ Muzej' : '⛏️ Kamenolom'} je sad na razini ${o.l}!`);
+      }
+      case 'kopaj': { // { i } jedno polje nalazišta
+        const S = f.isk, i = +a.i;
+        if (!S) return { err: 'Još nemaš iskopine.' };
+        if (!Number.isInteger(i) || i < 0 || i >= S.g.length || S.g[i] != null) return { err: 'Tu je već iskopano.' };
+        iskSet(f, now);
+        if (S.s < 1) return { err: 'Nemaš više lopatica. Nova stiže svakih 30 min.' };
+        if (S.h.x[i] === 'k' && invCount(f) >= f.cap) return { err: 'Spremište je puno!' };
+        S.s--; xp += 6;
+        const A = S.h.a.find(q => q.c.includes(i));
+        if (!A) {
+          const x = S.h.x[i]; S.g[i] = x || 0;
+          if (x === 'c') { const c = 40 + Math.floor(rnd() * 80); f.c += c; return done(`🪙 +${c}`); }
+          if (x === 'k') { put(f, 'm_kamen', 1); return done('', { m_kamen: 1 }); }
+          return done();
+        }
+        S.g[i] = A.k;
+        if (A.c.some(q => S.g[q] == null)) return done();
+        const D = ART[A.k], nw = !f.art[A.k]; f.art[A.k] = (f.art[A.k] || 0) + 1; xp += 40 * (D.i + 1);
+        const all = S.h.a.every(q => q.c.every(p => S.g[p] != null));
+        return done(`${D.e} ${D.n}!${nw ? ' 📖 Novo u zbirci!' : ' Imaš duplikat za prodaju.'}${nw && artFull(f, D.z) ? ` Zbirka ${ZB[D.z].n} je potpuna: ${ZB[D.z].b}.` : ''}${all ? ' Sve je pronađeno!' : ''}`);
+      }
+      case 'nalaziste': { // novo nalazište: besplatno kad je sve pronađeno, inače stoji kamen
+        const S = f.isk;
+        if (!S) return { err: 'Još nemaš iskopine.' };
+        if (!S.h.a.every(q => q.c.every(p => S.g[p] != null))) { if (!has(f, ISK.skip)) return { err: 'Nedostaje: ' + fmtNeed(ISK.skip) }; take(f, ISK.skip); }
+        iskNew(f, rnd);
+        return done('🏺 Novo nalazište je spremno.');
+      }
+      case 'lopatice': {
+        if (!f.isk) return { err: 'Još nemaš iskopine.' };
+        iskSet(f, now);
+        if (f.isk.s + ISK.toolN > ISK.max) return { err: 'Imaš dovoljno lopatica.' };
+        if (!has(f, ISK.tool)) return { err: 'Nedostaje: ' + fmtNeed(ISK.tool) };
+        take(f, ISK.tool); f.isk.s += ISK.toolN;
+        return done(`⛏️ +${ISK.toolN} lopatice`);
+      }
+      case 'artProdaj': {
+        const c = artDup(f);
+        if (!c) return { err: 'Nemaš duplikata.' };
+        for (const k in f.art) if (f.art[k] > 1) f.art[k] = 1;
+        f.c += c;
+        return done(`Duplikati su prodani: +${c} 🪙`);
+      }
+      case 'muzBlagajna': {
+        const c = f.muz ? Math.floor(f.muz.c) : 0;
+        if (c < 1) return { err: 'Blagajna muzeja je prazna.' };
+        f.muz.c -= c; f.c += c;
+        return done(`🖼️ Muzej: +${c} 🪙`);
       }
       case 'priredba': {
         const A = f.ar, E = EVENTS[a.k];
@@ -2463,7 +2612,9 @@
     if (L === BRIJUN.lv) open.push({ e: '🏝️', n: 'Otok Brijun', s: 'Arena i luka, u 🛒 Gradi → Zemlja' });
     for (let n = BRIJUN.start; n < BRIJUN.max; n += BRIJUN.step) if (brijunLv(n) === L) open.push({ e: '🏝️', n: `Brijun ${n + BRIJUN.step} × ${n + BRIJUN.step}`, s: 'u 🛒 Gradi → Zemlja' });
     if (ARENA[L - 30]) open.push({ e: '🏛️', n: `Arena: ${ARENA[L - 30].n}`, s: ARENA[L - 30].b });
-    at(SAFARI, (k, Z) => ({ e: Z.e, n: `Safari: ${Z.n}`, s: 'nastamba na Brijunu, u 🛒 Gradi → Safari' }));
+    at(SAFARI, (k, Z) => ({ e: Z.e, n: `Safari: ${Z.n}`, s: 'nastamba na Brijunu, u 🛒 Gradi → Brijun' }));
+    at(BRG, (k, B) => ({ e: B.e, n: B.n, s: 'na Brijunu, u 🛒 Gradi → Brijun' }));
+    at(ZB, (k, Z) => ({ e: Z.e, n: `Zbirka: ${Z.n}`, s: 'predmeti u iskopinama na Brijunu' }));
     at(PORTS, (k, P) => ({ e: '⛵', n: `Plovidba: ${P.n}`, s: `${P.h} h · ${Object.keys(P.m).map(it => ITEMS[it].n.toLowerCase()).join(', ')}` }));
     BROD.buy.forEach((B, i) => { if (i && B.lv === L) open.push({ e: '⛵', n: `${i + 1}. brod`, s: 'kupuje se u luci na Brijunu' }); });
     if (L === VB.lv) open.push({ e: '🏯', n: 'Tvrđava na Školjiću', s: 'vojska, obrane i napadi na tuđe tvrđave' });
@@ -2475,15 +2626,15 @@
 
   /** dio imanja koji vidi susjed */
   function publicView(f) {
-    return { nm: f.nm || '', lv: f.lv, xp: f.xp, hl: f.hl || 0, gcd: f.gcd || {}, zid: f.zid || 0, skl: f.skl || 0, bun: f.bun || 0, luk: f.luk || 0, ups: f.ups || [], plots: f.plots, trees: f.trees, pens: f.pens, land: f.land, i2: f.i2 || 0, i3: f.i3 || 0, ar: f.ar ? { l: f.ar.l, e: f.ar.e || 0, ev: f.ar.ev ? { k: f.ar.ev.k, t: f.ar.ev.t, e: f.ar.ev.e, n: (f.ar.ev.v || []).length } : null } : null, br: f.br ? { v: f.br.v.map(b => b ? { to: b.to, t: b.t, e: b.e } : null) } : null, sel: f.sel ? { n: Math.floor(f.sel.n), z: f.sel.z } : null, pos: f.pos, sf: f.sf ? { z: Object.fromEntries(Object.keys(f.sf.z).map(k => { const Z = f.sf.z[k]; return [k, { p: Z.p, v: Z.v, g: Z.g }]; })) } : null, vb: vbPublic(f.vb), bld: Object.fromEntries(Object.keys(f.bld).map(k => [k, { l: f.bld[k].l, q: f.bld[k].q.map(j => ({ r: j.r, e: j.e })) }])) };
+    return { nm: f.nm || '', lv: f.lv, xp: f.xp, hl: f.hl || 0, gcd: f.gcd || {}, zid: f.zid || 0, skl: f.skl || 0, bun: f.bun || 0, luk: f.luk || 0, ups: f.ups || [], plots: f.plots, trees: f.trees, pens: f.pens, land: f.land, i2: f.i2 || 0, i3: f.i3 || 0, ar: f.ar ? { l: f.ar.l, e: f.ar.e || 0, ev: f.ar.ev ? { k: f.ar.ev.k, t: f.ar.ev.t, e: f.ar.ev.e, n: (f.ar.ev.v || []).length } : null } : null, br: f.br ? { v: f.br.v.map(b => b ? { to: b.to, t: b.t, e: b.e } : null) } : null, sel: f.sel ? { n: Math.floor(f.sel.n), z: f.sel.z } : null, pos: f.pos, kam: f.kam ? { p: f.kam.p, l: f.kam.l, j: f.kam.j ? { e: f.kam.j.e } : null } : null, isk: f.isk ? { p: f.isk.p } : null, muz: f.muz ? { p: f.muz.p, l: f.muz.l, n: artN(f) } : null, sf: f.sf ? { z: Object.fromEntries(Object.keys(f.sf.z).map(k => { const Z = f.sf.z[k]; return [k, { p: Z.p, v: Z.v, g: Z.g }]; })) } : null, vb: vbPublic(f.vb), bld: Object.fromEntries(Object.keys(f.bld).map(k => [k, { l: f.bld[k].l, q: f.bld[k].q.map(j => ({ r: j.r, e: j.e })) }])) };
   }
 
   // sigurnost: tablice u koje se gleda po ključu iz preglednika nemaju prototip, pa npr. CROPS.constructor ne postoji
   // (inače bi se "constructor" prihvatio kao usjev, cijena bi bila undefined, a novčići NaN = beskonačno)
-  for (const T of [ITEMS, CROPS, TREES, ANIMALS, BUILDINGS, RECIPES, DECOS, TAX, LAWS, RAIDS, WILD, TROOPS, DEF, VOJARNE, SIZE, SPECIAL, UPS_PLAIN, WEATHER, EVENTS, PORTS, SAFARI]) Object.setPrototypeOf(T, null);
+  for (const T of [ITEMS, CROPS, TREES, ANIMALS, BUILDINGS, RECIPES, DECOS, TAX, LAWS, RAIDS, WILD, TROOPS, DEF, VOJARNE, SIZE, SPECIAL, UPS_PLAIN, WEATHER, EVENTS, PORTS, SAFARI, BRG, SMJENE, ZB, ART]) Object.setPrototypeOf(T, null);
 
   const api = {
-    NAME, NAME_MAX, farmName, feedFor, WEATHER, weatherAt, setWeather: k => { fixedW = k || null; }, GUARD_REST, guardReady, RAIN, HAIL, hailTick, GROW_RATE, FERT, fertCost, lvCoins, LEVEL_DUK_OLD, DAILY, WILD, RARITY, HUNT, wildTick, wildTier, wildCoins, FISH, FISHING, baitOf, TRADE, tradeOffer, tradeAnswer, tradeCancel, tradeClean, tradeTxt, tradeWhy, RAIDS, RAID, raid, ORDER_SLOTS, ordersOf, SPECIAL, makeSpecial, raidCheck, repairCost, HOUSE, houseOf, houseUp, capOf, ITEMS, CROPS, TREES, ANIMALS, BUILDINGS, RECIPES, DECOS, DECO_MAX, LAND, SIZE, landCost, landLv, ISLE, isleCost, isleLv, BRIJUN, brijunCost, brijunLv, onBrijun, ARENA_AT, PORT_AT, ARENA, arLv, arHas, arNext, arLuck, EVENTS, EVENT, evPay, arenaVisit, SAFARI, BOJE, SF, sfAlbum, sfRate, sfBuy, sfFood, sfSell, sfOdds, sfCash, sfReady, onBrijunRect, PORTS, BROD, brodHold, brodMs, portAsk, brodDeal, brodReady, noSteal, xpAll, bldMax, LV_OLD, MARKET, mkCap, mkSrc, mkSat, mkFullLeft, priceMul, sellValue, SLOW, SELO, RANKS, TAX, LAWS, selOf, housing, prosperity, popWant, rankOf, happy, taxRate, selTick, supplyMax, orderBonus, BUNAR, LUKA, baitMax, lands, inLand, onIsle, PLOT5, freePlots, objects, fits, freeSpot, migrate, QMAX, LV_MAX, START, MAX, CAP_STEP, WATER, HELP_DAY, HELP_PAY, GIFT_RCV, BOX_MAX, ORDERS, LEVEL_DUK, MIN, H,
+    NAME, NAME_MAX, farmName, feedFor, WEATHER, weatherAt, setWeather: k => { fixedW = k || null; }, GUARD_REST, guardReady, RAIN, HAIL, hailTick, GROW_RATE, FERT, fertCost, lvCoins, LEVEL_DUK_OLD, DAILY, WILD, RARITY, HUNT, wildTick, wildTier, wildCoins, FISH, FISHING, baitOf, TRADE, tradeOffer, tradeAnswer, tradeCancel, tradeClean, tradeTxt, tradeWhy, RAIDS, RAID, raid, ORDER_SLOTS, ordersOf, SPECIAL, makeSpecial, raidCheck, repairCost, HOUSE, houseOf, houseUp, capOf, ITEMS, CROPS, TREES, ANIMALS, BUILDINGS, RECIPES, DECOS, DECO_MAX, LAND, SIZE, landCost, landLv, ISLE, isleCost, isleLv, BRIJUN, brijunCost, brijunLv, onBrijun, ARENA_AT, PORT_AT, ARENA, arLv, arHas, arNext, arLuck, EVENTS, EVENT, evPay, arenaVisit, SAFARI, BOJE, SF, sfAlbum, sfRate, sfBuy, sfFood, sfSell, sfOdds, sfCash, sfReady, onBrijunRect, BRG, brgOf, SMJENE, kamUp, KAM, kamY, ZB, ART, artFull, artN, artDup, ISK, iskLop, MUZ, MUZ_H, muzShow, muzRate, muzCash, PORTS, BROD, brodHold, brodMs, portAsk, brodDeal, brodReady, noSteal, xpAll, bldMax, LV_OLD, MARKET, mkCap, mkSrc, mkSat, mkFullLeft, priceMul, sellValue, SLOW, SELO, RANKS, TAX, LAWS, selOf, housing, prosperity, popWant, rankOf, happy, taxRate, selTick, supplyMax, orderBonus, BUNAR, LUKA, baitMax, lands, inLand, onIsle, PLOT5, freePlots, objects, fits, freeSpot, migrate, QMAX, LV_MAX, START, MAX, CAP_STEP, WATER, HELP_DAY, HELP_PAY, GIFT_RCV, BOX_MAX, ORDERS, LEVEL_DUK, MIN, H,
     xpAt, levelOf, cropMs, wiltMs, readyAt, plotState, treeReady, penReady, plotsMax, treesMax, pensMax, plotCost, treeSlotCost, penCost, capCost,
     invCount, has, fmtNeed, producible, newFarm, tick, act, bldJobs, helpLeft, waterable, water, gift, publicView, addXp, unlocksAt,
     VB, TVR, TROOPS, DEF, VOJARNE, NUKE, nukeWhy, BURZA, burzaStep, burzaNew, burzaTrade, KLAN, klanName, klanPayLeft, vojQMax, vbClosed, vbClosedCount, defMul, defUpCost, wallRow, TV_UPTIME, vbLv, onIsleRect, armySpace, queueSpace, armyCount, defCount, vbTick, vbDay, vbHits, vbStructs, posada, vbCheck, lootMax, ugledDelta, npcBase, npcCoins, vbPublic,

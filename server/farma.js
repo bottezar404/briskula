@@ -93,6 +93,7 @@ function create({ store, ACC, send, toUser, userRow, newImgs, day, tg, pushAccou
   function view(uid, f, extra) {
     const d = day();
     const { help, gift, tg: _tg, ...rest } = f;
+    if (rest.isk) { const { h: _h, ...isk } = rest.isk; isk.left = _h.a.filter(q => q.c.some(p => isk.g[p] == null)).length; rest.isk = isk; } // što je još pod zemljom igrač ne smije saznati
     return Object.assign({ type: 'farma', f: rest, now: now(), day: d, giftsToday: gift && gift.d === d ? gift.to.length : 0 }, extra || {});
   }
   function levelReward(u, f, lvUp) {
@@ -572,13 +573,14 @@ function create({ store, ACC, send, toUser, userRow, newImgs, day, tg, pushAccou
     for (const b in f.bld) if (!f.bld[b].br) f.bld[b].q.forEach(j => { if (t >= j.e) out.push({ k: 'b', at: j.e }); });
     if (f.br) f.br.v.forEach(b => { if (b && t >= b.e) out.push({ k: 'v', at: b.e }); });
     if (f.sf) for (const k in f.sf.z) { const Z = f.sf.z[k]; if (Z.b && t >= Z.b.e) out.push({ k: 's', at: Z.b.e }); }
+    if (f.kam && f.kam.j && t >= f.kam.j.e) out.push({ k: 'q', at: f.kam.j.e });
     return out;
   }
   const hourZg = () => { try { return +new Date().toLocaleString('en-GB', { timeZone: 'Europe/Zagreb', hour: '2-digit', hour12: false }) % 24; } catch { return new Date().getUTCHours() + 1; } };
   function tgText(items) {
     const crops = {};
-    let tr = 0, an = 0, bl = 0, br = 0, ml = 0;
-    for (const x of items) if (x.k === 'p') crops[x.it] = (crops[x.it] || 0) + 1; else if (x.k === 't') tr++; else if (x.k === 'a') an++; else if (x.k === 'v') br++; else if (x.k === 's') ml++; else bl++;
+    let tr = 0, an = 0, bl = 0, br = 0, ml = 0, km = 0;
+    for (const x of items) if (x.k === 'p') crops[x.it] = (crops[x.it] || 0) + 1; else if (x.k === 't') tr++; else if (x.k === 'a') an++; else if (x.k === 'v') br++; else if (x.k === 's') ml++; else if (x.k === 'q') km++; else bl++;
     const lines = [];
     const cs = Object.keys(crops).map(k => { const I = F.ITEMS[k] || { e: '🌱', n: k }; return `${I.e} ${I.n} ×${crops[k]}`; });
     if (cs.length) lines.push('Zrelo za berbu: ' + cs.join(', '));
@@ -587,6 +589,7 @@ function create({ store, ACC, send, toUser, userRow, newImgs, day, tg, pushAccou
     if (bl) lines.push(`🏭 Gotovo u radionicama: ${bl}`);
     if (br) lines.push(`⛵ Brodovi su se vratili: ${br}`);
     if (ml) lines.push(`🍼 Mladunci u safari parku: ${ml}`);
+    if (km) lines.push('⛏️ Smjena u kamenolomu je gotova');
     return '🌾 <b>Stancija</b>: nešto je gotovo i čeka da ga skupiš!\n' + lines.join('\n');
   }
   /** jednom u minuti (server/index.js): obavijesti na Telegram; vraća broj poslanih */

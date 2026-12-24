@@ -245,6 +245,34 @@ F.setWeather('oblak'); // vrijeme (kiša, sunce) se posebno provjerava
   const pv = F.publicView(f); assert.strictEqual(pv.sf.z.zebra.v.length, 6); assert(!('c' in pv.sf)); assert(F.objects(pv).some(o => o.w === 'n'));
   console.log('stancija: safari park ok');
 }
+{ // v2.54: kamenolom, iskopine i muzej
+  const t = 1e12, B = F.BRIJUN, H = F.H; let sd = 7; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647, act = (f, a, at) => F.act(f, a, at, rnd);
+  const f = F.newFarm(t); f.lv = 40; f.xp = F.xpAt(40); f.c = 5e6; f.cap = 99999; for (const k in F.ITEMS) f.inv[k] = 1000;
+  assert(/Brijun/.test(act(f, { type: 'gradiB', k: 'kam', x: B.x, y: B.y + 9 }, t).err)); f.i3 = 16; f.ar = { l: 0, c: 0, g: {}, e: 0 }; f.br = { v: [null] };
+  for (const type of ['smjena', 'kamUzmi', 'kamUp', 'muzUp', 'kopaj', 'nalaziste', 'lopatice', 'artProdaj', 'muzBlagajna']) assert(act(f, { type, k: 'kratka', i: 0 }, t).err, type);
+  for (const k of ['__proto__', 'constructor', 'c', undefined]) assert(act(f, { type: 'gradiB', k, x: B.x, y: B.y + 9 }, t).err);
+  assert(act(f, { type: 'gradiB', k: 'kam', x: 2, y: 2 }, t).err, 'samo Brijun');
+  let c = f.c; assert(act(f, { type: 'gradiB', k: 'kam', x: B.x, y: B.y + 9 }, t).ok); assert.strictEqual(f.c, c - F.BRG.kam.c); assert(act(f, { type: 'gradiB', k: 'kam', x: B.x + 4, y: B.y + 9 }, t).err);
+  assert(act(f, { type: 'gradiB', k: 'isk', x: B.x + 1, y: B.y + 10 }, t).err, 'preklapanje'); assert(act(f, { type: 'gradiB', k: 'isk', x: B.x + 4, y: B.y + 9 }, t).ok); assert(act(f, { type: 'gradiB', k: 'muz', x: B.x + 8, y: B.y + 9 }, t).ok);
+  assert(act(f, { type: 'move', what: 'q', i: 0, x: 5, y: 5 }, t).err); assert(act(f, { type: 'move', what: 'q', i: 0, x: B.x + 1, y: B.y + 12 }, t).ok, 'pomak preko sebe'); assert.deepStrictEqual(f.kam.p, [B.x + 1, B.y + 12]);
+  // smjene se isplate i idu redom
+  for (const k in F.SMJENE) { const S = F.SMJENE[k], v = S.y * F.ITEMS.m_kamen.p + S.m * F.ITEMS.m_mramor.p; assert(v > Object.keys(S.need).reduce((a, it) => a + S.need[it] * F.ITEMS[it].p, 0), k); }
+  let k0 = f.inv.m_kamen; assert(act(f, { type: 'smjena', k: 'constructor' }, t).err); assert(act(f, { type: 'smjena', k: 'duga' }, t).ok); assert(act(f, { type: 'smjena', k: 'duga' }, t).err); assert(act(f, { type: 'kamUzmi' }, t + 11 * H).err); assert(act(f, { type: 'kamUzmi' }, t + 12 * H).ok); assert.strictEqual(f.inv.m_kamen, k0 + 18);
+  while (f.kam.l < F.KAM.max) assert(act(f, { type: 'kamUp' }, t).ok); assert(act(f, { type: 'kamUp' }, t).err); assert.strictEqual(F.kamY(f, 'duga').y, 36);
+  // kopanje: krivi ulazi, potrošnja lopatica i cijela nalazišta
+  for (const i of [-1, 25, 1.5, NaN, null, 'x', '__proto__']) if (i !== null) assert(act(f, { type: 'kopaj', i }, t).err, String(i));
+  for (let i = 0; i < 12; i++) assert(act(f, { type: 'kopaj', i }, t).ok); assert(/lopatica/.test(act(f, { type: 'kopaj', i: 12 }, t).err)); assert(act(f, { type: 'kopaj', i: 3 }, t + H).err, 'već iskopano');
+  assert.strictEqual(F.iskLop(f, t + H).n, 2); assert.strictEqual(F.iskLop(f, t + 99 * H).n, F.ISK.max); assert(act(f, { type: 'lopatice' }, t + H).ok); assert.strictEqual(f.isk.s, 5);
+  let at = t; for (let s = 0; s < 400; s++) { at += 20 * H; f.isk.s = 25; assert.strictEqual(f.isk.h.a.length, F.ISK.arts); const cl = f.isk.h.a.flatMap(q => q.c); assert.strictEqual(new Set(cl).size, cl.length); for (const q of f.isk.h.a) assert.strictEqual(q.c.length, F.ZB[F.ART[q.k].z].s.length); for (const p of cl) if (f.isk.g[p] == null) assert(act(f, { type: 'kopaj', i: p }, at).ok); k0 = f.inv.m_kamen; assert(act(f, { type: 'nalaziste' }, at).ok); assert.strictEqual(f.inv.m_kamen, k0); }
+  k0 = f.inv.m_kamen; assert(act(f, { type: 'nalaziste' }, at).ok); assert.strictEqual(f.inv.m_kamen, k0 - 5, 'preskakanje stoji kamen');
+  assert.strictEqual(F.artN(f), 20); for (const z in F.ZB) assert(F.artFull(f, z)); { const g = JSON.parse(JSON.stringify(f)); g.art = {}; assert(F.orderBonus(f) > F.orderBonus(g) && F.arLuck(f) > F.arLuck(g) && F.brodHold(f) === F.brodHold(g) + 5); }
+  c = f.c; const du = F.artDup(f); assert(du > 0 && act(f, { type: 'artProdaj' }, at).ok); assert.strictEqual(f.c, c + du); assert.strictEqual(F.artDup(f), 0); assert(act(f, { type: 'artProdaj' }, at).err); assert.strictEqual(F.artN(f), 20);
+  // muzej: izlaže najbolje, blagajna staje nakon 24 h
+  assert.strictEqual(F.muzShow(f).length, 7); act(f, { type: 'muzBlagajna' }, at); const rt = F.muzRate(f); c = f.c; const day = F.muzCash(f, at + 24 * H); assert(Math.abs(F.muzCash(f, at + 999 * H) - 24 * rt) < 1e-6 && day <= 24 * rt + 1e-6);
+  assert(act(f, { type: 'muzBlagajna' }, at + 999 * H).ok); assert.strictEqual(f.c, c + Math.floor(24 * rt)); assert(act(f, { type: 'muzUp' }, at).ok && act(f, { type: 'muzUp' }, at).ok); assert(act(f, { type: 'muzUp' }, at).err); assert(F.muzRate(f) > rt);
+  const pv = JSON.stringify(F.publicView(f)); assert(!pv.includes('"h":{"a"'), 'raspored nalazišta je tajan'); assert.strictEqual(F.objects(JSON.parse(pv)).filter(o => F.brgOf(o.w)).length, 3);
+  console.log('stancija: kamenolom, iskopine i muzej ok');
+}
 { // v2.31.1 (prijedlog #42): popis otključanog za svaku razinu
   for (let L = 2; L <= F.LV_MAX; L++) {
     const u = F.unlocksAt(L);

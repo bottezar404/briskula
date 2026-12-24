@@ -1491,7 +1491,7 @@ function ipOf(req) {
 }
 const STAT_GAP = 8000; // partija protiv botova ne može trajati kraće
 // rezultati iz preglednika (poker protiv botova, Skakavac, Galeb): server sam mjeri koliko je igra trajala
-const SKOK = require('../public/skok.js'), SKOK_REP_MAX = 200000; // snimka Skakavca: najviše ~200 kB (poruka smije imati 256 kB)
+const SKOK = require('../public/skok.js'), SKOK_REP_MAX = 200000, SKOK_REP_MS = 60 * 60e3; // snimka Skakavca: najviše ~200 kB (poruka smije imati 256 kB)
 const SCORE_SCALE = +process.env.BRK_SCORE_SCALE || 1; // samo za testove (ubrzava provjeru vremena)
 const SCORE_SLACK = 3000; // tolerancija za kašnjenje mreže (ms)
 // poker protiv botova: pobjeda se priznaje tek nakon barem POKER_BOT_MIN igre i najviše POKER_BOT_DAY puta na dan
@@ -1714,10 +1714,10 @@ function accountMessage(m, token, c, ws, ip) {
       const now = Date.now();
       if (now - (c.skokAt || 0) < Math.min(ms, 3000)) return;
       c.skokAt = now;
-      // v2.49: snimka igre se odigra na serveru; sprema se samo ako daje točno isti rezultat
+      // v2.49: snimka igre se odigra na serveru; rekord i ljestvica vrijede samo ako daje točno isti rezultat (v2.51.3)
       let rep = null;
       if (m.rep && typeof m.rep === 'object' && typeof m.rep.d === 'string' && m.rep.d.length <= SKOK_REP_MAX) {
-        const g = ms <= 30 * 60e3 ? SKOK.simulate(m.rep, Math.ceil(ms * 0.06) + 600) : null; // dulje od 30 min se ne provjerava (bez snimke)
+        const g = ms <= SKOK_REP_MS ? SKOK.simulate(m.rep, Math.ceil(ms * 0.06) + 600) : null; // dulje od 60 min se ne provjerava (bez snimke)
         if (g && g.over && SKOK.score(g) === score && g.maxFloor === floor) rep = { v: m.rep.v, s: m.rep.s, h: m.rep.h, d: m.rep.d.slice(0, g.used) };
         // da se u Render logu vidi zašto rekord nema ▶️ (snimka ne odgovara rezultatu)
         else console.warn('skakavac: snimka odbijena', u.uname, 'rezultat', score, floor, 'snimka', g ? [SKOK.score(g), g.maxFloor, g.t, g.over] : 'neispravna', 'ms', ms, 'duljina', m.rep.d.length);
@@ -1726,7 +1726,7 @@ function accountMessage(m, token, c, ws, ip) {
       REP.game('skok', ms);
       const n = Math.min(Shop.EARN.skokMax, Math.floor(floor / Shop.EARN.skokPer));
       if (n) ACC.addDuk(u, n, 'Skakavac: ' + floor + '. kat', true);
-      send(ws, { type: 'skokSaved', best: res.best, rec: res.rec });
+      send(ws, { type: 'skokSaved', best: res.best, rec: res.rec, norep: !rep && score > res.best });
       pushAccount(u.id);
       return;
     }

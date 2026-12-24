@@ -318,22 +318,22 @@ function create(store) {
     // ---------- Skakavac (igra skakanja): rekord, broj igara, vrijeme ----------
     skokOf: u => (u && u.skok) || { best: 0, floor: 0, combo: 0, n: 0, t: 0 },
     /** završena igra Skakavca (rezultat je već provjeren u serveru); vraća { best, rec, mrec }
-     *  rep = provjerena snimka igre (ili null); sprema se uz rekord svih vremena i mjesečni rekord */
+     *  rep = provjerena snimka igre (ili null); sprema se uz rekord svih vremena i mjesečni rekord.
+     *  v2.51.3 (Ivan): bez ispravne snimke igra se broji (broj igara, vrijeme), ali ne mijenja rekorde ni ljestvicu */
     addSkok(u, score, floor, combo, ms, rep) {
       const k = u.skok || (u.skok = { best: 0, floor: 0, combo: 0, n: 0, t: 0, at: 0 });
-      const now = Date.now(), mk = monthKey(now), rec = score > k.best;
+      const now = Date.now(), mk = monthKey(now), rec = !!rep && score > k.best;
       // v2.49: mjesečna ljestvica – stari mjesec se pamti (mp) da se zna prošlomjesečni pobjednik
       if (!k.m || k.m.k !== mk) { if (k.m && k.m.k === prevMonth(mk)) k.mp = k.m; else if (k.mp && k.mp.k !== prevMonth(mk)) delete k.mp; k.m = { k: mk, best: 0, floor: 0, at: 0 }; }
-      const mrec = score > k.m.best;
+      const mrec = !!rep && score > k.m.best;
       if (rec) { k.best = score; k.at = now; }
       if (mrec) { k.m.best = score; k.m.floor = floor; k.m.at = now; }
-      if (floor > k.floor) k.floor = floor;
-      if (combo > k.combo) k.combo = combo;
+      if (rep && floor > k.floor) k.floor = floor;
+      if (rep && combo > k.combo) k.combo = combo;
       k.n++; k.t += Math.min(Math.max(0, ms), MAX_GAME_MS);
       const doc = rep && { v: rep.v, s: rep.s, h: rep.h, d: rep.d, pts: score, floor, at: now };
-      // stara snimka više ne odgovara novom rekordu, pa se bez nove snimke briše
-      if (rec) { if (doc) store.put('skokrep:' + u.id + ':a', doc); else store.del('skokrep:' + u.id + ':a'); }
-      if (mrec) { if (doc) store.put('skokrep:' + u.id + ':m', Object.assign({ k: mk }, doc)); else store.del('skokrep:' + u.id + ':m'); }
+      if (rec) store.put('skokrep:' + u.id + ':a', doc);
+      if (mrec) store.put('skokrep:' + u.id + ':m', Object.assign({ k: mk }, doc));
       save(u);
       return { best: k.best, rec, mrec };
     },

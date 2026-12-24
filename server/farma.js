@@ -74,7 +74,7 @@ function create({ store, ACC, send, toUser, userRow, newImgs, day, tg, pushAccou
   const klanLog = (K, x) => { (K.log || (K.log = [])).unshift({ t: now(), x }); if (K.log.length > F.KLAN.logMax) K.log.length = F.KLAN.logMax; };
   const klanScore = K => K.m.reduce((a, id) => { const f = get(id); return a + (f && f.vb ? f.vb.u || 0 : 0); }, 0);
   function klanView(K, uid) {
-    const mem = K.m.map(id => { const x = ACC.user(id), f = get(id); return { id, name: x ? nameOf(x) : '?', lv: f ? f.lv : 0, u: f && f.vb ? f.vb.u || 0 : 0, tv: f && f.vb ? f.vb.l : 0, o: id === K.o ? 1 : 0 }; }).sort((a, b) => b.o - a.o || b.u - a.u);
+    const mem = K.m.map(id => { const x = ACC.user(id), f = get(id); return { id, name: x ? nameOf(x) : '?', lv: f ? f.lv : 0, u: f && f.vb ? f.vb.u || 0 : 0, tv: f && f.vb ? f.vb.l : 0, o: id === K.o ? 1 : 0, pl: F.klanPayLeft(f, day()) }; }).sort((a, b) => b.o - a.o || b.u - a.u);
     return { id: K.id, n: K.n, e: K.e, o: K.o, me: uid, at: K.at, kasa: K.kasa || 0, score: mem.reduce((a, x) => a + x.u, 0), m: mem, log: K.log || [], ch: K.ch || [] };
   }
   function klanList() {
@@ -327,6 +327,9 @@ function create({ store, ACC, send, toUser, userRow, newImgs, day, tg, pushAccou
           if (K.o !== u.id) { err('Samo vođa dijeli iz blagajne.'); return true; }
           if (!K.m.includes(id) || !Number.isFinite(c) || c < 1 || c > (K.kasa || 0)) { err('Neispravan iznos ili član.'); return true; }
           const fo = get(id); if (!fo) { err('Taj član nema imanje.'); return true; }
+          const left = F.klanPayLeft(fo, day());
+          if (c > left) { err(left ? `Taj član danas može dobiti još najviše ${left} 🪙 (dnevno ${KL.payDay} 🪙).` : `Taj član je danas već dobio ${KL.payDay} 🪙 iz blagajne. Pokušaj sutra.`); return true; }
+          fo.kp = { d: day(), c: KL.payDay - left + c };
           K.kasa -= c; fo.c += c; save(id, fo); const x = ACC.user(id); klanLog(K, `Vođa je dao/la ${c} 🪙 članu ${x ? nameOf(x) : '?'}`); store.put(KK(K.id), K);
           toUser(id, view(id, fo, { note: `💰 Vođa klana ti je dao/la ${c} 🪙 iz blagajne.` })); klanPush(K);
           return true;

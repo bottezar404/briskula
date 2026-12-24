@@ -7,7 +7,7 @@
 // test/version.js provjerava da se broj slaže s package.json.
 (function () {
   const NOTES = [
-  { v: '2.51.3', d: '2026-12-22', t: 'Sigurnost: u Stanciji možeš voditi samo jednu bitku odjednom, prazan napad ne donosi nagradu, a snimke Skakavca se bolje provjeravaju.' },
+  { v: '2.51.3', d: '2026-12-24', t: 'Skakavac: na ljestvicu ulaze samo rezultati s ispravnom snimkom. Stancija: jedna bitka odjednom, a iz blagajne klana najviše 7500 🪙 na dan.' },
   { v: '2.51.2', d: '2026-12-21', t: 'Stancija: u bitki drži prst na karti i vojnici se spuštaju jedan za drugim (možeš i povlačiti prst).' },
   { v: '2.51.1', d: '2026-12-21', t: 'Na PC-u se popis online prijatelja otvara klikom na 👥 Prijatelji gore desno, pa izbornik ima više mjesta.' },
   { v: '2.51.0', d: '2026-12-21', t: 'Novi početni zaslon: igre su na vrhu, profil je u gumbu gore lijevo, a 👥 Prijatelji gore desno.' },

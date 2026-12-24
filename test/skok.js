@@ -195,9 +195,9 @@ const uniq = 'k' + Date.now().toString(36).slice(-6);
 
   a.send({ type: 'skokStart' }); await tick(); a.send({ type: 'skokEnd', score: 1700, floor: 120, ms: 90000, combo: 30 });
   const s1 = await a.until(m => m.type === 'skokSaved', 'spremljeno');
-  assert(s1.rec && s1.best === 1700);
+  assert(!s1.rec && s1.norep && s1.best === 0, 'bez snimke nema rekorda');
   const ac = await a.until(m => m.type === 'account' && m.user && m.user.skok.n === 1, 'račun nakon igre');
-  assert.strictEqual(ac.user.skok.floor, 120);
+  assert.strictEqual(ac.user.skok.floor, 0); assert(!ACC.skokTop(10, ua, 'a').me && !ACC.skokTop(10, ua, 'm').me, 'bez snimke nema na ljestvici');
   assert.strictEqual(ua.duk - duk0, Math.min(Shop.EARN.skokMax, Math.floor(120 / Shop.EARN.skokPer)), 'dukati po katovima');
 
   // nemogući rezultati se ne spremaju
@@ -206,7 +206,7 @@ const uniq = 'k' + Date.now().toString(36).slice(-6);
   b.send({ type: 'skokStart' }); await tick(); b.send({ type: 'skokEnd', score: 'x', floor: 10, ms: 9000 });
   b.send({ type: 'skokStart' }); await tick(); b.send({ type: 'skokEnd', score: 400, floor: 30, ms: 40000, combo: 6 });
   await b.until(m => m.type === 'skokSaved', 'B spremljeno');
-  assert.strictEqual(ub.skok.n, 1, 'samo ispravan rezultat'); assert.strictEqual(ub.skok.best, 400);
+  assert.strictEqual(ub.skok.n, 1, 'samo ispravan rezultat'); assert.strictEqual(ub.skok.best, 0);
   // prebrzo ponovno slanje se ignorira
   b.send({ type: 'skokStart' }); await tick(); b.send({ type: 'skokEnd', score: 600, floor: 40, ms: 40000, combo: 6 });
   await new Promise(r => setTimeout(r, 150));
@@ -217,11 +217,13 @@ const uniq = 'k' + Date.now().toString(36).slice(-6);
   b.send({ type: 'skokEnd', score: 600, floor: 40, ms: 40000, combo: 6 });
   b.send({ type: 'skokStart' }); b.send({ type: 'skokEnd', score: 40000 * 35, floor: 40000, ms: 3600000, combo: 0 });
   await new Promise(r => setTimeout(r, 150));
-  assert.strictEqual(ub.skok.n, 1, 'bez početka i lažno trajanje'); assert.strictEqual(ub.skok.best, 400);
+  assert.strictEqual(ub.skok.n, 1, 'bez početka i lažno trajanje'); assert.strictEqual(ub.skok.best, 0);
 
   // lošiji rezultat ne mijenja rekord
-  ACC.addSkok(ua, 100, 10, 2, 5000);
-  assert.strictEqual(ua.skok.best, 1700); assert.strictEqual(ua.skok.n, 2);
+  const R0 = { v: SK.REPV, s: 1, h: 760, d: 'Q' };
+  ACC.addSkok(ua, 1700, 120, 30, 90000, R0); ACC.addSkok(ub, 400, 30, 6, 40000, R0);
+  ACC.addSkok(ua, 100, 10, 2, 5000, R0);
+  assert.strictEqual(ua.skok.best, 1700); assert.strictEqual(ua.skok.n, 3);
 
   // ljestvica: A prva, B druga; gost vidi bez imena
   a.send({ type: 'skokTop' });
@@ -251,15 +253,17 @@ const uniq = 'k' + Date.now().toString(36).slice(-6);
   // lažni rezultat uz tuđu snimku: rezultat prođe staru provjeru, ali snimka se ne sprema
   await new Promise(r => setTimeout(r, 3100));
   a.send({ type: 'skokStart' }); await tick(); a.send({ type: 'skokEnd', score: SK.score(bg) + 50, floor: bg.maxFloor, ms: bms, combo: 1, rep: brep });
-  await a.until(m => m.type === 'skokSaved', 'A bez snimke');
-  assert(!ACC.skokRep(ua.id, 'a') && !ACC.skokRep(ua.id, 'm'), 'snimka koja ne odgovara rezultatu se ne sprema');
+  const sf = await a.until(m => m.type === 'skokSaved', 'A bez snimke');
+  assert(!sf.rec && sf.norep && ua.skok.best === 1700 && ua.skok.m.best === 1700 && ACC.skokRep(ua.id, 'a').pts === 1700, 'lažni rezultat ne mijenja rekord ni snimku');
+  // stari rekord bez snimke koja se može pustiti ostaje na ljestvici
+  ACC.skokRep(ua.id, 'a').v = 0;
   // ljestvica ovog mjeseca + ▶️
   ua.skok.mp = { k: ACC.prevMonth(ACC.monthKey(Date.now())), best: 99999, floor: 300, at: 1 };
   a.send({ type: 'skokTop' });
   const tm = await a.until(m => m.type === 'skokTop', 'mjesečna ljestvica');
   assert(tm.mtop.length >= 2 && tm.mtop[0].pts >= tm.mtop[1].pts, 'mjesečna poredana');
   const rb = tm.mtop.find(x => x.pts === SK.score(bg));
-  assert(rb && rb.rep && !tm.mtop.find(x => x.me).rep, 'samo B ima snimku');
+  assert(rb && rb.rep && tm.mtop.find(x => x.me).pts === 1700, 'oba na ljestvici');
   assert(tm.champ && tm.champ.pts === 99999 && tm.champ.me, 'pobjednik prošlog mjeseca');
   a.send({ type: 'skokRep', b: 'm', rank: rb.rank });
   const rp = await a.until(m => m.type === 'skokRep', 'snimka');
@@ -272,9 +276,10 @@ const uniq = 'k' + Date.now().toString(36).slice(-6);
   assert(/nije dostupna/.test((await a.until(m => m.type === 'skokRep', 'nema snimke')).err), 'bez snimke = poruka');
   // novi mjesec: mjesečni rekord kreće od nule, a stari ostaje kao rekord svih vremena
   ub.skok.m.k = '2020-01';
-  ACC.addSkok(ub, 10, 1, 0, 3000);
+  ACC.addSkok(ub, 9999, 90, 0, 60000); assert(ub.skok.m.best === 0 && ub.skok.best === SK.score(bg), 'bez snimke nema ni mjesečnog rekorda');
+  ACC.addSkok(ub, 10, 1, 0, 3000, R0);
   assert(ub.skok.m.best === 10 && ub.skok.best === SK.score(bg) && !ub.skok.mp, 'novi mjesec');
-  assert(!ACC.skokRep(ub.id, 'm') && ACC.skokRep(ub.id, 'a'), 'mjesečna snimka nestane s novim rekordom bez snimke, ona svih vremena ostaje');
+  assert(ACC.skokRep(ub.id, 'm').pts === 10 && ACC.skokRep(ub.id, 'a').pts === SK.score(bg), 'mjesečna snimka je nova, ona svih vremena ostaje');
   console.log('server: mjesečna ljestvica i snimke ok');
   // v2.49.3: veza se prekine usred igre (mobitel), rezultat stigne preko nove veze i ipak se spremi
   await new Promise(r => setTimeout(r, 3100));

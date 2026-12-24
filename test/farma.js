@@ -127,7 +127,7 @@ F.setWeather('oblak'); // vrijeme (kiša, sunce) se posebno provjerava
 { // v2.26: sadržaj za više razine i dodatna mjesta za narudžbe
   const t = 1e12;
   // katalog je ispravan: svaki recept ima radionicu, sastojke iz spremišta i otključava se nakon radionice i sastojaka
-  const lvOf = it => F.CROPS[it] ? F.CROPS[it].lv : (Object.values(F.TREES).find(T => T.it === it) || Object.values(F.ANIMALS).find(A => A.it === it) || {}).lv || (F.RECIPES[it] && F.RECIPES[it].lv);
+  const lvOf = it => F.CROPS[it] ? F.CROPS[it].lv : (Object.values(F.TREES).find(T => T.it === it) || Object.values(F.ANIMALS).find(A => A.it === it) || {}).lv || (F.RECIPES[it] && F.RECIPES[it].lv) || Math.min(...Object.values(F.PORTS).filter(P => P.m[it]).map(P => P.lv)); // građa (m_) stiže brodom
   for (const k in F.RECIPES) {
     const R = F.RECIPES[k]; assert(F.ITEMS[k] && F.BUILDINGS[R.b], k);
     assert(R.lv >= F.BUILDINGS[R.b].lv, k + ' prije radionice');
@@ -159,6 +159,63 @@ F.setWeather('oblak'); // vrijeme (kiša, sunce) se posebno provjerava
   assert(F.act(g, { type: 'make', r: 'manestra' }, t).ok);
   assert(F.act(g, { type: 'takeOut', b: 'kuzina' }, t + F.RECIPES.manestra.m * MIN).ok); assert.strictEqual(g.inv.manestra, 1);
   console.log('stancija: sadržaj za više razine i dodatna mjesta za narudžbe ok');
+}
+{ // v2.52: razine 31–40, otok Brijun, Arena, brodovi i priredbe
+  const t = 1e12, B = F.BRIJUN;
+  // stari igrači na razini 30 kreću od 30, a višak iskustva ostaje za ljestvicu
+  { const f = F.newFarm(t); delete f.xv; f.lv = 30; f.xp = 60000; F.migrate(f); assert.strictEqual(f.lv, 30); assert.strictEqual(f.xp, F.xpAt(30)); assert.strictEqual(F.xpAll(f), 60000); F.addXp(f, 1); assert.strictEqual(f.lv, 30); F.migrate(f); assert.strictEqual(F.xpAll(f), 60001, 'samo jednom'); F.addXp(f, 6000); assert.strictEqual(f.lv, 31); }
+  { const f = F.newFarm(t); delete f.xv; f.lv = 12; f.xp = F.xpAt(12) + 5; F.migrate(f); assert.strictEqual(f.xp, F.xpAt(12) + 5); assert(!f.xo); }
+  for (let L = 2; L <= F.LV_MAX; L++) assert(F.xpAt(L) > F.xpAt(L - 1), 'xp ' + L);
+  assert.strictEqual(F.levelOf(1e9), 40);
+  for (let L = 31; L <= 40; L++) { assert(F.unlocksAt(L).open.length >= 4, 'razina ' + L); assert(F.plotsMax(L) > F.plotsMax(L - 1)); }
+  assert.strictEqual(F.plotsMax(40), F.MAX.plots); assert.strictEqual(F.treesMax(40), F.MAX.trees); assert.strictEqual(F.pensMax(40), F.MAX.pens); assert.strictEqual(F.plotsMax(30), 86);
+  const f = F.newFarm(t); f.c = 1e7; f.cap = 5000; f.lv = 30; f.xp = F.xpAt(30);
+  assert(/razini 31/.test(F.act(f, { type: 'brijun' }, t).err)); assert(F.act(f, { type: 'arena', c: 5 }, t).err); assert(F.act(f, { type: 'brod', to: 'trst', cargo: { vino: 20 } }, t).err); assert(F.act(f, { type: 'istovar' }, t).err); assert(F.act(f, { type: 'kupiBrod' }, t).err); assert(F.act(f, { type: 'priredbaKraj' }, t).err); assert(F.act(f, { type: 'priredba', k: 'koncert' }, t).err);
+  f.lv = 31; f.xp = F.xpAt(31);
+  let c = f.c; assert(F.act(f, { type: 'brijun' }, t).ok); assert.strictEqual(f.c, c - B.c); assert.strictEqual(f.i3, B.start);
+  assert(F.inLand(f, B.x, B.y) && !F.inLand(f, B.x + B.start, B.y), 'zemlja na Brijunu');
+  assert(!F.fits(f, F.ARENA_AT[0] + 1, F.ARENA_AT[1] + 1, 1, 1), 'na Areni se ne gradi'); assert(!F.fits(f, F.PORT_AT[0], F.PORT_AT[1], 1, 1));
+  assert(F.act(f, { type: 'deco', k: 'fontana', x: B.x + 1, y: B.y + 1 }, t).ok, 'ukras na Brijunu');
+  assert(F.act(f, { type: 'move', what: 'r', i: 0, x: B.x, y: B.y }, t).err, 'Arena se ne miče'); assert(/razini 33/.test(F.act(f, { type: 'brijun' }, t).err));
+  // Arena: prilozi
+  const P1 = F.ARENA[1]; c = f.c;
+  for (const x of [NaN, -5, 0, '1e', null]) assert(F.act(f, { type: 'arena', c: x }, t).err, 'krivi iznos ' + x);
+  assert(F.act(f, { type: 'arena', it: 'constructor', n: 1 }, t).err); assert(F.act(f, { type: 'arena', it: 'psenica', n: 1 }, t).err); assert(F.act(f, { type: 'arena', it: 'kruh', n: 5 }, t).err, 'nemaš kruha'); assert.strictEqual(f.c, c);
+  assert(F.act(f, { type: 'arena', c: 1000 }, t).ok); assert.strictEqual(f.ar.c, 1000); assert.strictEqual(f.c, c - 1000);
+  assert(F.act(f, { type: 'arena', c: Infinity }, t).ok); assert.strictEqual(f.c, c - P1.c, 'ne uzima više nego treba'); assert(F.act(f, { type: 'arena', c: 10 }, t).err);
+  for (const it in P1.need) f.inv[it] = P1.need[it] + 3;
+  for (const it in P1.need) assert(F.act(f, { type: 'arena', it, n: 999 }, t).ok);
+  for (const it in P1.need) assert.strictEqual(f.inv[it], 3);
+  assert.strictEqual(f.ar.e, t + P1.h * F.H); assert(F.act(f, { type: 'arena', c: 1 }, t).err, 'radovi traju');
+  const ob = F.orderBonus(f); F.tick(f, t + P1.h * F.H - 1); assert.strictEqual(f.ar.l, 0); F.tick(f, t + P1.h * F.H); assert.strictEqual(f.ar.l, 1); assert(Math.abs(F.orderBonus(f) - ob - 0.05) < 1e-9);
+  assert(f.upd.some(u => u.k === 'r' && u.l === 1)); f.lv = 31; assert(/razina 32/.test(F.act(f, { type: 'arena', c: 1 }, t).err), 'druga faza traži razinu 32');
+  // sve faze: roba postoji i otključana je do tada
+  F.ARENA.forEach((P, l) => { if (P) for (const it in P.need) { assert(F.ITEMS[it], it); const R = F.RECIPES[it]; assert(!R || R.lv <= F.arLv(l), `faza ${l}: ${it}`); if (it.startsWith('m_')) assert(Object.values(F.PORTS).some(q => q.m[it] && q.lv <= F.arLv(l)), `faza ${l}: ${it}`); } });
+  for (const k in F.EVENTS) for (const it in F.EVENTS[k].need) assert(F.RECIPES[it], it);
+  // brodovi
+  const t2 = t + 5 * F.H; f.inv = { vino: 30, psenica: 50 }; f.lv = 31; f.xp = F.xpAt(31);
+  assert(F.act(f, { type: 'brod', to: 'trst', cargo: {} }, t2).err); assert(F.act(f, { type: 'brod', to: 'trst', cargo: { psenica: 20 } }, t2).err, 'samo proizvodi'); assert(/najviše 20/.test(F.act(f, { type: 'brod', to: 'trst', cargo: { vino: 21 } }, t2).err));
+  assert(F.act(f, { type: 'brod', to: 'trst', cargo: { vino: -3, ulje: 5 } }, t2).err); assert(F.act(f, { type: 'brod', to: 'constructor', cargo: { vino: 20 } }, t2).err); assert(F.act(f, { type: 'brod', to: 'venecija', cargo: { vino: 20 } }, t2).err, 'Venecija od 32'); assert.strictEqual(f.inv.vino, 30);
+  const D = F.brodDeal('trst', { vino: 20 }, t2); assert(D.v >= 20 * F.ITEMS.vino.p && D.m.m_mramor >= 1);
+  assert(F.act(f, { type: 'brod', to: 'trst', cargo: { vino: 20 } }, t2, () => 0.5).ok); assert.strictEqual(f.inv.vino, 10); assert(F.act(f, { type: 'brod', to: 'trst', cargo: { vino: 10 } }, t2).err, 'nema slobodnog broda');
+  assert(F.act(f, { type: 'istovar' }, t2 + F.H).err); c = f.c; const u1 = F.act(f, { type: 'istovar' }, t2 + 2 * F.H); assert(u1.ok); assert.strictEqual(f.c, c + D.c); assert.strictEqual(f.inv.m_mramor, D.m.m_mramor); assert.strictEqual(f.br.v[0], null); assert(F.act(f, { type: 'istovar' }, t2 + 2 * F.H).err, 'samo jednom');
+  f.inv.vino = 20; F.act(f, { type: 'brod', to: 'trst', cargo: { vino: 20 } }, t2, () => 0.01); f.cap = 1; assert(/puno/.test(F.act(f, { type: 'istovar' }, t2 + 2 * F.H).err)); f.cap = 5000; c = f.c; assert(/Gusari/.test(F.act(f, { type: 'istovar' }, t2 + 2 * F.H).msg)); assert.strictEqual(f.c, c + Math.round(D.c * 0.8));
+  f.lv = 31; assert(/razini 33/.test(F.act(f, { type: 'kupiBrod' }, t2).err)); f.lv = 36; assert(F.act(f, { type: 'kupiBrod' }, t2).ok); assert(F.act(f, { type: 'kupiBrod' }, t2).ok); assert(F.act(f, { type: 'kupiBrod' }, t2).err); assert.strictEqual(f.br.v.length, 3);
+  for (const k in F.PORTS) { const q = F.portAsk(k, t); assert.strictEqual(q.length, 3); assert.strictEqual(new Set(q).size, 3); assert.deepStrictEqual(q, F.portAsk(k, t)); }
+  // priredba i gosti
+  assert(/fazo|faze/.test(F.act(f, { type: 'priredba', k: 'koncert' }, t2).err)); f.ar.l = 3; assert.strictEqual(F.housing(f), F.SELO.base + 30);
+  const E = F.EVENTS.koncert; assert(F.act(f, { type: 'priredba', k: 'koncert' }, t2).err, 'nema robe'); f.inv = Object.assign({}, E.need); assert(F.act(f, { type: 'priredba', k: 'koncert' }, t2).ok); assert(!f.inv.vino);
+  const g = F.newFarm(t); assert(F.arenaVisit(f, 1, g, 2, 'Gost', t2, 'd1').err, 'gost premale razine'); g.lv = 6; g.xp = F.xpAt(6); const gc = g.c;
+  assert(F.arenaVisit(f, 1, g, 2, 'Gost', t2, 'd1').ok); assert.strictEqual(g.c, gc + E.v); assert(F.arenaVisit(f, 1, g, 2, 'Gost', t2, 'd1').err, 'jednom'); assert(F.arenaVisit(f, 1, f, 1, 'Ja', t2, 'd1').err);
+  g.evd.n = F.EVENT.perDay; f.ar.ev.v = [9]; assert(F.arenaVisit(f, 1, g, 2, 'Gost', t2, 'd1').err, 'dnevna granica');
+  assert(F.act(f, { type: 'priredbaKraj' }, t2).err); c = f.c; assert(F.act(f, { type: 'priredbaKraj' }, t2 + E.h * F.H).ok); assert.strictEqual(f.c, c + Math.round(E.c * 1.05)); f.inv = Object.assign({}, E.need); assert(/čisti/.test(F.act(f, { type: 'priredba', k: 'koncert' }, t2 + E.h * F.H).err)); assert(F.act(f, { type: 'priredba', k: 'koncert' }, t2 + E.h * F.H + F.EVENT.cd).ok);
+  const pv = F.publicView(f); assert.strictEqual(pv.i3, B.start); assert.strictEqual(pv.ar.l, 3); assert(!pv.ar.g && !pv.ar.ev.v, 'susjed ne vidi popis gostiju');
+  // građu ne kradu i ne jede je selo
+  { const v = F.newFarm(t), a2 = F.newFarm(t); v.lv = a2.lv = 20; a2.c = 1e4; v.inv = { m_mramor: 50 }; assert(F.raid(v, 1, a2, 2, 'A', 'lisica', t, 'd', () => 0.5).err, 'građa se ne krade'); }
+  f.sel = { n: 5, t: t2, b: 0, s: 0, x: 'srednji', z: null, zt: 0 }; f.inv = { m_mramor: 5 }; assert(F.act(f, { type: 'opskrba', it: 'm_mramor', n: 1 }, t2).err);
+  // vila, dvorac i radionice do ★7
+  { const h = F.newFarm(t); h.c = 1e6; h.lv = 40; h.xp = F.xpAt(40); h.hl = 3; h.bld.mlin = { q: [], l: 5 }; h.pos.b.mlin = [8, 8]; assert(F.upInfo(h, 'b:mlin').lock); assert(F.act(h, { type: 'house' }, t).ok); assert(!F.upInfo(h, 'b:mlin').lock); assert(F.act(h, { type: 'up', k: 'b:mlin' }, t).ok); F.tick(h, t + 10 * F.H); assert.strictEqual(h.bld.mlin.l, 6); assert(F.upInfo(h, 'b:mlin').lock); assert(F.act(h, { type: 'house' }, t).ok); assert(F.act(h, { type: 'house' }, t).err); assert(!F.upInfo(h, 'b:mlin').lock); assert(F.B_SPEED[7] && F.B_UPTIME[7]); }
+  console.log('stancija: razine 31–40, Brijun, Arena, brodovi i priredbe ok');
 }
 { // v2.31.1 (prijedlog #42): popis otključanog za svaku razinu
   for (let L = 2; L <= F.LV_MAX; L++) {
@@ -312,7 +369,7 @@ F.setWeather('oblak'); // vrijeme (kiša, sunce) se posebno provjerava
   f.hl = 3; f.cap += F.HOUSE[3].cap; // kaštel: do 5
   for (let l = 3, tt = t2; l <= 5; l++) { assert(F.act(f, { type: 'up', k: 'b:mlin' }, tt).ok); tt += F.B_UPTIME[l] * MIN; F.tick(f, tt); assert.strictEqual(F.bLv(f.bld.mlin), l); }
   assert.strictEqual(F.qMaxOf(f.bld.mlin), F.QMAX + 2); assert.strictEqual(F.bSpeed(f.bld.mlin), 0.5);
-  assert(/najvišoj/.test(F.act(f, { type: 'up', k: 'b:mlin' }, t + 9 * F.H).err));
+  assert(/veća kuća/.test(F.act(f, { type: 'up', k: 'b:mlin' }, t + 9 * F.H).err));
   // skladište: gradi se na karti, pa daje mjesta
   const T = t + 10 * F.H, cap0 = f.cap, ss = F.freeSpot(f, 2, 2);
   assert(F.act(f, { type: 'up', k: 's', x: ss[0], y: ss[1] }, T).ok);
@@ -1002,6 +1059,11 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   const rd = await a.until(m => m.type === 'farmaVisit' && m.err);
   assert(/razini|početnik/.test(rd.err), rd.err);
   void accA;
+  // v2.52: na priredbu samo prijateljima i samo dok traje
+  a.send({ type: 'farmaArena', id: 999999 });
+  assert(/prijatelj/.test((await a.until(m => m.type === 'farmaErr')).msg));
+  a.send({ type: 'farmaArena', id: idB });
+  assert(/nema priredbe/.test((await a.until(m => m.type === 'farmaVisit' && m.err)).err));
   // razmjena (v2.28): ispod razine 12 ne ide, a nije-prijatelju nikako
   a.send({ type: 'farmaTrade', id: idB, give: { psenica: 1 }, want: { mrkva: 1 } });
   assert(/razini 12/.test((await a.until(m => m.type === 'farma' && m.err)).err), 'razmjena od razine 12');

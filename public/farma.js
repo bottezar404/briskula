@@ -78,6 +78,33 @@
     ajvar: { n: 'Ajvar', e: '🥫', p: 510 },
     sapun: { n: 'Sapun od ružmarina', e: '🧼', p: 400 },
     svijeca: { n: 'Svijeća od voska', e: '🕯️', p: 220 },
+    // v2.52: razine 31–40 i otok Brijun
+    artisoka: { n: 'Artičoka', e: '🪴', p: 90 },
+    sparoga: { n: 'Šparoge', e: '🎋', p: 118 },
+    borovnica: { n: 'Borovnice', e: '🫐', p: 62 },
+    safran: { n: 'Šafran', e: '🌸', p: 230 },
+    batat: { n: 'Batat', e: '🍠', p: 110 },
+    smokve: { n: 'Smokve', e: '🟣', p: 42 },
+    bademi: { n: 'Bademi', e: '🥜', p: 50 },
+    kesteni: { n: 'Kesteni', e: '🌰', p: 52 },
+    mmlijeko: { n: 'Magareće mlijeko', e: '🍼', p: 130 },
+    maslac: { n: 'Maslac', e: '🧈', p: 170 },
+    artpita: { n: 'Pita od artičoka', e: '🥙', p: 630 },
+    smokvenjak: { n: 'Smokvenjak', e: '🍬', p: 420 },
+    sparpasta: { n: 'Pljukanci sa šparogama', e: '🥘', p: 680 },
+    cokolada: { n: 'Čokolada s bademima', e: '🍫', p: 760 },
+    parfem: { n: 'Parfem', e: '💐', p: 720 },
+    krema: { n: 'Krema za lice', e: '🧖', p: 560 },
+    kolac: { n: 'Kolač od borovnica', e: '🍰', p: 600 },
+    haljina: { n: 'Svilena haljina', e: '👗', p: 820 },
+    rizoto: { n: 'Rižoto sa šafranom', e: '🍛', p: 1250 },
+    pire: { n: 'Kesten pire', e: '🍮', p: 950 },
+    odijelo: { n: 'Svečano odijelo', e: '🤵', p: 1350 },
+    gulas: { n: 'Gulaš s batatom', e: '🍜', p: 1080 },
+    // građa i roba koju dovoze brodovi (ključ m_): ne kradu je susjedi, ne traži se u narudžbama
+    m_mramor: { n: 'Mramor', e: '⚪', p: 150 },
+    m_svila: { n: 'Svila', e: '🧣', p: 180 },
+    m_zacini: { n: 'Začini', e: '🧂', p: 200 },
     // ribe s pecanja (v2.25): prodaju se u spremištu, ne traže se u narudžbama
     r_srdela: { n: 'Srdela', e: '🐟', p: 9, r: 0 }, r_rak: { n: 'Rak', e: '🦀', p: 11, r: 0 }, r_skoljka: { n: 'Dagnje', e: '🐚', p: 8, r: 0 },
     r_orada: { n: 'Orada', e: '🐠', p: 28, r: 1 }, r_lignja: { n: 'Lignja', e: '🦑', p: 32, r: 1 },
@@ -85,6 +112,9 @@
     r_jastog: { n: 'Jastog', e: '🦞', p: 145, r: 3 }, r_skarpina: { n: 'Škarpina', e: '🐡', p: 135, r: 3 },
     r_pas: { n: 'Morski pas', e: '🦈', p: 330, r: 4 }, r_kit: { n: 'Kit', e: '🐋', p: 400, r: 4 },
   };
+
+  // ribu s pecanja i građu s brodova susjedi ne kradu, a ne može ni u seoske zalihe
+  const noSteal = it => it.startsWith('r_') || it.startsWith('m_');
 
   // ---------- usjevi na poljima: lv = od koje razine, c = cijena sjemena, m = minute rasta, y = koliko se ubere ----------
   // v2.22: povrće raste otprilike trećinu brže (prijedlog #36)
@@ -106,6 +136,11 @@
     cesnjak: { lv: 21, c: 90, m: 120, y: 4, xp: 14 },
     ruzmarin: { lv: 24, c: 70, m: 150, y: 4, xp: 16 },
     feferoni: { lv: 27, c: 150, m: 160, y: 3, xp: 18 },
+    artisoka: { lv: 31, c: 170, m: 240, y: 3, xp: 24 },
+    sparoga: { lv: 33, c: 200, m: 300, y: 3, xp: 30 },
+    borovnica: { lv: 35, c: 180, m: 265, y: 5, xp: 28 },
+    safran: { lv: 37, c: 250, m: 420, y: 2, xp: 40 },
+    batat: { lv: 39, c: 220, m: 230, y: 3, xp: 27 },
   };
   // v2.38 (Ivan, igrači se bune): sjeme oko 40 % jeftinije, da se sadnja opet isplati i uz tržnicu
   for (const k in CROPS) CROPS[k].c = Math.max(2, Math.round(CROPS[k].c * 0.6));
@@ -120,6 +155,9 @@
     tresnja: { n: 'Trešnja', e: '🍒', lv: 17, c: 850, h: 3, it: 'tresnje', y: 4, xp: 9 },
     jabuka: { n: 'Jabuka', e: '🍎', lv: 20, c: 1000, h: 3, it: 'jabuke', y: 5, xp: 10 },
     kruska: { n: 'Kruška', e: '🍐', lv: 23, c: 1200, h: 3.5, it: 'kruske', y: 5, xp: 11 },
+    smokva: { n: 'Smokva', e: '🟣', lv: 32, c: 4000, h: 4, it: 'smokve', y: 5, xp: 14 },
+    badem: { n: 'Badem', e: '🥜', lv: 34, c: 7000, h: 4, it: 'bademi', y: 5, xp: 15 },
+    kesten: { n: 'Kesten', e: '🌰', lv: 38, c: 12000, h: 4.5, it: 'kesteni', y: 6, xp: 17 },
   };
   // ---------- štala: životinja pojede hranu (f), pa nakon m minuta da proizvod (it × y); košnica ne treba hranu ----------
   const ANIMALS = {
@@ -130,6 +168,8 @@
     krava: { n: 'Krava', e: '🐄', lv: 10, c: 700, f: { kukuruz: 3 }, m: 150, it: 'mlijeko', y: 5, xp: 8 },
     patka: { n: 'Patka', e: '🦆', lv: 13, c: 900, f: { psenica: 3 }, m: 90, it: 'perje', y: 2, xp: 8 },
     svinja: { n: 'Istarska svinja', e: '🐖', lv: 16, c: 1500, f: { krumpir: 3 }, m: 180, it: 'tartufi', y: 1, xp: 12 }, // nanjuši tartufe
+    magarac: { n: 'Magarac', e: '🐴', lv: 31, c: 5000, f: { mrkva: 4 }, m: 200, it: 'mmlijeko', y: 2, xp: 18 },
+    boskarin: { n: 'Boškarin', e: '🐂', lv: 36, c: 12000, f: { kukuruz: 5 }, m: 240, it: 'maslac', y: 2, xp: 24 },
   };
   // ---------- radionice: svaka ima recepte; posao ide u red (najviše QMAX naloga) ----------
   const BUILDINGS = {
@@ -143,6 +183,9 @@
     kuzina: { n: 'Kužina', e: '🍳', lv: 16, c: 3000 },
     pecara: { n: 'Pecara', e: '⚗️', lv: 19, c: 4000 },
     sapunara: { n: 'Sapunara', e: '🧼', lv: 25, c: 6000 },
+    cokoladarnica: { n: 'Čokoladarnica', e: '🍫', lv: 32, c: 25000 },
+    parfumerija: { n: 'Parfumerija', e: '💐', lv: 34, c: 40000 },
+    krojacnica: { n: 'Krojačnica', e: '👗', lv: 36, c: 60000 },
   };
   const RECIPES = {
     brasno: { b: 'mlin', lv: 3, in: { psenica: 3 }, m: 10, y: 1, xp: 3 },
@@ -165,6 +208,19 @@
     ajvar: { b: 'kuzina', lv: 22, in: { paprika: 4, patlidzan: 2, cesnjak: 2 }, m: 240, y: 1, xp: 24 },
     sapun: { b: 'sapunara', lv: 25, in: { ulje: 1, ruzmarin: 3 }, m: 180, y: 1, xp: 24 },
     svijeca: { b: 'sapunara', lv: 27, in: { med: 3, ruzmarin: 1 }, m: 120, y: 1, xp: 16 },
+    // v2.52 (m najviše 240, da se ostalim receptima ne promijeni trajanje)
+    artpita: { b: 'pekara', lv: 31, in: { artisoka: 3, brasno: 2, sir: 1 }, m: 180, y: 1, xp: 30 },
+    smokvenjak: { b: 'cokoladarnica', lv: 32, in: { smokve: 5, med: 1 }, m: 160, y: 1, xp: 24 },
+    sparpasta: { b: 'kuzina', lv: 33, in: { sparoga: 3, brasno: 2, jaje: 2 }, m: 180, y: 1, xp: 32 },
+    cokolada: { b: 'cokoladarnica', lv: 34, in: { bademi: 4, mlijeko: 3, m_zacini: 1 }, m: 200, y: 1, xp: 36 },
+    parfem: { b: 'parfumerija', lv: 34, in: { ruzmarin: 6, limun: 3, mmlijeko: 1 }, m: 220, y: 1, xp: 34 },
+    krema: { b: 'parfumerija', lv: 35, in: { mmlijeko: 2, med: 2 }, m: 160, y: 1, xp: 28 },
+    kolac: { b: 'slasticarna', lv: 35, in: { borovnica: 5, brasno: 2, jaje: 2 }, m: 160, y: 1, xp: 30 },
+    haljina: { b: 'krojacnica', lv: 36, in: { m_svila: 2, vuna: 2 }, m: 220, y: 1, xp: 38 },
+    rizoto: { b: 'kuzina', lv: 37, in: { safran: 2, maslac: 1, vino: 1 }, m: 240, y: 1, xp: 55 },
+    pire: { b: 'slasticarna', lv: 38, in: { kesteni: 6, mlijeko: 3, m_zacini: 1 }, m: 200, y: 1, xp: 42 },
+    odijelo: { b: 'krojacnica', lv: 38, in: { m_svila: 3, dzemper: 1, perje: 3 }, m: 240, y: 1, xp: 60 },
+    gulas: { b: 'kuzina', lv: 39, in: { batat: 4, paprika: 3, tartufi: 1 }, m: 220, y: 1, xp: 48 },
   };
   // v2.25.3 (Ivan): usjevi rastu ~40 % brže, radionice rade dvostruko brže
   for (const k in CROPS) CROPS[k].m = Math.max(1, Math.round(CROPS[k].m * 0.6));
@@ -196,10 +252,17 @@
     traktor: { n: 'Traktor', e: '🚜', lv: 15, c: 450 },
     kazun: { n: 'Kažun', e: '🛖', lv: 17, c: 600 },
     kapelica: { n: 'Kapelica', e: '⛪', lv: 20, c: 1200 },
+    fontana: { n: 'Fontana', e: '⛲', lv: 31, c: 8000 },
+    kip: { n: 'Rimski kip', e: '🗿', lv: 32, c: 12000 },
+    svjetionik: { n: 'Svjetionik', e: '🗼', lv: 35, c: 35000 },
+    vrtuljak: { n: 'Vrtuljak', e: '🎠', lv: 36, c: 45000 },
+    kolo: { n: 'Veliko kolo', e: '🎡', lv: 39, c: 80000 },
+    zlatni: { n: 'Zlatni pehar', e: '🏆', lv: 40, c: 150000 },
     // v2.34: kuće za stanovnike sela (st = koliko ljudi stane)
     kucica: { n: 'Kamena kućica', e: '🏠', lv: 9, c: 350, st: 4 },
     kucab: { n: 'Kuća s balkonom', e: '🏡', lv: 13, c: 900, st: 8 },
     palaca: { n: 'Palača', e: '🏛️', lv: 18, c: 2500, st: 16 },
+    hotel: { n: 'Hotel', e: '🏨', lv: 34, c: 30000, st: 30 },
     // zaštita od nepodopština susjeda (g = koju nepodopštinu tjera)
     strasilo: { n: 'Strašilo', e: '🎩', lv: 5, c: 120, g: 'vrane' },
     pas: { n: 'Pas čuvar', e: '🐕', lv: 6, c: 300, g: 'vepar' },
@@ -228,7 +291,7 @@
   };
   const selOf = f => f.sel || { n: 0, t: 0, b: 0, s: 0, x: 'srednji', z: null, zt: 0 };
   const law = (f, k) => !!(f.sel && f.sel.z === k);
-  const housing = f => SELO.base + f.pos.d.reduce((a, d) => a + ((DECOS[d[0]] || {}).st || 0), 0);
+  const housing = f => SELO.base + (arHas(f, 3) ? 30 : 0) + f.pos.d.reduce((a, d) => a + ((DECOS[d[0]] || {}).st || 0), 0);
   /** napredak imanja: što je više toga izgrađeno i nadograđeno, to više ljudi želi doći */
   function prosperity(f) {
     const beauty = Math.min(60, f.pos.d.filter(d => DECOS[d[0]] && !DECOS[d[0]].st && !DECOS[d[0]].g).length);
@@ -248,7 +311,7 @@
     const v = Math.max(0, Math.min(100, Object.values(parts).reduce((a, b) => a + b, 0)));
     return { v, parts };
   }
-  const taxRate = f => { const S = selOf(f); return SELO.pay * TAX[S.x].k * (S.z ? LAWS[S.z].tax || 1 : 1); };
+  const taxRate = f => { const S = selOf(f); return SELO.pay * TAX[S.x].k * (S.z ? LAWS[S.z].tax || 1 : 1) * (arHas(f, 8) ? 1.2 : 1); };
   /** selo živi i kad igrač nije tu: korak po sat (najviše 7 dana unatrag) */
   function selTick(f, now) {
     if (f.lv < SELO.lv) return;
@@ -269,7 +332,7 @@
   }
   /** koliko još hrane stane u seoske zalihe (u "obrocima"; 1 obrok = 1 🪙 vrijednosti) */
   const supplyMax = f => Math.max(200, Math.ceil(selOf(f).n * SELO.eat * SELO.sMax));
-  const orderBonus = f => 1 + 0.04 * rankOf(selOf(f).n) + (law(f, 'sajam') ? 0.15 : 0);
+  const orderBonus = f => 1 + 0.04 * rankOf(selOf(f).n) + (law(f, 'sajam') ? 0.15 : 0) + (arHas(f, 1) ? 0.05 : 0) + (arHas(f, 6) ? 0.05 : 0) + (arHas(f, 10) ? 0.1 : 0);
   // ---------- nepodopštine: napad na susjedovo imanje za novčiće ----------
   // kill = koliko usjeva uništi; bld = pokvari radionicu (treba je popraviti); zaštita (ukras g) ih otjera s GUARD šansom
   // v2.35 (Ivan: "preslabo, ništa se ne događa"): puno jače, i napadač dobije plijen (u darove 🎁)
@@ -354,8 +417,81 @@
   const ISLE = { x: LAND.max + 4, y: 4, max: 16, start: 8, step: 2, lv: 14, c: 6000 };
   const isleCost = n => !n ? ISLE.c : Math.round(1800 * Math.pow(1.5, (n - ISLE.start) / ISLE.step));
   const isleLv = n => !n ? ISLE.lv : ISLE.lv + 2 * ((n - ISLE.start) / ISLE.step + 1); // 16, 18, 20, 22
-  /** kupljena zemlja: [[x, y, stranica]] (glavni otok pa Školjić) */
-  const lands = f => f.i2 ? [[0, 0, f.land], [ISLE.x, ISLE.y, f.i2]] : [[0, 0, f.land]];
+  // v2.52 (Ivan): treći otok, Brijun, južno od imanja, od razine 31. f.i3 = stranica kupljene zemlje na njemu
+  const BRIJUN = { x: 4, y: LAND.max + 4, max: 16, start: 10, step: 2, lv: 31, c: 60000 };
+  const brijunCost = n => !n ? BRIJUN.c : [90000, 130000, 180000][(n - BRIJUN.start) / BRIJUN.step];
+  const brijunLv = n => !n ? BRIJUN.lv : BRIJUN.lv + 2 * ((n - BRIJUN.start) / BRIJUN.step + 1); // 33, 35, 37
+  const ARENA_AT = [BRIJUN.x + 4, BRIJUN.y + 1], PORT_AT = [BRIJUN.x, BRIJUN.y + 6]; // Arena 4 × 4 i luka 2 × 2 imaju stalno mjesto
+  const onBrijun = (x, y) => x >= BRIJUN.x && y >= BRIJUN.y && x < BRIJUN.x + BRIJUN.max && y < BRIJUN.y + BRIJUN.max;
+  // ---------- 🏛️ Arena (v2.52): 10 faza obnove, po jedna za svaku razinu 31–40 ----------
+  // Za fazu se skupljaju novčići (c) i roba (need), može i dio po dio; kad je sve tu, gradi se h sati. b = trajni bonus.
+  // Stanje: f.ar = { l (gotovih faza), c, g: { stvar: predano }, e (kad je faza u gradnji gotova, 0 = ne gradi se), ev (priredba), cd }
+  const ARENA = [null,
+    { n: 'Temelji', c: 40000, h: 1, need: { m_mramor: 6, kruh: 25, vino: 15 }, b: 'narudžbe plaćaju 5 % više' },
+    { n: 'Prvi lukovi', c: 60000, h: 2, need: { m_mramor: 10, ulje: 20, sir: 30 }, b: 'sreća +2 %' },
+    { n: 'Zapadni zid', c: 80000, h: 3, need: { m_mramor: 14, manestra: 15, artpita: 10 }, b: '30 mjesta za stanovnike i koncerti u Areni' },
+    { n: 'Istočni zid', c: 105000, h: 4, need: { m_mramor: 18, m_svila: 6, fuzi: 25, smokvenjak: 15 }, b: 'svaki brod prima 5 komada više' },
+    { n: 'Drugi red lukova', c: 130000, h: 6, need: { m_mramor: 22, m_svila: 8, torta: 25, sparpasta: 15 }, b: 'radionice rade 5 % brže' },
+    { n: 'Kamene klupe', c: 160000, h: 8, need: { m_mramor: 26, m_zacini: 8, ajvar: 20, jastuk: 20 }, b: 'narudžbe još 5 % više i gladijatorske igre' },
+    { n: 'Četiri kule', c: 190000, h: 10, need: { m_mramor: 30, m_zacini: 10, cokolada: 15, sapun: 20 }, b: 'sreća još +3 %' },
+    { n: 'Podzemni hodnici', c: 225000, h: 12, need: { m_mramor: 34, m_svila: 12, svijeca: 30, maraskino: 25 }, b: 'porez +20 %' },
+    { n: 'Zastave i platno', c: 260000, h: 16, need: { m_mramor: 25, m_svila: 25, m_zacini: 15, haljina: 10 }, b: 'brodovi plove 15 % brže' },
+    { n: 'Svečano otvorenje', c: 300000, h: 24, need: { m_mramor: 40, m_svila: 20, m_zacini: 20, rizoto: 15, pire: 15, vino: 50 }, b: 'narudžbe još 10 % više i filmski festival' },
+  ];
+  const arLv = l => 30 + l; // razina igrača za fazu l
+  const arHas = (f, l) => !!(f.ar && f.ar.l >= l);
+  const arLuck = f => (arHas(f, 2) ? 0.02 : 0) + (arHas(f, 7) ? 0.03 : 0);
+  /** faza koja je na redu (ili null kad je Arena gotova) */
+  const arNext = f => f.ar && f.ar.l < ARENA.length - 1 ? ARENA[f.ar.l + 1] : null;
+  // priredbe: al = od koje faze, h = trajanje, c = zarada, pop = dodatno po stanovniku, v = novčići gostu, vx = iskustvo gostu, xp = domaćinu
+  const EVENTS = {
+    koncert: { n: 'Koncert', e: '🎻', al: 3, h: 3, need: { fritule: 10, vino: 6 }, c: 4000, pop: 8, v: 300, vx: 30, xp: 150 },
+    igre: { n: 'Gladijatorske igre', e: '⚔️', al: 6, h: 5, need: { kruh: 15, manestra: 8 }, c: 9000, pop: 15, v: 600, vx: 60, xp: 300 },
+    festival: { n: 'Filmski festival', e: '🎬', al: 10, h: 8, need: { cokolada: 6, torta: 10, haljina: 2 }, c: 22000, pop: 30, v: 1200, vx: 120, xp: 700 },
+  };
+  const EVENT = { cd: 12 * H, guests: 10, guest: 0.05, perDay: 3, minLv: 5 }; // pauza nakon priredbe, najviše gostiju, +5 % po gostu, gost najviše 3 priredbe na dan
+  const evPay = f => { const ev = f.ar && f.ar.ev, E = ev && EVENTS[ev.k]; return E ? Math.round((E.c + E.pop * Math.floor(selOf(f).n)) * (1 + EVENT.guest * (ev.v || []).length)) : 0; };
+  // ---------- ⛵ trgovački brodovi (v2.52) ----------
+  // Brod natovariš proizvodima iz radionica; vrati se s novčićima (vrijednost × k) i građom (jedan komad na svakih "per" vrijednosti).
+  // Stanje: f.br = { v: [null (u luci) | { to, t, e, c, m: { stvar: n }, x (događaj na putu) }] }
+  const PORTS = {
+    trst: { n: 'Trst', e: '🏙️', lv: 31, h: 2, k: 1.1, m: { m_mramor: { per: 1500, max: 4 } } },
+    venecija: { n: 'Venecija', e: '🛶', lv: 32, h: 5, k: 1.2, m: { m_svila: { per: 1800, max: 5 }, m_mramor: { per: 2200, max: 4 } } },
+    dubrovnik: { n: 'Dubrovnik', e: '🏰', lv: 34, h: 9, k: 1.3, m: { m_zacini: { per: 1800, max: 5 }, m_mramor: { per: 1600, max: 6 } } },
+  };
+  const BROD = { hold: 20, min: 1000, ask: 1.4, askN: 3, askT: 12 * H, buy: [{ lv: 31, c: 0 }, { lv: 33, c: 45000 }, { lv: 36, c: 90000 }] };
+  const brodHold = f => BROD.hold + (arHas(f, 4) ? 5 : 0);
+  const brodMs = (f, to) => Math.round(PORTS[to].h * H * (arHas(f, 9) ? 0.85 : 1));
+  /** što se u luci sada posebno traži (plaća 40 % više); mijenja se svakih 12 h i isto je za sve igrače */
+  function portAsk(to, now) {
+    const pool = Object.keys(RECIPES).filter(k => RECIPES[k].lv <= 31 && ITEMS[k].p >= 50), b = Math.floor(now / BROD.askT), s = Object.keys(PORTS).indexOf(to), out = [];
+    for (let i = 0; out.length < BROD.askN && i < 40; i++) { const k = pool[Math.floor(hash(b * 7919 + s * 131 + i * 17 + 5) * pool.length)]; if (!out.includes(k)) out.push(k); }
+    return out;
+  }
+  /** što brod donese za teret: { n (komada), v (vrijednost), c (novčići), m: { građa: n } } */
+  function brodDeal(to, cargo, now) {
+    const P = PORTS[to], ask = portAsk(to, now); let n = 0, v = 0;
+    for (const it in cargo) { n += cargo[it]; v += cargo[it] * ITEMS[it].p * (ask.includes(it) ? BROD.ask : 1); }
+    const m = {}; for (const it in P.m) { const q = Math.min(P.m[it].max, Math.floor(v / P.m[it].per)); if (q > 0) m[it] = q; }
+    return { n, v: Math.round(v), c: Math.round(v * P.k), m };
+  }
+  /** teret iz preglednika: samo proizvodi radionica, cijeli brojevi */
+  function brodCargo(x) {
+    const out = {};
+    if (!x || typeof x !== 'object') return out;
+    for (const it of Object.keys(x).slice(0, 40)) { const n = Math.floor(+x[it]); if (RECIPES[it] && n > 0) out[it] = Math.min(100, n); }
+    return out;
+  }
+  const brodReady = (f, now) => f.br ? f.br.v.filter(b => b && now >= b.e).length : 0;
+  function arTick(f, now) {
+    const A = f.ar;
+    if (!A || !A.e || now < A.e) return;
+    A.l++;
+    (f.upd || (f.upd = [])).push({ k: 'r', l: A.l, t: A.e }); if (f.upd.length > 5) f.upd.shift();
+    A.e = 0;
+  }
+  /** kupljena zemlja: [[x, y, stranica]] (glavni otok pa Školjić pa Brijun) */
+  const lands = f => [[0, 0, f.land]].concat(f.i2 ? [[ISLE.x, ISLE.y, f.i2]] : [], f.i3 ? [[BRIJUN.x, BRIJUN.y, f.i3]] : []);
   const inLand = (f, x, y) => lands(f).some(([lx, ly, n]) => x >= lx && y >= ly && x < lx + n && y < ly + n);
   const onIsle = (x, y) => x >= ISLE.x && y >= ISLE.y && x < ISLE.x + ISLE.max && y < ISLE.y + ISLE.max;
   // v2.33 (prijedlog #43): svakih 5 razina 5 polja više, i ta su besplatna (i unatrag za već prijeđene razine)
@@ -873,7 +1009,7 @@
     const coins = res.pct ? Math.max(0, Math.min(vic.c, Math.round(lootMax(vic, att) * p))) : 0;
     const items = {};
     let left = Math.round(VB.items * p);
-    const stock = Object.keys(vic.inv).filter(it => vic.inv[it] > 0 && !it.startsWith('r_')).sort((a, b) => ITEMS[b].p - ITEMS[a].p);
+    const stock = Object.keys(vic.inv).filter(it => vic.inv[it] > 0 && !noSteal(it)).sort((a, b) => ITEMS[b].p - ITEMS[a].p);
     for (const it of stock) { if (left <= 0) break; const n = Math.min(left, Math.max(1, Math.floor(vic.inv[it] * 0.25))); if (vic.inv[it] < 2) continue; take(vic, { [it]: n }); items[it] = n; left -= n; }
     vic.c -= coins; att.c += coins;
     for (const it in items) { if (att.box.length < BOX_MAX + 5) att.box.push({ f: '⚔️ ' + vname, it, n: items[it] }); else put(att, it, items[it]); }
@@ -931,9 +1067,9 @@
   /** dio baze koji vide drugi (bez vojske po vrstama, samo veličina posade) */
   const vbPublic = vb => vb ? { l: vb.l, p: vb.p, o: vb.o || [], b: Object.fromEntries(Object.keys(vb.b || {}).map(k => [k, { p: vb.b[k].p }])), u: vb.u || 0, sh: vb.sh || 0, n: armyCount(vb) } : null;
   const QMAX = 3;
-  const LV_MAX = 30;
+  const LV_MAX = 40, LV_OLD = 30; // v2.52: do 40 (prije 30)
   const START = { c: 150, plots: 6, trees: 2, pens: 2, cap: 200 }; // v2.43.1 (prijedlog #46): početno spremište 200 (prije 160, još prije 100)
-  const MAX = { plots: 86, trees: 24, pens: 30, capLv: 40 }; // v2.43.1: 40 proširenja (prije 20) // v2.33: +5 polja svakih 5 razina (prije 56)
+  const MAX = { plots: 106, trees: 34, pens: 40, capLv: 40 }; // v2.43.1: 40 proširenja (prije 20) // v2.33: +5 polja svakih 5 razina (prije 56)
   const CAP_STEP = 60; // v2.43.1: +60 po proširenju (prije 40)
   // ---------- kuća: nadogradnja za novčiće Stancije (prijedlog #37; od v2.24 ne za dukate) ----------
   // luck = šansa za duplu berbu / plodove / proizvod; find = šansa za vrećicu novčića; cap = dodatna mjesta u spremištu
@@ -942,6 +1078,8 @@
     { n: 'Kuća s konobom', e: '🏡', lv: 4, c: 1200, luck: 0.10, find: 0.03, cap: 20 },
     { n: 'Kuća na kat', e: '🏘️', lv: 8, c: 3500, luck: 0.14, find: 0.04, cap: 60 },
     { n: 'Kaštel', e: '🏰', lv: 12, c: 8000, luck: 0.18, find: 0.05, cap: 120 },
+    { n: 'Vila', e: '🏖️', lv: 33, c: 90000, luck: 0.21, find: 0.06, cap: 300 },
+    { n: 'Dvorac', e: '👑', lv: 38, c: 220000, luck: 0.24, find: 0.07, cap: 600 },
   ];
   const houseOf = f => HOUSE[Math.min(HOUSE.length - 1, f.hl || 0)];
   const capOf = (lv, hl, skl) => START.cap + lv * CAP_STEP + HOUSE[Math.min(HOUSE.length - 1, hl || 0)].cap + (skl ? SKL[skl].cap : 0); // v2.21: veće spremište (prije 60 + 30 po proširenju)
@@ -962,13 +1100,13 @@
   // Majstor gradi jednu stvar odjednom (drugi majstor se kupuje). Najviša razina svega ovisi o kući (kao glavna zgrada).
   // Radionica (razine 1–5): radi brže i ima veći red. Skladište (zgrada 2 × 2, razine 1–5): puno više mjesta.
   // Obrambeni zid (razine 1–5): sam otjera dio nepodopština susjeda, uvijek, bez odmora.
-  const B_SPEED = [1, 1, 0.85, 0.72, 0.6, 0.5];          // po razini radionice: koliki dio vremena treba
-  const B_UPTIME = [0, 0, 5, 20, 60, 120];               // minute nadogradnje na tu razinu
+  const B_SPEED = [1, 1, 0.85, 0.72, 0.6, 0.5, 0.43, 0.37];          // po razini radionice: koliki dio vremena treba
+  const B_UPTIME = [0, 0, 5, 20, 60, 120, 240, 360];               // minute nadogradnje na tu razinu
   // v2.43.1 (prijedlog #46): skladište daje puno više mjesta i ima razine 6–8 (traže kaštel i razinu igrača lv)
   const SKL = [{ cap: 0 }, { cap: 120, c: 600, m: 2 }, { cap: 280, c: 1500, m: 10 }, { cap: 500, c: 3000, m: 30 }, { cap: 800, c: 5500, m: 60 }, { cap: 1200, c: 9000, m: 120 },
     { cap: 1700, c: 14000, m: 180, lv: 15 }, { cap: 2300, c: 20000, m: 240, lv: 18 }, { cap: 3000, c: 28000, m: 300, lv: 21 }];
   const ZID = [{ b: 0 }, { b: 0.08, c: 300, m: 2 }, { b: 0.16, c: 900, m: 10 }, { b: 0.24, c: 2000, m: 30 }, { b: 0.32, c: 4000, m: 60 }, { b: 0.4, c: 7000, m: 120 }];
-  const UP = { max: 5, skl: 4, zid: 5, bun: 6, luk: 7, mj: { lv: 10, c: 3000 } }; // od koje razine igrača: skladište, zid, bunar, lučica, drugi majstor
+  const UP = { max: 5, bld: 7, skl: 4, zid: 5, bun: 6, luk: 7, mj: { lv: 10, c: 3000 } }; // od koje razine igrača: skladište, zid, bunar, lučica, drugi majstor
   // v2.33 (prijedlog #43): 💧 cisterna (usjevi posađeni poslije rastu brže) i ⚓ lučica (više mamaca, brže se obnavljaju)
   const BUNAR = [{ g: 0 }, { g: 0.05, c: 400, m: 2 }, { g: 0.1, c: 1200, m: 10 }, { g: 0.15, c: 2600, m: 30 }, { g: 0.2, c: 4800, m: 60 }, { g: 0.25, c: 8000, m: 120 }];
   const LUKA = [{ b: 0, r: 1 }, { b: 2, r: 0.9, c: 500, m: 2 }, { b: 4, r: 0.8, c: 1400, m: 10 }, { b: 6, r: 0.7, c: 3000, m: 30 }, { b: 8, r: 0.6, c: 5500, m: 60 }, { b: 10, r: 0.5, c: 9000, m: 120 }];
@@ -984,10 +1122,11 @@
   for (let i = 0; i < B_UPTIME.length; i++) B_UPTIME[i] = Math.round(B_UPTIME[i] * SLOW);
   for (const T of [SKL, ZID, BUNAR, LUKA]) for (const r of T) if (r.m) r.m = Math.round(r.m * SLOW);
   const upMax = f => Math.min(UP.max, 2 + (f.hl || 0)); // kamena kuća 2, konoba 3, kat 4, kaštel 5
+  const bldMax = f => Math.min(UP.bld, 2 + (f.hl || 0)); // v2.52: radionice idu do ★7 (vila 6, dvorac 7)
   const bLv = b => (b && b.l) || 1;
   const bSpeed = b => B_SPEED[bLv(b)];
-  const qMaxOf = b => QMAX + (bLv(b) >= 3 ? 1 : 0) + (bLv(b) >= 5 ? 1 : 0);
-  const bUpCost = (k, l) => Math.round(BUILDINGS[k].c * 0.6 * (l - 1));
+  const qMaxOf = b => QMAX + (bLv(b) >= 3 ? 1 : 0) + (bLv(b) >= 5 ? 1 : 0) + (bLv(b) >= 7 ? 1 : 0);
+  const bUpCost = (k, l) => Math.round(BUILDINGS[k].c * 0.6 * (Math.min(l, 5) - 1)) + (l === 6 ? 20000 : l >= 7 ? 45000 : 0);
   const builders = f => 1 + (f.mj || 0);
   const upsOf = f => f.ups || [];
   /** što nadogradnja k ('b:<radionica>', 's' skladište, 'z' zid) traži za sljedeću razinu → { l, c, m (min), lock?, max? } */
@@ -1008,8 +1147,8 @@
     const bk = k.slice(2), b = f.bld[bk];
     if (!b || !BUILDINGS[bk]) return null;
     const l = bLv(b) + 1;
-    if (l > UP.max) return { l: l - 1, max: true };
-    return { l, c: bUpCost(bk, l), m: B_UPTIME[l], lock: l > upMax(f) ? 'veća kuća' : null };
+    if (l > UP.bld) return { l: l - 1, max: true };
+    return { l, c: bUpCost(bk, l), m: B_UPTIME[l], lock: l > bldMax(f) ? 'veća kuća' : null };
   }
   // završi gotove nadogradnje (zove tick i nepodopština)
   function upTick(f, now) {
@@ -1027,7 +1166,7 @@
       return false;
     });
   }
-  const upName = k => k === 'v' ? 'Tvrđava' : k === 's' ? 'Skladište' : k === 'z' ? 'Obrambeni zid' : k === 'n' ? 'Cisterna' : k === 'l' ? 'Lučica' : (BUILDINGS[k.slice(2)] || { n: '' }).n;
+  const upName = k => k === 'r' ? 'Arena' : k === 'v' ? 'Tvrđava' : k === 's' ? 'Skladište' : k === 'z' ? 'Obrambeni zid' : k === 'n' ? 'Cisterna' : k === 'l' ? 'Lučica' : (BUILDINGS[k.slice(2)] || { n: '' }).n;
   const WATER = 0.25;        // susjed zalije: usjev raste 25 % brže
   const HELP_DAY = 5;        // koliko polja jedan susjed smije zaliti jednom imanju na dan
   const HELP_PAY = { c: 3, xp: 1 }; // nagrada susjedu za svako zalijevanje
@@ -1066,7 +1205,11 @@
   const LOG_MAX = 20;
 
   // ukupno iskustva potrebno za razinu L
-  const xpAt = L => L <= 1 ? 0 : Math.round(15 * (L - 1) * (L - 1) + 15 * (L - 1));
+  // v2.52: razine 31–40 su puno teže (30 → 31 treba 6000, a 39 → 40 gotovo 30.000)
+  const xpOld = L => L <= 1 ? 0 : Math.round(15 * (L - 1) * (L - 1) + 15 * (L - 1));
+  const xpAt = L => { if (L <= LV_OLD) return xpOld(L); const n = L - LV_OLD; return xpOld(LV_OLD) + 6000 * n + 1300 * n * (n - 1); };
+  /** svo skupljeno iskustvo za ljestvicu (xo = višak skupljen dok je razina 30 bila najviša) */
+  const xpAll = f => (f.xp || 0) + (f.xo || 0);
   const levelOf = xp => { let L = 1; while (L < LV_MAX && xp >= xpAt(L + 1)) L++; return L; };
   const cropMs = k => CROPS[k].m * MIN;
   // propadanje: zreli usjev čeka barem 12 sati (ili 3 × vrijeme rasta), pa uvene
@@ -1120,9 +1263,10 @@
   const treeReady = tr => tr.t + TREES[tr.k].h * H;
   const penReady = pn => { const a = ANIMALS[pn.k]; return a.f && !pn.t ? 0 : pn.t + a.m * MIN; }; // 0 = gladna
   // koliko mjesta smiješ imati na razini L
-  const plotsMax = L => Math.min(MAX.plots, START.plots + 2 * (L - 1) + PLOT5 * Math.floor(L / 5));
-  const treesMax = L => L < 4 ? 0 : Math.min(MAX.trees, START.trees + (L - 4));
-  const pensMax = L => L < 2 ? 0 : Math.min(MAX.pens, START.pens + 2 * (L - 2)); // v2.25.8: 2 nova mjesta po razini (prije 1)
+  const over30 = L => Math.max(0, L - LV_OLD); // v2.52: iznad 30 po jedno mjesto više na svakoj razini
+  const plotsMax = L => Math.min(86, START.plots + 2 * (L - 1) + PLOT5 * Math.floor(L / 5)) + over30(L) + PLOT5 * Math.floor(over30(L) / 5);
+  const treesMax = L => L < 4 ? 0 : Math.min(24, START.trees + (L - 4)) + over30(L);
+  const pensMax = L => L < 2 ? 0 : Math.min(30, START.pens + 2 * (L - 2)) + over30(L); // v2.25.8: 2 nova mjesta po razini (prije 1)
   // cijena sljedećeg mjesta
   const plotCost = n => Math.min(600, 20 + 10 * Math.max(0, n - START.plots)); // v2.33: najviše 600 (polja ima više) // v2.27 (Ivan): puno jeftinije (prije 30 · 1,17ⁿ, kasnije i preko 10.000)
   const treeSlotCost = n => Math.round(200 * Math.pow(1.35, n - START.trees));
@@ -1158,7 +1302,7 @@
   const fmtNeed = need => Object.keys(need).map(it => need[it] + ' ' + ITEMS[it].e).join(' + ');
 
   function newFarm(now) {
-    const f = { v: 1, lvr: 1, c: START.c, xp: 0, lv: 1, cap: START.cap, capLv: 0, plots: [], trees: [], pens: [], bld: {}, inv: {}, ord: [], oseq: 0, help: null, gift: null, box: [], log: [], st: { h: 0, o: 0, s: 0 }, at: now };
+    const f = { v: 1, lvr: 1, xv: 1, c: START.c, xp: 0, lv: 1, cap: START.cap, capLv: 0, plots: [], trees: [], pens: [], bld: {}, inv: {}, ord: [], oseq: 0, help: null, gift: null, box: [], log: [], st: { h: 0, o: 0, s: 0 }, at: now };
     for (let i = 0; i < START.plots; i++) f.plots.push({});
     // prva dva polja već imaju pšenicu (da se odmah vidi kako ide)
     f.plots[0] = { c: 'psenica', t: now - cropMs('psenica') }; f.plots[1] = { c: 'psenica', t: now - cropMs('psenica') / 2 };
@@ -1180,6 +1324,7 @@
     if (P.h) out.push({ w: 'h', i: 0, x: P.h[0], y: P.h[1], sw: 2, sh: 2 });
     if (P.s) out.push({ w: 's', i: 0, x: P.s[0], y: P.s[1], sw: 2, sh: 2 }); // v2.32 skladište
     if (f.vb && f.vb.p) { out.push({ w: 'v', i: 0, x: f.vb.p[0], y: f.vb.p[1], sw: 2, sh: 2 }); (f.vb.o || []).forEach((q, i) => out.push({ w: 'o', i, k: q[0], x: q[1], y: q[2], sw: 1, sh: 1 })); for (const k in f.vb.b || {}) out.push({ w: 'k', i: k, x: f.vb.b[k].p[0], y: f.vb.b[k].p[1], sw: 2, sh: 2 }); } // v2.40 tvrđava i obrane
+    if (f.i3) { out.push({ w: 'r', i: 0, x: ARENA_AT[0], y: ARENA_AT[1], sw: 4, sh: 4 }); out.push({ w: 'u', i: 0, x: PORT_AT[0], y: PORT_AT[1], sw: 2, sh: 2 }); } // v2.52 Arena i luka na Brijunu
     return out;
   }
   // je li pravokutnik slobodan (ign = komad koji se premješta)
@@ -1197,12 +1342,15 @@
     const [fx, fy] = from || [0, 0];
     for (let y = fy; y < f.land; y++) for (let x = (y === fy ? fx : 0); x < f.land; x++) if (fits(f, x, y, sw, sh)) return [x, y];
     for (let y = 0; y < f.land; y++) for (let x = 0; x < f.land; x++) if (fits(f, x, y, sw, sh)) return [x, y];
+    for (const [bx, by, bn] of lands(f).slice(f.i2 ? 2 : 1)) for (let y = by; y < by + bn; y++) for (let x = bx; x < bx + bn; x++) if (fits(f, x, y, sw, sh)) return [x, y];
     if (f.i2) for (let y = ISLE.y; y < ISLE.y + f.i2; y++) for (let x = ISLE.x; x < ISLE.x + f.i2; x++) if (fits(f, x, y, sw, sh)) return [x, y];
     return null;
   }
   /** imanja iz prve verzije (bez karte) dobiju raspored; vraća true ako je nešto promijenjeno */
   function migrate(f) {
     let ch = false;
+    // v2.52: nove razine kreću od 30 za sve; iskustvo skupljeno preko granice ostaje zapisano za ljestvicu
+    if (!f.xv) { f.xv = 1; ch = true; if (f.lv >= LV_OLD && f.xp > xpAt(LV_OLD)) { f.xo = f.xp - xpAt(LV_OLD); f.xp = xpAt(LV_OLD); } }
     if (f.cap < capOf(f.capLv || 0, f.hl, f.skl)) { f.cap = capOf(f.capLv || 0, f.hl, f.skl); ch = true; } // starija imanja dobiju veće spremište
     if (f.lv && freePlots(f)) ch = true; // v2.33: besplatna polja i za već prijeđene razine
     if (f.pos && f.land) return ch;
@@ -1263,6 +1411,7 @@
     specialTick(f, now, rnd);
     hailTick(f, now, rnd);
     upTick(f, now);
+    arTick(f, now);
     selTick(f, now);
     vbTick(f, now);
   }
@@ -1302,7 +1451,7 @@
     // 🍀 sreća: ponekad dupli urod i vrećica novčića (veća kuća = više sreće)
     const luck = (it, y, got) => {
       const H0 = houseOf(f);
-      if (rnd() < H0.luck && invCount(f) + y <= f.cap) { put(f, it, y); got[it] = (got[it] || 0) + y; lucky++; }
+      if (rnd() < H0.luck + arLuck(f) && invCount(f) + y <= f.cap) { put(f, it, y); got[it] = (got[it] || 0) + y; lucky++; }
       if (rnd() < H0.find) { const c = Math.round((10 + rnd() * 30) * (1 + 0.5 * (f.hl || 0))); f.c += c; found += c; }
     };
     const done = (msg, got) => {
@@ -1421,6 +1570,7 @@
         if (L < SELO.lv || !f.sel) return { err: `Selo se otvara na razini ${SELO.lv}.` };
         const it = a.it, I0 = ITEMS[it], n = Math.max(1, Math.floor(+a.n) || 1);
         if (!I0 || !(f.inv[it] > 0)) return { err: 'Nemaš toga.' };
+        if (it.startsWith('m_')) return { err: 'To je građa, ne hrana.' };
         if ((f.inv[it] || 0) < n) return { err: 'Nemaš toliko.' };
         const room = supplyMax(f) - f.sel.s;
         if (room < 1) return { err: 'Zalihe su pune.' };
@@ -1437,6 +1587,102 @@
         if (f.c < cost) return { err: 'Nemaš dovoljno novčića.' };
         f.c -= cost; f.i2 = n ? n + ISLE.step : ISLE.start;
         return done(n ? `🏝️ Školjić je proširen na ${f.i2} × ${f.i2}!` : '🏝️ Školjić je tvoj! Preko mosta imaš novu zemlju za polja, stabla i zgrade.');
+      }
+      // ---------- 🏛️ Brijun: otok, Arena i brodovi (v2.52) ----------
+      case 'brijun': {
+        const n = f.i3 || 0;
+        if (n >= BRIJUN.max) return { err: 'Brijun je već sav tvoj.' };
+        const need = brijunLv(n), cost = brijunCost(n);
+        if (L < need) return { err: n ? `Brijun možeš proširiti na razini ${need}.` : `Brijun se otvara na razini ${need}.` };
+        if (f.c < cost) return { err: 'Nemaš dovoljno novčića.' };
+        f.c -= cost; f.i3 = n ? n + BRIJUN.step : BRIJUN.start;
+        if (!n) { f.ar = { l: 0, c: 0, g: {}, e: 0 }; f.br = { v: [null] }; xp += 300; }
+        return done(n ? `🏝️ Brijun je proširen na ${f.i3} × ${f.i3}!` : '🏝️ Brijun je tvoj! Čekaju te stara rimska Arena i luka s prvim brodom.');
+      }
+      case 'arena': { // prilog za fazu koja je na redu: { c } novčići ili { it, n } roba
+        const A = f.ar, P = arNext(f);
+        if (!A) return { err: 'Arena je na otoku Brijunu: prvo ga kupi.' };
+        if (!P) return { err: 'Arena je već obnovljena.' };
+        if (A.e) return { err: 'Radovi su u tijeku. Pričekaj da završe.' };
+        const l = A.l + 1;
+        if (L < arLv(l)) return { err: `${P.n}: treba razina ${arLv(l)}.` };
+        if (a.it != null) {
+          const it = String(a.it), want = own(P.need, it) ? P.need[it] - (A.g[it] || 0) : 0, n = Math.min(want, f.inv[it] || 0, Math.floor(+a.n) || 0);
+          if (want <= 0) return { err: 'To za ovu fazu više ne treba.' };
+          if (!(n > 0)) return { err: `Nemaš: ${ITEMS[it].e} ${ITEMS[it].n}.` };
+          take(f, { [it]: n }); A.g[it] = (A.g[it] || 0) + n; xp += Math.round(n * ITEMS[it].p / 5);
+        } else {
+          const want = P.c - A.c, n = Math.min(want, f.c, Math.floor(+a.c) || 0);
+          if (want <= 0) return { err: 'Novčići za ovu fazu su skupljeni.' };
+          if (!(n > 0)) return { err: 'Nemaš dovoljno novčića.' };
+          f.c -= n; A.c += n; xp += Math.floor(n / 100);
+        }
+        if (A.c < P.c || Object.keys(P.need).some(it => (A.g[it] || 0) < P.need[it])) return done();
+        A.c = 0; A.g = {}; A.e = now + P.h * H;
+        return done(`🏛️ Sve je skupljeno! Radovi počinju: ${P.n}. Gotovo za ${P.h} h.`);
+      }
+      case 'priredba': {
+        const A = f.ar, E = EVENTS[a.k];
+        if (!E) return { err: 'Nepoznata priredba.' };
+        if (!arHas(f, E.al)) return { err: `${E.n}: prvo obnovi Arenu do faze ${E.al} (${ARENA[E.al].n}).` };
+        if (A.ev) return { err: now < A.ev.e ? 'Priredba već traje.' : 'Prvo pokupi zaradu od zadnje priredbe.' };
+        if (A.cd && now < A.cd) return { err: 'Arena se još čisti od zadnje priredbe.' };
+        if (!has(f, E.need)) return { err: 'Nedostaje: ' + fmtNeed(E.need) };
+        take(f, E.need); A.ev = { k: a.k, t: now, e: now + E.h * H, v: [] };
+        return done(`${E.e} ${E.n}: priredba počinje! Pozovi susjede: svaki gost donosi ${Math.round(EVENT.guest * 100)} % više.`);
+      }
+      case 'priredbaKraj': {
+        const A = f.ar, ev = A && A.ev, E = ev && EVENTS[ev.k];
+        if (!E) return { err: 'Nema priredbe.' };
+        if (now < ev.e) return { err: 'Priredba još traje.' };
+        const c = evPay(f), n = (ev.v || []).length;
+        f.c += c; xp += E.xp; A.ev = null; A.cd = now + EVENT.cd;
+        return done(`${E.e} ${E.n}: zarada +${c} 🪙${n ? ` (gostiju: ${n})` : ''}`);
+      }
+      case 'brod': { // isplovi prvi slobodan brod: { to, cargo: { stvar: n } }
+        const P = PORTS[a.to];
+        if (!f.br) return { err: 'Luka je na otoku Brijunu: prvo ga kupi.' };
+        if (!P) return { err: 'Nepoznata luka.' };
+        if (L < P.lv) return { err: `${P.n} se otvara na razini ${P.lv}.` };
+        const i = f.br.v.findIndex(b => !b);
+        if (i < 0) return { err: 'Svi su brodovi na putu ili čekaju istovar.' };
+        const cargo = brodCargo(a.cargo), D = brodDeal(a.to, cargo, now);
+        if (!D.n) return { err: 'Natovari nešto na brod.' };
+        if (D.n > brodHold(f)) return { err: `Na brod stane najviše ${brodHold(f)} komada.` };
+        if (!has(f, cargo)) return { err: 'Nemaš sve što želiš natovariti.' };
+        if (D.v < BROD.min) return { err: `Za takav teret se ne isplati ploviti (treba vrijediti barem ${BROD.min} 🪙).` };
+        take(f, cargo);
+        const e = rnd(), x = e < 0.08 ? 'g' : e > 0.88 && e < 0.99 ? 'v' : 0; // gusari uzmu petinu novčića ili trgovac doda komad građe
+        f.br.v[i] = { to: a.to, t: now, e: now + brodMs(f, a.to), c: D.c, m: D.m, xp: Math.round(D.v / 20), x };
+        return done(`⛵ Brod je isplovio: ${P.e} ${P.n}. Vraća se za ${String(Math.round(brodMs(f, a.to) / H * 10) / 10).replace('.', ',')} h.`);
+      }
+      case 'istovar': {
+        if (!f.br || !brodReady(f, now)) return { err: 'Nijedan brod se još nije vratio.' };
+        const got = {}, notes = []; let c = 0, full = false;
+        f.br.v.forEach((b, i) => {
+          if (!b || now < b.e) return;
+          const m = Object.assign({}, b.m); let bc = b.c;
+          if (b.x === 'v') { const k = Object.keys(PORTS[b.to].m)[0]; m[k] = (m[k] || 0) + 1; }
+          if (b.x === 'g') bc = Math.round(bc * 0.8);
+          const n = Object.values(m).reduce((q, w) => q + w, 0);
+          if (n && invCount(f) + n > f.cap) { full = true; return; }
+          if (b.x === 'v') notes.push('🎁 Trgovac je dodao komad građe.');
+          if (b.x === 'g') notes.push('🏴‍☠️ Gusari su putem oteli petinu novčića.');
+          for (const it in m) { put(f, it, m[it]); got[it] = (got[it] || 0) + m[it]; }
+          c += bc; xp += b.xp || 0; f.br.v[i] = null;
+        });
+        if (!c) return { err: 'Spremište je puno! Oslobodi mjesto za građu s broda.' };
+        f.c += c;
+        return done([`⛵ Istovareno: +${c} 🪙${Object.keys(got).map(it => ` + ${got[it]} ${ITEMS[it].e}`).join('')}.`, ...notes, full ? 'Spremište je puno, dio čeka na brodu.' : ''].filter(Boolean).join(' '), got);
+      }
+      case 'kupiBrod': {
+        const B = f.br && BROD.buy[f.br.v.length];
+        if (!f.br) return { err: 'Luka je na otoku Brijunu: prvo ga kupi.' };
+        if (!B) return { err: 'Imaš sve brodove.' };
+        if (L < B.lv) return { err: `Sljedeći brod se kupuje na razini ${B.lv}.` };
+        if (f.c < B.c) return { err: `Za to treba ${B.c} 🪙.` };
+        f.c -= B.c; f.br.v.push(null);
+        return done(`⛵ Novi brod je u luci! Sad ih imaš ${f.br.v.length}.`);
       }
       // ---------- ⚔️ tvrđava i vojska (v2.40) ----------
       case 'tvrdava': {
@@ -1644,7 +1890,7 @@
         if (!has(f, r.in)) return { err: `Treba ${fmtNeed(r.in)}.` };
         take(f, r.in);
         const last = b.q.length ? b.q[b.q.length - 1].e : 0;
-        b.q.push({ r: a.r, e: Math.max(now, last) + Math.round(r.m * MIN * bSpeed(b) * (law(f, 'rad') ? 0.85 : 1)) });
+        b.q.push({ r: a.r, e: Math.max(now, last) + Math.round(r.m * MIN * bSpeed(b) * (law(f, 'rad') ? 0.85 : 1) * (arHas(f, 5) ? 0.95 : 1)) });
         return done();
       }
       case 'unmake': {
@@ -1875,6 +2121,21 @@
     logAdd(owner, { t: now, n: vname, a: 'f', k: n });
     return { n, lvUp };
   }
+  /** gost (visitor, uid vid) dođe na priredbu u Areni susjeda owner (uid oid); vraća { err } ili { ok, c, lvUp, E } */
+  function arenaVisit(owner, oid, visitor, vid, vname, now, day) {
+    if (oid === vid) return { err: 'Na svojoj priredbi si domaćin.' };
+    const ev = owner.ar && owner.ar.ev, E = ev && EVENTS[ev.k];
+    if (!E || now >= ev.e) return { err: 'Kod ovog susjeda sad nema priredbe.' };
+    if (visitor.lv < EVENT.minLv) return { err: `Na priredbe možeš od razine ${EVENT.minLv}.` };
+    if (ev.v.includes(vid)) return { err: 'Na ovoj priredbi si već bio/la.' };
+    if (ev.v.length >= EVENT.guests) return { err: 'Arena je puna, sva mjesta su zauzeta.' };
+    const d = visitor.evd && visitor.evd.d === day ? visitor.evd : (visitor.evd = { d: day, n: 0 });
+    if (d.n >= EVENT.perDay) return { err: `Danas si već bio/la na ${EVENT.perDay} priredbe. Dođi sutra!` };
+    d.n++; ev.v.push(vid); visitor.c += E.v;
+    const lvUp = addXp(visitor, E.vx);
+    logAdd(owner, { t: now, n: vname, a: 'e', k: 1 });
+    return { ok: true, c: E.v, lvUp, E };
+  }
   function logAdd(f, e) {
     const last = f.log[f.log.length - 1];
     // isti susjed isti dan: zbroji
@@ -1904,7 +2165,7 @@
     if (att.lv < R.lv) return { err: `${R.n} se otključava na razini ${R.lv}.` };
     if (att.c < R.c) return { err: `Za to treba ${R.c} 🪙.` };
     const growing = vic.plots.map((p, i) => i).filter(i => { const st = plotState(vic.plots[i], now); return st === 'grow' || st === 'ready'; });
-    const stock = Object.keys(vic.inv).filter(it => vic.inv[it] > 0 && !it.startsWith('r_'));
+    const stock = Object.keys(vic.inv).filter(it => vic.inv[it] > 0 && !noSteal(it));
     const ok = R.bld ? Object.keys(vic.bld).some(b => !vic.bld[b].br) : R.steal || R.eat ? stock.length : growing.length || (R.run && vic.pens.length);
     if (!ok) return { err: R.bld ? 'Susjed nema radionicu koju bi oluja pokvarila.' : R.steal || R.eat ? 'Susjedovo spremište je prazno.' : 'Kod susjeda sad ništa ne raste.' };
     att.c -= R.c;
@@ -2086,6 +2347,11 @@
     if (L === UP.luk) open.push({ e: '⚓', n: 'Lučica', s: 'nadogradnja kod majstora: više mamaca za pecanje' });
     if (L === ISLE.lv) open.push({ e: '🏝️', n: 'Otok Školjić', s: 'nova zemlja preko mosta, u 🛒 Gradi → Zemlja' });
     for (let n = ISLE.start; n < ISLE.max; n += ISLE.step) if (isleLv(n) === L) open.push({ e: '🏝️', n: `Školjić ${n + ISLE.step} × ${n + ISLE.step}`, s: 'u 🛒 Gradi → Zemlja' });
+    if (L === BRIJUN.lv) open.push({ e: '🏝️', n: 'Otok Brijun', s: 'Arena i luka, u 🛒 Gradi → Zemlja' });
+    for (let n = BRIJUN.start; n < BRIJUN.max; n += BRIJUN.step) if (brijunLv(n) === L) open.push({ e: '🏝️', n: `Brijun ${n + BRIJUN.step} × ${n + BRIJUN.step}`, s: 'u 🛒 Gradi → Zemlja' });
+    if (ARENA[L - 30]) open.push({ e: '🏛️', n: `Arena: ${ARENA[L - 30].n}`, s: ARENA[L - 30].b });
+    at(PORTS, (k, P) => ({ e: '⛵', n: `Plovidba: ${P.n}`, s: `${P.h} h · ${Object.keys(P.m).map(it => ITEMS[it].n.toLowerCase()).join(', ')}` }));
+    BROD.buy.forEach((B, i) => { if (i && B.lv === L) open.push({ e: '⛵', n: `${i + 1}. brod`, s: 'kupuje se u luci na Brijunu' }); });
     if (L === VB.lv) open.push({ e: '🏯', n: 'Tvrđava na Školjiću', s: 'vojska, obrane i napadi na tuđe tvrđave' });
     TVR.forEach((T, l) => { if (T && l > 1 && T.lv === L) open.push({ e: '🏯', n: `Tvrđava razine ${l}`, s: 'nadogradnja kod majstora' }); });
     if (L % 5 === 0) reward.push({ e: '🟫', n: `${PLOT5} besplatnih polja`, s: 'postavi ih u 🛒 Gradi' });
@@ -2095,15 +2361,15 @@
 
   /** dio imanja koji vidi susjed */
   function publicView(f) {
-    return { nm: f.nm || '', lv: f.lv, xp: f.xp, hl: f.hl || 0, gcd: f.gcd || {}, zid: f.zid || 0, skl: f.skl || 0, bun: f.bun || 0, luk: f.luk || 0, ups: f.ups || [], plots: f.plots, trees: f.trees, pens: f.pens, land: f.land, i2: f.i2 || 0, sel: f.sel ? { n: Math.floor(f.sel.n), z: f.sel.z } : null, pos: f.pos, vb: vbPublic(f.vb), bld: Object.fromEntries(Object.keys(f.bld).map(k => [k, { l: f.bld[k].l, q: f.bld[k].q.map(j => ({ r: j.r, e: j.e })) }])) };
+    return { nm: f.nm || '', lv: f.lv, xp: f.xp, hl: f.hl || 0, gcd: f.gcd || {}, zid: f.zid || 0, skl: f.skl || 0, bun: f.bun || 0, luk: f.luk || 0, ups: f.ups || [], plots: f.plots, trees: f.trees, pens: f.pens, land: f.land, i2: f.i2 || 0, i3: f.i3 || 0, ar: f.ar ? { l: f.ar.l, e: f.ar.e || 0, ev: f.ar.ev ? { k: f.ar.ev.k, t: f.ar.ev.t, e: f.ar.ev.e, n: (f.ar.ev.v || []).length } : null } : null, br: f.br ? { v: f.br.v.map(b => b ? { to: b.to, t: b.t, e: b.e } : null) } : null, sel: f.sel ? { n: Math.floor(f.sel.n), z: f.sel.z } : null, pos: f.pos, vb: vbPublic(f.vb), bld: Object.fromEntries(Object.keys(f.bld).map(k => [k, { l: f.bld[k].l, q: f.bld[k].q.map(j => ({ r: j.r, e: j.e })) }])) };
   }
 
   // sigurnost: tablice u koje se gleda po ključu iz preglednika nemaju prototip, pa npr. CROPS.constructor ne postoji
   // (inače bi se "constructor" prihvatio kao usjev, cijena bi bila undefined, a novčići NaN = beskonačno)
-  for (const T of [ITEMS, CROPS, TREES, ANIMALS, BUILDINGS, RECIPES, DECOS, TAX, LAWS, RAIDS, WILD, TROOPS, DEF, VOJARNE, SIZE, SPECIAL, UPS_PLAIN, WEATHER]) Object.setPrototypeOf(T, null);
+  for (const T of [ITEMS, CROPS, TREES, ANIMALS, BUILDINGS, RECIPES, DECOS, TAX, LAWS, RAIDS, WILD, TROOPS, DEF, VOJARNE, SIZE, SPECIAL, UPS_PLAIN, WEATHER, EVENTS, PORTS]) Object.setPrototypeOf(T, null);
 
   const api = {
-    NAME, NAME_MAX, farmName, feedFor, WEATHER, weatherAt, setWeather: k => { fixedW = k || null; }, GUARD_REST, guardReady, RAIN, HAIL, hailTick, GROW_RATE, FERT, fertCost, lvCoins, LEVEL_DUK_OLD, DAILY, WILD, RARITY, HUNT, wildTick, wildTier, wildCoins, FISH, FISHING, baitOf, TRADE, tradeOffer, tradeAnswer, tradeCancel, tradeClean, tradeTxt, tradeWhy, RAIDS, RAID, raid, ORDER_SLOTS, ordersOf, SPECIAL, makeSpecial, raidCheck, repairCost, HOUSE, houseOf, houseUp, capOf, ITEMS, CROPS, TREES, ANIMALS, BUILDINGS, RECIPES, DECOS, DECO_MAX, LAND, SIZE, landCost, landLv, ISLE, isleCost, isleLv, MARKET, mkCap, mkSrc, mkSat, mkFullLeft, priceMul, sellValue, SLOW, SELO, RANKS, TAX, LAWS, selOf, housing, prosperity, popWant, rankOf, happy, taxRate, selTick, supplyMax, orderBonus, BUNAR, LUKA, baitMax, lands, inLand, onIsle, PLOT5, freePlots, objects, fits, freeSpot, migrate, QMAX, LV_MAX, START, MAX, CAP_STEP, WATER, HELP_DAY, HELP_PAY, GIFT_RCV, BOX_MAX, ORDERS, LEVEL_DUK, MIN, H,
+    NAME, NAME_MAX, farmName, feedFor, WEATHER, weatherAt, setWeather: k => { fixedW = k || null; }, GUARD_REST, guardReady, RAIN, HAIL, hailTick, GROW_RATE, FERT, fertCost, lvCoins, LEVEL_DUK_OLD, DAILY, WILD, RARITY, HUNT, wildTick, wildTier, wildCoins, FISH, FISHING, baitOf, TRADE, tradeOffer, tradeAnswer, tradeCancel, tradeClean, tradeTxt, tradeWhy, RAIDS, RAID, raid, ORDER_SLOTS, ordersOf, SPECIAL, makeSpecial, raidCheck, repairCost, HOUSE, houseOf, houseUp, capOf, ITEMS, CROPS, TREES, ANIMALS, BUILDINGS, RECIPES, DECOS, DECO_MAX, LAND, SIZE, landCost, landLv, ISLE, isleCost, isleLv, BRIJUN, brijunCost, brijunLv, onBrijun, ARENA_AT, PORT_AT, ARENA, arLv, arHas, arNext, arLuck, EVENTS, EVENT, evPay, arenaVisit, PORTS, BROD, brodHold, brodMs, portAsk, brodDeal, brodReady, noSteal, xpAll, bldMax, LV_OLD, MARKET, mkCap, mkSrc, mkSat, mkFullLeft, priceMul, sellValue, SLOW, SELO, RANKS, TAX, LAWS, selOf, housing, prosperity, popWant, rankOf, happy, taxRate, selTick, supplyMax, orderBonus, BUNAR, LUKA, baitMax, lands, inLand, onIsle, PLOT5, freePlots, objects, fits, freeSpot, migrate, QMAX, LV_MAX, START, MAX, CAP_STEP, WATER, HELP_DAY, HELP_PAY, GIFT_RCV, BOX_MAX, ORDERS, LEVEL_DUK, MIN, H,
     xpAt, levelOf, cropMs, wiltMs, readyAt, plotState, treeReady, penReady, plotsMax, treesMax, pensMax, plotCost, treeSlotCost, penCost, capCost,
     invCount, has, fmtNeed, producible, newFarm, tick, act, bldJobs, helpLeft, waterable, water, gift, publicView, addXp, unlocksAt,
     VB, TVR, TROOPS, DEF, VOJARNE, NUKE, nukeWhy, BURZA, burzaStep, burzaNew, burzaTrade, KLAN, klanName, klanPayLeft, vojQMax, vbClosed, vbClosedCount, defMul, defUpCost, wallRow, TV_UPTIME, vbLv, onIsleRect, armySpace, queueSpace, armyCount, defCount, vbTick, vbDay, vbHits, vbStructs, posada, vbCheck, lootMax, ugledDelta, npcBase, npcCoins, vbPublic,

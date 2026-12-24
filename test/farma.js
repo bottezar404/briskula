@@ -217,6 +217,34 @@ F.setWeather('oblak'); // vrijeme (kiša, sunce) se posebno provjerava
   { const h = F.newFarm(t); h.c = 1e6; h.lv = 40; h.xp = F.xpAt(40); h.hl = 3; h.bld.mlin = { q: [], l: 5 }; h.pos.b.mlin = [8, 8]; assert(F.upInfo(h, 'b:mlin').lock); assert(F.act(h, { type: 'house' }, t).ok); assert(!F.upInfo(h, 'b:mlin').lock); assert(F.act(h, { type: 'up', k: 'b:mlin' }, t).ok); F.tick(h, t + 10 * F.H); assert.strictEqual(h.bld.mlin.l, 6); assert(F.upInfo(h, 'b:mlin').lock); assert(F.act(h, { type: 'house' }, t).ok); assert(F.act(h, { type: 'house' }, t).err); assert(!F.upInfo(h, 'b:mlin').lock); assert(F.B_SPEED[7] && F.B_UPTIME[7]); }
   console.log('stancija: razine 31–40, Brijun, Arena, brodovi i priredbe ok');
 }
+{ // v2.53: safari park
+  const t = 1e12, B = F.BRIJUN, H = F.H, act = (f, a, at, x) => F.act(f, a, at, () => x == null ? 0.999 : x);
+  const f = F.newFarm(t); f.lv = 40; f.xp = F.xpAt(40); f.c = 1e6; f.cap = 9999; for (const k in F.ITEMS) f.inv[k] = 200;
+  const at = { x: B.x + 7, y: B.y + 7 };
+  assert(/Brijunu/.test(act(f, { type: 'nastamba', k: 'zebra', ...at }, t).err));
+  f.i3 = 10; f.ar = { l: 0, c: 0, g: {}, e: 0 }; f.br = { v: [null] };
+  for (const k of ['constructor', '__proto__', 'nema']) for (const type of ['nastamba', 'safKupi', 'safPar', 'safMlado', 'safHrani']) assert(act(f, { type, k, ...at }, t).err, type + ' ' + k);
+  assert(act(f, { type: 'nastamba', k: 'zebra', x: 10, y: 15 }, t).err, 'samo na Brijunu'); assert(act(f, { type: 'nastamba', k: 'zebra', x: B.x + 8, y: B.y + 8 }, t).err, 'izvan kupljenog');
+  f.lv = 32; assert(/razina 33/.test(act(f, { type: 'nastamba', k: 'zebra', ...at }, t).err)); f.lv = 40;
+  let c = f.c; assert(act(f, { type: 'nastamba', k: 'zebra', ...at }, t).ok); assert.strictEqual(f.c, c - F.SAFARI.zebra.c + F.SAFARI.zebra.a * F.BOJE[0].r);
+  assert(act(f, { type: 'nastamba', k: 'zebra', x: B.x + 1, y: B.y + 1 }, t).err); assert(!F.fits(f, at.x + 1, at.y + 1, 1, 1));
+  assert(act(f, { type: 'move', what: 'n', i: 'zebra', x: 10, y: 15 }, t).err); assert(act(f, { type: 'move', what: 'n', i: '__proto__', x: 1, y: 1 }, t).err);
+  // ulaznice: najviše za vrijeme dok su site, i kupnja ne diže zaradu unatrag
+  const r1 = F.sfRate(f, 'zebra'); assert(act(f, { type: 'safPar', k: 'zebra' }, t).err, 'treba par');
+  assert(act(f, { type: 'safKupi', k: 'zebra' }, t + H).ok); assert(Math.abs(f.sf.c - r1) < 1e-6);
+  assert(Math.abs(F.sfCash(f, t + 99 * H) - (r1 + 11 * F.sfRate(f, 'zebra'))) < 1e-6, 'gladne ne zarađuju');
+  assert(/site/.test(act(f, { type: 'safHrani' }, t + H).err)); assert(act(f, { type: 'safPar', k: 'zebra' }, t + 2 * H).ok); assert(act(f, { type: 'safPar', k: 'zebra' }, t + 2 * H).err);
+  assert(act(f, { type: 'safMlado', k: 'zebra', keep: 1 }, t + 3 * H).err); assert(f.sf.z.zebra.b.v == null, 'boja se ne zna unaprijed');
+  c = f.c; const m = act(f, { type: 'safMlado', k: 'zebra', keep: 1 }, t + 12 * H); assert(m.ok && /zlatna/.test(m.msg), m.msg); assert.deepStrictEqual(f.sf.z.zebra.v, [0, 0, 3]); assert.strictEqual(f.c, c + F.SAFARI.zebra.a * 400);
+  c = f.c; const cash = Math.floor(f.sf.c); assert(act(f, { type: 'safBlagajna' }, t + 12 * H).ok); assert.strictEqual(f.c, c + cash); assert(act(f, { type: 'safBlagajna' }, t + 12 * H).err);
+  assert(act(f, { type: 'safPar', k: 'zebra' }, t + 13 * H).err, 'gladne'); assert(act(f, { type: 'safHrani', k: 'zebra' }, t + 13 * H).ok); assert.strictEqual(f.inv.psenica, 200 - 20 - 30);
+  // puna nastamba: zadržano mladunče mijenja najobičniju životinju
+  f.sf.z.zebra.v = [0, 1, 1, 1, 1, 1]; assert(act(f, { type: 'safKupi', k: 'zebra' }, t + 13 * H).err);
+  f.sf.z.zebra.b = { e: t, v: 0 }; assert(act(f, { type: 'safMlado', k: 'zebra', keep: 1 }, t + 13 * H).err); f.sf.z.zebra.b.v = 2; assert(act(f, { type: 'safMlado', k: 'zebra', keep: 1 }, t + 13 * H).ok); assert.deepStrictEqual(f.sf.z.zebra.v, [1, 1, 1, 1, 1, 2]);
+  assert(F.sfOdds([3, 3])[3] > F.sfOdds([0, 0])[3]); assert(Math.abs(F.sfOdds([1, 2]).reduce((a, b) => a + b) - 1) < 1e-9);
+  const pv = F.publicView(f); assert.strictEqual(pv.sf.z.zebra.v.length, 6); assert(!('c' in pv.sf)); assert(F.objects(pv).some(o => o.w === 'n'));
+  console.log('stancija: safari park ok');
+}
 { // v2.31.1 (prijedlog #42): popis otključanog za svaku razinu
   for (let L = 2; L <= F.LV_MAX; L++) {
     const u = F.unlocksAt(L);

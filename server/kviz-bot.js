@@ -1,4 +1,4 @@
-/* Kviz „Znalac” – botovi (dijeli se između preglednika i servera)
+/* Kviz „Znalac” – botovi (samo na serveru)
  * plan(g, p, level, rng) vraća { delay, move }: za koliko ms bot odgovara i što.
  * Bot „zna” odgovor s određenom vjerojatnošću (ovisno o jačini), a svaki bot ima
  * jednu jaču kategoriju (izabranu po imenu, ista cijelu partiju).
@@ -6,11 +6,9 @@
  *  normal – oko 65 %
  *  hard   – oko 85 %, brz
  */
-(function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory(require('./kviz.js'));
-  else root.KvizBot = factory(root.KvizEngine);
-})(typeof self !== 'undefined' ? self : this, function (K) {
-  'use strict';
+'use strict';
+const K = require('./kviz.js');
+module.exports = (() => {
   const LV = {
     easy: { p: 0.45, min: 0.35, max: 0.85 },
     normal: { p: 0.65, min: 0.25, max: 0.7 },
@@ -44,4 +42,4 @@
   // za zajedničko sučelje s ostalim botovima (ne koristi se za odluku o vremenu)
   function choose(view) { return view.legal && view.legal.length ? view.legal[0] : null; }
   return { plan, choose, strongCat };
-});
+})();

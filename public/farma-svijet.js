@@ -51,14 +51,18 @@
     resize();
 
     // ---------- tlo (otok, more, trava) – crta se jednom u pozadinski canvas ----------
+    // v2.52: Brijun se vidi tek od razine 30 (do tada je karta manja i oštrija)
+    const showB = () => !!farm.i3 || (!ro && farm.lv >= F.LV_OLD);
+    /** krajnja pločica karte (u, v) bez mora */
+    const mapEnd = () => { const M = F.LAND.max, I = F.ISLE, B = F.BRIJUN; return [I.x + I.max, Math.max(M, I.y + I.max, showB() ? B.y + B.max : 0)]; };
     function buildGround() {
-      const land = farm.land, M = F.LAND.max, I = F.ISLE, i2 = farm.i2 || 0;
-      const zl = farm.zid || 0, lk = farm.luk || 0, key = land + ':' + M + ':' + zl + ':' + i2 + ':' + lk;
+      const land = farm.land, M = F.LAND.max, I = F.ISLE, i2 = farm.i2 || 0, BR = F.BRIJUN, i3 = farm.i3 || 0, sb = showB();
+      const zl = farm.zid || 0, lk = farm.luk || 0, key = land + ':' + M + ':' + zl + ':' + i2 + ':' + lk + ':' + i3 + ':' + sb;
       if (key === groundKey && ground) return;
       groundKey = key;
       // v2.33: dva otoka – glavni (0, 0, M) i Školjić (I.x, I.y, I.max)
-      const isles = [[0, 0, M], [I.x, I.y, I.max]];
-      const lo = -SEA, hiU = I.x + I.max + SEA, hiV = Math.max(M, I.y + I.max) + SEA;
+      const isles = [[0, 0, M], [I.x, I.y, I.max]].concat(sb ? [[BR.x, BR.y, BR.max]] : []);
+      const lo = -SEA, [eu, ev] = mapEnd(), hiU = eu + SEA, hiV = ev + SEA;
       // granice u svjetskim koordinatama
       const minX = (lo - hiV) * HW - HW, maxX = (hiU - lo) * HW + HW, minY = (lo + lo) * HH - HH, maxY = (hiU + hiV) * HH + HH;
       const S = Math.min(2, Math.sqrt(11e6 / ((maxX - minX) * (maxY - minY)))); // oštrina (mobiteli ne daju prevelik canvas)
@@ -139,7 +143,15 @@
         x.fillStyle = '#2f6fa0'; x.beginPath(); x.ellipse(bx, by + 1.5, 14, 4, -0.46, 0, Math.PI); x.fill();
         if (lk >= 3) { const [kx, ky] = iso(u0 + 0.5, v1 + 0.2); x.fillStyle = '#e9e0c9'; x.fillRect(kx - 7, ky - 12, 14, 10); x.fillStyle = '#b5452f'; x.beginPath(); x.moveTo(kx - 9, ky - 12); x.lineTo(kx, ky - 19); x.lineTo(kx + 9, ky - 12); x.fill(); }
       }
-      const owned = [[0, 0, land]].concat(i2 ? [[I.x, I.y, i2]] : []);
+      // ⛵ mul u luci na Brijunu (zapadna obala)
+      if (i3) {
+        const [pu, pv] = F.PORT_AT, P = [[pu - 4, pv + 0.6], [pu + 0.1, pv + 0.6], [pu + 0.1, pv + 1.4], [pu - 4, pv + 1.4]].map(([u, v]) => iso(u, v));
+        x.fillStyle = '#7d7464'; x.beginPath(); P.forEach(([a, b], i) => i ? x.lineTo(a, b + 6) : x.moveTo(a, b + 6)); x.closePath(); x.fill();
+        x.fillStyle = '#cbc2ad'; x.beginPath(); P.forEach(([a, b], i) => i ? x.lineTo(a, b) : x.moveTo(a, b)); x.closePath(); x.fill();
+        x.strokeStyle = 'rgba(90,80,60,.4)'; x.lineWidth = 0.7;
+        for (let u = pu - 3.5; u < pu; u += 0.5) { const [a1, b1] = iso(u, pv + 0.6), [a2, b2] = iso(u, pv + 1.4); x.beginPath(); x.moveTo(a1, b1); x.lineTo(a2, b2); x.stroke(); }
+      }
+      const owned = [[0, 0, land]].concat(i2 ? [[I.x, I.y, i2]] : [], i3 ? [[BR.x, BR.y, i3]] : []);
       for (const [x0, y0, n] of owned) { wall(x0, y0, x0 + n, y0); wall(x0, y0, x0, y0 + n); wall(x0 + n, y0, x0 + n, y0 + n); wall(x0, y0 + n, x0 + n, y0 + n); }
       if (zl >= 3) { // kule na uglovima
         for (const [u, v] of [].concat(...owned.map(([x0, y0, n]) => [[x0, y0], [x0 + n, y0], [x0, y0 + n], [x0 + n, y0 + n]]))) {
@@ -177,7 +189,7 @@
     }
     function clampCam() {
       if (!farm) return;
-      const M = F.LAND.max, I = F.ISLE, mu = I.x + I.max, mv = Math.max(M, I.y + I.max), [ax] = iso(0, mv), [bx] = iso(mu, 0), [, by] = iso(mu, mv);
+      const [mu, mv] = mapEnd(), [ax] = iso(0, mv), [bx] = iso(mu, 0), [, by] = iso(mu, mv);
       cam.x = Math.max(ax - HW * 2, Math.min(bx + HW * 2, cam.x));
       cam.y = Math.max(-HH * 4, Math.min(by + HH * 2, cam.y));
     }
@@ -249,7 +261,7 @@
       } else {
         ctx.fillStyle = tr.k === 'maslina' ? '#6e5a44' : '#6b4a2c';
         ctx.beginPath(); ctx.moveTo(cx - 3, cy + 2); ctx.quadraticCurveTo(cx - 5, cy - 14, cx - 1, cy - 24); ctx.lineTo(cx + 3, cy - 24); ctx.quadraticCurveTo(cx + 1, cy - 12, cx + 4, cy + 2); ctx.fill();
-        const col = { maslina: ['#8b9b62', '#a4b27c'], limun: ['#3f7a35', '#5b9a46'], breskva: ['#4c7f36', '#6f9f4b'], tresnja: ['#2f6a35', '#4f8f47'], jabuka: ['#3a7a2e', '#5ba347'], kruska: ['#56802e', '#78a24a'] }[tr.k] || ['#356f31', '#4f8c3e'];
+        const col = { maslina: ['#8b9b62', '#a4b27c'], limun: ['#3f7a35', '#5b9a46'], breskva: ['#4c7f36', '#6f9f4b'], tresnja: ['#2f6a35', '#4f8f47'], jabuka: ['#3a7a2e', '#5ba347'], kruska: ['#56802e', '#78a24a'], smokva: ['#4a7a3c', '#6b9c52'], badem: ['#d98fa8', '#f3c1d0'], kesten: ['#3b6a2a', '#5d8d3c'] }[tr.k] || ['#356f31', '#4f8c3e'];
         const blobs = tr.k === 'maslina' ? [[-10, -30, 11], [8, -32, 12], [0, -40, 11], [-3, -27, 10]] : [[-9, -32, 12], [9, -32, 12], [0, -42, 13], [0, -28, 11]];
         for (const [ox, oy, r] of blobs) { ctx.fillStyle = col[0]; ctx.beginPath(); ctx.arc(cx + ox + sway, cy + oy, r, 0, Math.PI * 2); ctx.fill(); }
         for (const [ox, oy, r] of blobs) { ctx.fillStyle = col[1]; ctx.beginPath(); ctx.arc(cx + ox - 3 + sway, cy + oy - 3, r * 0.5, 0, Math.PI * 2); ctx.fill(); }
@@ -328,6 +340,9 @@
       slasticarna: { f: [0.15, 0.15, 1.7, 1.7], wall: ['#d9f2e6', '#b5dcc8'], roof: ['#f08aa8', '#d0678a'], h: 26, rh: 16 }, // metvica i ružičasti krov
       kuzina: { f: [0, 0, 2, 2], wall: ['#f5e2b0', '#dcc48c'], roof: ['#b0402c', '#8e2f1f'], h: 24, rh: 18 },             // žuta s tamnocrvenim krovom
       pecara: { f: [0.2, 0.2, 1.6, 1.6], wall: ['#bdb6a8', '#9f9789'], roof: ['#b87333', '#955a24'], h: 34, rh: 10 },      // kamena s bakrenim krovom
+      cokoladarnica: { f: [0.1, 0.1, 1.8, 1.8], wall: ['#f3dcc0', '#d9bd9b'], roof: ['#6b3f2a', '#4f2c1c'], h: 32, rh: 20 }, // bež sa smeđim krovom
+      parfumerija: { f: [0.2, 0.1, 1.6, 1.8], wall: ['#fbe3ee', '#e3c3d3'], roof: ['#b04a8a', '#8a336a'], h: 34, rh: 24 },   // ružičasta s tamnoružičastim krovom
+      krojacnica: { f: [0, 0.15, 2, 1.7], wall: ['#dfe9f5', '#bccbe0'], roof: ['#24467a', '#17315a'], h: 36, rh: 14 },     // svijetloplava s tamnoplavim krovom
       sapunara: { f: [0.1, 0.1, 1.8, 1.8], wall: ['#e7e3f7', '#c9c2e6'], roof: ['#4aa3a0', '#357f7d'], h: 28, rh: 18 },    // lavanda zidovi, tirkizni krov
     };
     function barrel(x, y, s) {
@@ -435,6 +450,15 @@
         ctx.fillStyle = '#3d3d3d'; ctx.beginPath(); ctx.ellipse(bcx - 29, bcy - 2, 6, 5, 0, 0, Math.PI * 2); ctx.fill();
         if (busy) for (let i = 0; i < 2; i++) { const p = ((t / 1400) + i / 2) % 1; ctx.fillStyle = `rgba(245,245,245,${0.5 * (1 - p)})`; ctx.beginPath(); ctx.arc(bcx - 29 + p * 4, bcy - 8 - p * 14, 2.5 + p * 3, 0, Math.PI * 2); ctx.fill(); }
       }
+      if (k === 'cokoladarnica') { // sanduk s pločicama čokolade
+        ctx.fillStyle = '#8a5a35'; ctx.fillRect(bcx - 40, bcy + 2, 18, 8); ctx.fillStyle = '#4a2716';
+        for (let i = 0; i < 3; i++) ctx.fillRect(bcx - 38 + i * 5.5, bcy - 2 - (i % 2) * 2, 4.5, 6);
+      } else if (k === 'parfumerija') { // bočice u boji
+        for (const [ox, c] of [[-38, '#e07ab0'], [-30, '#8fc7e8'], [-22, '#f1cf6a']]) { ctx.fillStyle = c; ctx.beginPath(); ctx.ellipse(bcx + ox, bcy + 6, 3.6, 5, 0, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#d9b25a'; ctx.fillRect(bcx + ox - 1.5, bcy - 2, 3, 4); }
+      } else if (k === 'krojacnica') { // lutka s haljinom
+        const px = bcx - 32, py = bcy + 8; ctx.fillStyle = '#6b4a2c'; ctx.fillRect(px - 1, py - 8, 2, 10);
+        ctx.fillStyle = '#d64a6a'; ctx.beginPath(); ctx.moveTo(px - 3, py - 24); ctx.lineTo(px + 3, py - 24); ctx.lineTo(px + 2, py - 17); ctx.lineTo(px + 8, py - 5); ctx.lineTo(px - 8, py - 5); ctx.lineTo(px - 2, py - 17); ctx.closePath(); ctx.fill();
+      }
       if (busy && k !== 'mlin' && k !== 'pekara') {
         // dim iz dimnjaka dok radi
         for (let i = 0; i < 3; i++) { const p = ((t / 1600) + i / 3) % 1; ctx.fillStyle = `rgba(240,240,240,${0.55 * (1 - p)})`; ctx.beginPath(); ctx.arc(g.apex[0] + 8 + p * 6, g.apex[1] - 4 - p * 22, 4 + p * 5, 0, Math.PI * 2); ctx.fill(); }
@@ -464,7 +488,7 @@
       const hgt = hl >= 2 ? 54 : 34;
       let tower = null;
       if (hl >= 3) tower = box(o.x - 0.1, o.y - 0.1, 0.8, 0.8, ['#d9cba8', '#c1b28c'], ['#8f8169', '#7a6d57'], hgt + 34, 4); // kula iza kuće
-      const g = box(o.x, o.y, 2, 2, hl >= 3 ? ['#efe2c2', '#d6c7a2'] : ['#f1e8d4', '#d9ccb0'], ['#c8553b', '#a3402b'], hgt, 24);
+      const g = box(o.x, o.y, 2, 2, hl >= 5 ? ['#fbf3df', '#e6d8b4'] : hl >= 4 ? ['#fff8ea', '#ead9bd'] : hl >= 3 ? ['#efe2c2', '#d6c7a2'] : ['#f1e8d4', '#d9ccb0'], hl >= 5 ? ['#3f6fa0', '#2d557f'] : ['#c8553b', '#a3402b'], hgt, 24);
       const win = (px, py) => { ctx.fillStyle = '#3d6f97'; ctx.beginPath(); ctx.moveTo(px - 4, py + 2); ctx.lineTo(px + 4, py - 2); ctx.lineTo(px + 4, py - 11); ctx.lineTo(px - 4, py - 7); ctx.fill(); };
       const shut = (lx, ly) => { ctx.fillStyle = '#4e86b0'; ctx.beginPath(); ctx.moveTo(lx - 12, ly - 16); ctx.lineTo(lx - 4, ly - 12); ctx.lineTo(lx - 4, ly - 22); ctx.lineTo(lx - 12, ly - 26); ctx.fill();
         ctx.beginPath(); ctx.moveTo(lx + 4, ly - 12); ctx.lineTo(lx + 12, ly - 8); ctx.lineTo(lx + 12, ly - 18); ctx.lineTo(lx + 4, ly - 22); ctx.fill(); };
@@ -492,6 +516,108 @@
         ctx.fillStyle = '#d6332f'; ctx.beginPath(); ctx.moveTo(fx, fy - 26); ctx.quadraticCurveTo(fx + 9, fy - 24 + wv, fx + 18, fy - 22); ctx.lineTo(fx, fy - 16); ctx.fill();
         ctx.fillStyle = '#3d6f97'; ctx.fillRect(k.Lp[0] + 8, k.Lp[1] - hgt - 20, 4, 8);
       }
+      if (hl >= 4) { // vila: terasa sa stupovima ispred vrata i bazen
+        for (let i = 0; i < 4; i++) { const px = rx - 17 + i * 11, py = ry + 13 - i * 5.5; ctx.fillStyle = '#fffdf5'; ctx.fillRect(px, py - 24, 3.5, 24); }
+        ctx.fillStyle = '#e8dcc0'; ctx.beginPath(); ctx.moveTo(rx - 20, ry - 9); ctx.lineTo(rx + 20, ry - 29); ctx.lineTo(rx + 20, ry - 34); ctx.lineTo(rx - 20, ry - 14); ctx.closePath(); ctx.fill();
+        const [bx, by] = iso(o.x + 1.35, o.y + 1.75); ctx.fillStyle = '#e8dcc0'; ctx.beginPath(); ctx.ellipse(bx, by, 15, 7, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#46b6d8'; ctx.beginPath(); ctx.ellipse(bx, by, 12, 5.2, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.ellipse(bx + Math.sin((t || 0) / 700) * 3, by, 5, 1.8, 0, 0, Math.PI); ctx.stroke();
+      }
+      if (hl >= 5) { // dvorac: dvije tanke kule sa zlatnim vrhom
+        for (const [px, py] of [[g.Lp[0] + 5, g.Lp[1]], [g.Rp[0] - 5, g.Rp[1]]]) {
+          ctx.fillStyle = '#f3e7c8'; ctx.fillRect(px - 6, py - hgt - 22, 12, hgt + 22); ctx.fillStyle = '#dccda5'; ctx.fillRect(px, py - hgt - 22, 6, hgt + 22);
+          ctx.fillStyle = '#3f6fa0'; ctx.beginPath(); ctx.moveTo(px - 9, py - hgt - 21); ctx.lineTo(px, py - hgt - 44); ctx.lineTo(px + 9, py - hgt - 21); ctx.fill();
+          ctx.fillStyle = '#ffd65a'; ctx.beginPath(); ctx.arc(px, py - hgt - 45, 2.6, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+    }
+    // 🏛️ Arena na Brijunu (v2.52): rimski amfiteatar koji raste s fazama obnove (0 = ruševina, 10 = cijela sa zastavama)
+    function drawArena(o, t) {
+      const A = farm.ar || { l: 0 }, l = A.l || 0, now = nowFn(), [cx, cy] = iso(o.x + 2, o.y + 2), RX = 94, RY = 47, N = 40;
+      const build = A.e && now < A.e, ev = A.ev && now < A.ev.e ? A.ev : null;
+      shadow(cx, cy + 2, RX + 6);
+      // koliko je visok zid na segmentu i (kut 0 = desno, raste prema dolje): prizemlje pa kat, zapad prije istoka
+      const T1 = 25, T2 = 22, tier = i => {
+        const a = (i + 0.5) / N, h = hash(i, 77); // a 0,25 = prednja strana, 0,5 = lijeva
+        const west = a > 0.25 && a < 0.75;
+        const one = l >= 4 || (l === 3 && (west || h > 0.6)) || (l === 2 && h > 0.45) || (l === 1 && h > 0.85);
+        const two = l >= 8 || (l >= 6 && (west || h > 0.55)) || (l === 5 && h > 0.5);
+        return one && two && l >= 5 ? 2 : one ? 1 : 0;
+      };
+      const pt = (i, k, z) => { const a = i / N * Math.PI * 2; return [cx + Math.cos(a) * RX * k, cy + Math.sin(a) * RY * k - z]; };
+      const quad = (p, c) => { ctx.fillStyle = c; ctx.beginPath(); ctx.moveTo(p[0][0], p[0][1]); for (let q = 1; q < p.length; q++) ctx.lineTo(p[q][0], p[q][1]); ctx.closePath(); ctx.fill(); };
+      const seg = (i, back) => {
+        const n = tier(i), h = n === 2 ? T1 + T2 + (l >= 10 ? 6 : 0) : n === 1 ? T1 : 4 + hash(i, 5) * 5, k = back ? 0.93 : 1;
+        const lum = 74 + 12 * Math.cos((i + 0.5) / N * Math.PI * 2 - 2.6) - (back ? 9 : 0);
+        const a = pt(i, k, 0), b = pt(i + 1, k, 0), c = pt(i + 1, k, h), d = pt(i, k, h);
+        quad([a, b, c, d], `hsl(40, 30%, ${lum}%)`);
+        const hole = (z, hh) => { // luk
+          const x1 = a[0] + (b[0] - a[0]) * 0.24, y1 = a[1] + (b[1] - a[1]) * 0.24, x2 = a[0] + (b[0] - a[0]) * 0.76, y2 = a[1] + (b[1] - a[1]) * 0.76;
+          ctx.fillStyle = ev && (i + Math.floor(t / 500)) % 3 === 0 ? '#ffcf6a' : back ? '#8a7a5e' : '#5a4b37';
+          ctx.beginPath(); ctx.moveTo(x1, y1 - z); ctx.lineTo(x1, y1 - z - hh * 0.65); ctx.quadraticCurveTo((x1 + x2) / 2, (y1 + y2) / 2 - z - hh * 1.25, x2, y2 - z - hh * 0.65); ctx.lineTo(x2, y2 - z); ctx.closePath(); ctx.fill();
+        };
+        if (n >= 1) hole(1, T1 - 8);
+        if (n >= 2) hole(T1 + 2, T2 - 8);
+        ctx.strokeStyle = 'rgba(110,90,60,.45)'; ctx.lineWidth = 1;
+        for (let q = 1; q <= n; q++) { const z = q === 1 ? T1 : T1 + T2; ctx.beginPath(); ctx.moveTo(a[0], a[1] - z); ctx.lineTo(b[0], b[1] - z); ctx.stroke(); }
+        const e = pt(i + 1, k - 0.07, h), g = pt(i, k - 0.07, h); quad([d, c, e, g], `hsl(42, 34%, ${Math.min(92, lum + 10)}%)`); // debljina zida
+      };
+      const el = (k, c, z) => { ctx.fillStyle = c; ctx.beginPath(); ctx.ellipse(cx, cy - (z || 0), RX * k, RY * k, 0, 0, Math.PI * 2); ctx.fill(); };
+      el(0.98, l ? '#cdbf9f' : '#a9a27c');
+      for (let i = N / 2; i < N; i++) seg(i, true); // stražnja polovica
+      if (l >= 6) { for (const [k, c] of [[0.84, '#e4d8bb'], [0.75, '#cfc09c'], [0.66, '#e4d8bb'], [0.57, '#cfc09c']]) el(k, c, 6 * (k - 0.4)); }
+      el(0.48, '#e0c588'); ctx.strokeStyle = 'rgba(120,95,50,.5)'; ctx.lineWidth = 1.5; ctx.stroke();
+      if (l >= 8) { ctx.fillStyle = '#6d5a3c'; ctx.fillRect(cx - 10, cy - 1.5, 20, 3); } // ulaz u podzemlje
+      if (!l) for (const [ox, oy, w] of [[-40, 6, 12], [22, -8, 16], [46, 10, 10], [-12, 16, 14], [-54, -6, 9]]) { ctx.fillStyle = '#cfc4a8'; ctx.fillRect(cx + ox, cy + oy - 6, w, 7); ctx.fillStyle = '#a99d80'; ctx.fillRect(cx + ox, cy + oy, w, 3); }
+      if (ev) { // priredba: pozornica i publika
+        ctx.fillStyle = '#7a3b2a'; ctx.beginPath(); ctx.ellipse(cx, cy, 20, 9, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.drawImage(emo(F.EVENTS[ev.k].e), cx - 11, cy - 22 + Math.sin(t / 250) * 2, 22, 22);
+        for (let i = 0; i < 26; i++) { const a = i / 26 * Math.PI * 2, k = 0.6 + (i % 3) * 0.08; ctx.fillStyle = ['#e0574a', '#4a8fd0', '#f0c04a', '#6bb35a', '#b07ad0'][i % 5]; ctx.beginPath(); ctx.arc(cx + Math.cos(a) * RX * k, cy + Math.sin(a) * RY * k - 4 - Math.abs(Math.sin(t / 300 + i)) * 2, 2.4, 0, Math.PI * 2); ctx.fill(); }
+      }
+      for (let i = 0; i < N / 2; i++) seg(i, false); // prednja polovica
+      const top = T1 + (l >= 5 ? T2 : 0);
+      if (l >= 7) for (const a of [0.09, 0.41, 0.59, 0.91]) { // četiri kule
+        const [px, py] = pt(a * N, 1.02, 0), h = top + 14;
+        ctx.fillStyle = '#e6dabd'; ctx.fillRect(px - 8, py - h, 8, h); ctx.fillStyle = '#c8b990'; ctx.fillRect(px, py - h, 8, h);
+        ctx.fillStyle = '#5a4b37'; ctx.fillRect(px - 5, py - h + 6, 3, 7); ctx.fillRect(px + 2, py - h + 6, 3, 7);
+        ctx.fillStyle = '#f2e9d2'; ctx.fillRect(px - 9.5, py - h - 3, 19, 4);
+        if (l >= 9) { ctx.strokeStyle = '#4a3b28'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(px, py - h - 3); ctx.lineTo(px, py - h - 24); ctx.stroke(); const w = Math.sin(t / 300 + a * 9) * 2; ctx.fillStyle = a < 0.5 ? '#d6332f' : '#2f6fb5'; ctx.beginPath(); ctx.moveTo(px, py - h - 24); ctx.quadraticCurveTo(px + 8, py - h - 21 + w, px + 15, py - h - 19); ctx.lineTo(px, py - h - 13); ctx.fill(); }
+      }
+      if (build) { // skela i majstor
+        ctx.strokeStyle = '#8a6a3e'; ctx.lineWidth = 1.8; const [px, py] = pt(N * 0.33, 1.03, 0);
+        ctx.beginPath(); for (let q = 0; q < 3; q++) { ctx.moveTo(px + q * 14, py + q * 5); ctx.lineTo(px + q * 14, py + q * 5 - top - 8); } for (let z = 12; z < top + 8; z += 14) { ctx.moveTo(px - 3, py - z); ctx.lineTo(px + 31, py + 10 - z); } ctx.stroke();
+        ctx.drawImage(emo('👷'), px + 6, py - top * 0.6 - 16, 18, 18);
+        const h = (F.ARENA[l + 1] || { h: 1 }).h * F.H; bar(cx, cy + RY + 4, 1 - (A.e - now) / h, '#ffd65a');
+      }
+      if (!ro && A.ev && now >= A.ev.e) bubble(cx, cy - top - 14, '🪙', t);
+      else if (ro && ev) bubble(cx, cy - top - 14, '🎟️', t);
+    }
+    // ⛵ luka na Brijunu: lučka kućica, mul (u podlozi) i brodovi koji su u luci
+    function drawShip(x, y, t, id, load) {
+      ctx.save(); ctx.translate(x, y + Math.sin(t / 420 + id) * 1.4);
+      ctx.fillStyle = 'rgba(255,255,255,.45)'; ctx.beginPath(); ctx.ellipse(0, 1, 26, 5, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#7a4a26'; ctx.beginPath(); ctx.moveTo(-24, -10); ctx.lineTo(24, -10); ctx.quadraticCurveTo(22, 1, 14, 1); ctx.lineTo(-15, 1); ctx.quadraticCurveTo(-24, -2, -24, -10); ctx.fill();
+      ctx.fillStyle = '#f3e7c8'; ctx.fillRect(-24, -12, 48, 3);
+      ctx.fillStyle = '#5a3d22'; ctx.fillRect(-1, -48, 2.4, 38);
+      const w = Math.sin(t / 500 + id) * 2; ctx.fillStyle = ['#f7f1e0', '#f5dfc0', '#dfeaf5'][id % 3]; ctx.beginPath(); ctx.moveTo(1, -46); ctx.quadraticCurveTo(20 + w, -30, 19, -15); ctx.lineTo(1, -15); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(-2, -42); ctx.quadraticCurveTo(-13 + w, -28, -14, -15); ctx.lineTo(-2, -15); ctx.fill();
+      ctx.fillStyle = ['#c8432f', '#2f6fb5', '#3f8a4a'][id % 3]; ctx.fillRect(1, -27, 17, 4);
+      if (load) { ctx.fillStyle = '#c99a4f'; ctx.fillRect(-20, -18, 8, 7); ctx.fillStyle = '#e8e4da'; ctx.fillRect(-11, -17, 7, 6); }
+      ctx.restore();
+    }
+    function drawPort(o, t) {
+      const now = nowFn(), v = (farm.br && farm.br.v) || [];
+      // brodovi uz mul: sidrište za svaki brod; onaj koji je na putu se ne vidi
+      [[-3.4, -0.2], [-1.5, -0.4], [-2.4, 2.6]].forEach(([du, dv], i) => {
+        if (i >= v.length || (v[i] && now < v[i].e)) return;
+        const [x, y] = iso(o.x + du, o.y + dv); drawShip(x, y, t, i, !!v[i]);
+        if (v[i] && !ro) bubble(x, y - 48, '📦', t);
+      });
+      const g = box(o.x + 0.35, o.y + 0.2, 1.4, 1.6, ['#f4ead2', '#d8caa8'], ['#2f7f95', '#226274'], 28, 14);
+      const dx = (g.Bp[0] + g.Rp[0]) / 2, dy = (g.Bp[1] + g.Rp[1]) / 2, lx = (g.Lp[0] + g.Bp[0]) / 2, ly = (g.Lp[1] + g.Bp[1]) / 2;
+      ctx.fillStyle = '#6b4a2c'; ctx.beginPath(); ctx.moveTo(dx - 6, dy + 3); ctx.lineTo(dx + 6, dy - 3); ctx.lineTo(dx + 6, dy - 19); ctx.lineTo(dx - 6, dy - 13); ctx.fill();
+      ctx.drawImage(emo('⚓'), lx - 8, ly - 24, 16, 16);
+      for (const [ox, oy, c] of [[34, 14, '#a8743f'], [42, 8, '#c99a4f'], [38, 4, '#8a5a35']]) { ctx.fillStyle = c; ctx.fillRect(g.cx + ox - 5, g.cy + oy - 9, 10, 9); }
     }
     // 📦 skladište (v2.32): kamena zgrada s velikim vratima i sanducima; raste s razinom
     function drawSkl(o, t) {
@@ -1021,11 +1147,12 @@
         const cols = ['#ff6b8a', '#ffd34e', '#ffffff', '#c77dff', '#ff8c42'];
         for (let i = 0; i < 9; i++) { const h = hash(o.x * 7 + i, o.y * 5 - i); ctx.fillStyle = cols[i % 5]; ctx.beginPath(); ctx.arc(cx + (h - 0.5) * 34, cy + (hash(i, o.x + o.y) - 0.5) * 14 - 2, 2.6, 0, Math.PI * 2); ctx.fill(); }
       } else if (D0 && D0.st) { // v2.34: kuće u selu
-        const L0 = { kucica: [['#efe6d2', '#d9cdb2'], ['#c8553d', '#a8432f'], 16, 11], kucab: [['#f3ead8', '#ddd0b5'], ['#b8663a', '#97512c'], 24, 12], palaca: [['#f1ead9', '#dcd2bb'], ['#6f8f9e', '#587684'], 32, 9] }[k] || [['#eee', '#ddd'], ['#c55', '#a44'], 16, 10];
+        const L0 = { kucica: [['#efe6d2', '#d9cdb2'], ['#c8553d', '#a8432f'], 16, 11], kucab: [['#f3ead8', '#ddd0b5'], ['#b8663a', '#97512c'], 24, 12], palaca: [['#f1ead9', '#dcd2bb'], ['#6f8f9e', '#587684'], 32, 9], hotel: [['#fdf6e6', '#e5d8bf'], ['#2f8f9d', '#22707c'], 46, 5] }[k] || [['#eee', '#ddd'], ['#c55', '#a44'], 16, 10];
         const g = box(o.x, o.y, 1, 1, L0[0], L0[1], L0[2], L0[3]);
         ctx.fillStyle = '#5b3d22'; ctx.fillRect(g.Bp[0] - 13, g.Bp[1] - 15 + (k === 'kucica' ? 4 : 0), 5, 9); // vrata
-        ctx.fillStyle = '#3d6b8a'; for (let r = 0; r < (k === 'kucica' ? 1 : 2); r++) ctx.fillRect(g.Bp[0] + 6, g.Bp[1] - 14 - r * 10, 5, 5); // prozori
+        ctx.fillStyle = '#3d6b8a'; for (let r = 0; r < (k === 'kucica' ? 1 : k === 'hotel' ? 4 : 2); r++) ctx.fillRect(g.Bp[0] + 6, g.Bp[1] - 14 - r * 10, 5, 5); // prozori
         if (k === 'kucab') { ctx.fillStyle = '#7a5532'; ctx.fillRect(g.Bp[0] + 2, g.Bp[1] - 16, 13, 2); }
+        if (k === 'hotel') { ctx.fillStyle = '#3d6b8a'; for (let r = 1; r < 4; r++) ctx.fillRect(g.Bp[0] - 14, g.Bp[1] - 18 - r * 9, 5, 5); ctx.drawImage(emo('⭐'), cx - 6, cy - 66, 12, 12); }
         if (k === 'palaca') { ctx.fillStyle = '#e2d9c3'; for (let i = -1; i <= 1; i++) ctx.fillRect(g.Bp[0] - 4 + i * 8, g.Bp[1] - 30, 3, 26); }
       } else if (k === 'suhozid') {
         const g = box(o.x, o.y, 1, 1, ['#cfc6b2', '#b5ab95'], ['#d8cfba', '#c4baa3'], 9, 0);
@@ -1064,7 +1191,7 @@
         if (Math.sin(t / 500) > 0.6) ctx.drawImage(emo('⚡'), cx + 2, cy - 60, 12, 12);
       } else {
         const D = F.DECOS[k]; if (!D) return;
-        const s = k === 'palma' ? 52 : k === 'kapelica' || k === 'kazun' ? 46 : k === 'traktor' || k === 'suncobran' ? 38 : 30;
+        const s = k === 'kolo' || k === 'svjetionik' ? 64 : k === 'vrtuljak' || k === 'palma' ? 52 : k === 'kip' || k === 'fontana' || k === 'zlatni' ? 42 : k === 'kapelica' || k === 'kazun' ? 46 : k === 'traktor' || k === 'suncobran' ? 38 : 30;
         shadow(cx, cy, s / 3);
         if (k === 'fenjer') { const gl = ctx.createRadialGradient(cx, cy - 14, 2, cx, cy - 14, 26); gl.addColorStop(0, 'rgba(255,210,120,.5)'); gl.addColorStop(1, 'rgba(255,210,120,0)'); ctx.fillStyle = gl; ctx.beginPath(); ctx.arc(cx, cy - 14, 26, 0, Math.PI * 2); ctx.fill(); }
         ctx.drawImage(emo(D.e), cx - s / 2, cy - s + 4, s, s);
@@ -1111,6 +1238,7 @@
         ctx.fillStyle = '#5a3d12'; ctx.font = 'bold 9px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.fillText('PRODAJE SE', sx + 1, sy - 25);
       };
       if (!ro && farm.land < M) sign(farm.land + 1, farm.land / 2);
+      if (showB()) { const B = F.BRIJUN, n = farm.i3 || 0; if (!ro && n < B.max) sign(B.x + n + 1, B.y + Math.max(n, B.max) / 2); } // 🏝️ Brijun
       { const I = F.ISLE, n = farm.i2 || 0; if (!ro && n < I.max) sign(I.x + n + 1, I.y + Math.max(n, I.max) / 2); } // 🏝️ Školjić
       const objs = F.objects(farm).sort((a, b) => (a.x + a.sw + a.y + a.sh) - (b.x + b.sw + b.y + b.sh) || a.x - b.x);
       // istaknuta pločica ispod miša
@@ -1194,6 +1322,8 @@
       else if (o.w === 'h') drawHouse(o, t);
       else if (o.w === 's') drawSkl(o, t);
       else if (o.w === 'v') drawTvr(o, t);
+      else if (o.w === 'r') drawArena(o, t);
+      else if (o.w === 'u') drawPort(o, t);
       else if (o.w === 'o') drawDef(o, t);
       else if (o.w === 'k') drawVoj(o, t);
       else if (o.w === 'd') { drawDeco(o, t); const D = F.DECOS[o.k]; if (D && D.g && farm.gcd && farm.gcd[o.k] > nowFn()) { const [cx, cy] = iso(o.x + 0.5, o.y + 0.5); ctx.globalAlpha = 0.6 + 0.4 * Math.sin(t / 500); ctx.drawImage(emo('💤'), cx + 6, cy - 44, 14, 14); ctx.globalAlpha = 1; } }
@@ -1229,7 +1359,7 @@
       const [x, y] = toTile(wx, wy);
       const o = objs.find(q => x >= q.x && x < q.x + q.sw && y >= q.y && y < q.y + q.sh);
       if (o) return { o, x, y };
-      return { x, y, land: F.inLand(farm, x, y), map: (x >= 0 && y >= 0 && x < F.LAND.max && y < F.LAND.max) || F.onIsle(x, y), isle: F.onIsle(x, y) };
+      return { x, y, land: F.inLand(farm, x, y), map: (x >= 0 && y >= 0 && x < F.LAND.max && y < F.LAND.max) || F.onIsle(x, y) || (showB() && F.onBrijun(x, y)), isle: F.onIsle(x, y), brijun: F.onBrijun(x, y) };
     }
 
     // ---------- miš i prsti: povlačenje, zumiranje, dodir ----------

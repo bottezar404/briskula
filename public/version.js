@@ -7,7 +7,8 @@
 // test/version.js provjerava da se broj slaže s package.json.
 (function () {
   const NOTES = [
-  { v: '2.52.1', d: '2026-12-24', t: 'Sigurnost: server sada provjerava identitet baze podataka prije spajanja.' },
+  { v: '2.52.2', d: '2026-12-24', t: 'Sigurnost: server sada provjerava identitet baze podataka prije spajanja.' },
+  { v: '2.52.1', d: '2026-12-24', t: 'Soba se više ne briše dok u njoj čekaš prijatelja, a ako je u međuvremenu nestala, igra ti to javi.' },
   { v: '2.52.0', d: '2026-12-24', t: 'Stancija ide do razine 40: otok Brijun s Arenom i priredbama, trgovački brodovi, novi usjevi i radionice, vila i dvorac.' },
   { v: '2.51.5', d: '2026-12-24', t: 'Kviz: točni odgovori sad su samo na serveru, pa se ne mogu pročitati u pregledniku. Zato kviz protiv botova treba internet.' },
   { v: '2.51.4', d: '2026-12-24', t: 'Stancija: biljka raštika sada se zove Broskva.' },

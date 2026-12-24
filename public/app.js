@@ -438,6 +438,8 @@
         }
         else if (m.type === 'room') { if (m.imgs) Object.assign(imgCache, m.imgs); if (ctrl === this) onRoom(m); }
         else if (m.type === 'left') { if (ctrl === this) { room = null; chat.open = false; render(); } }
+        // server nas više nema ni u jednoj sobi (obrisana dok nismo bili spojeni ili je server ponovno pokrenut): ne ostavljaj prikaz sobe koje nema
+        else if (m.type === 'roomGone') { if (ctrl === this && room) { room = null; chat.open = false; modal = null; render(); toast('Soba više ne postoji. Napravi novu ili uđi u drugu.', 4000); } }
         else if (m.type === 'error') { sug.busy = false; toast(m.msg); }
         else if (m.type === 'info') toast(m.msg);
         else if (m.type === 'auth') { store.set('auth', m.token); if (m.fresh) toast('Račun je napravljen. Dobrodošao/la!'); }

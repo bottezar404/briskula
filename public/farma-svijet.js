@@ -663,6 +663,57 @@
       side(1); side(2);
       if (!ro) { if (kid) bubble(cx, cy - 34, '🍼', t); else if (!fed) bubble(cx, cy - 34, '🥕', t); }
     }
+    // ⛏️ v2.54: kamenolom (jama u stepenicama, dizalica i radnici), iskopine (jarci i šator) i muzej (stupovi i zabat)
+    const stone = (x, y, s, c) => { ctx.fillStyle = c || '#a9a69b'; ctx.beginPath(); ctx.moveTo(x - s, y); ctx.lineTo(x - s * 0.7, y - s * 0.9); ctx.lineTo(x + s * 0.3, y - s * 1.15); ctx.lineTo(x + s, y - s * 0.3); ctx.lineTo(x + s * 0.7, y + s * 0.2); ctx.closePath(); ctx.fill(); ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.beginPath(); ctx.moveTo(x - s * 0.7, y - s * 0.9); ctx.lineTo(x + s * 0.3, y - s * 1.15); ctx.lineTo(x, y - s * 0.5); ctx.closePath(); ctx.fill(); };
+    function drawKam(o, t) {
+      const K = farm.kam, now = nowFn(); if (!K) return;
+      const [cx, cy] = iso(o.x + 1.5, o.y + 1.5), J = K.j, work = J && now < J.e;
+      diamond(cx, cy, 2.85, '#b9b2a0'); // rub pa sve dublje stepenice
+      ['#d8d3c4', '#a8a294', '#c9c4b5', '#8f897c', '#b5b0a2'].forEach((c, i) => diamond(cx, cy + i * 3, 2.4 - i * 0.36, c));
+      for (let i = 0; i < 5 + K.l * 2; i++) { const a = hash(i, 41) * 6.28; stone(cx + Math.cos(a) * (62 + hash(i, 5) * 14), cy + Math.sin(a) * (30 + hash(i, 6) * 6), 4 + hash(i, 7) * 4, i % 3 ? '#a9a69b' : '#d4d0c4'); }
+      const [kx, ky] = iso(o.x + 0.5, o.y + 1.2), sw = work ? Math.sin(t / 900) * 5 : 0; // dizalica
+      ctx.strokeStyle = '#7a5532'; ctx.lineWidth = 3.4; ctx.beginPath(); ctx.moveTo(kx, ky); ctx.lineTo(kx, ky - 50); ctx.lineTo(kx + 42, ky - 60); ctx.moveTo(kx, ky - 28); ctx.lineTo(kx + 19, ky - 55); ctx.stroke();
+      ctx.strokeStyle = '#4a3b28'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(kx + 41, ky - 60); ctx.lineTo(kx + 41 + sw, ky - 26); ctx.stroke(); stone(kx + 41 + sw, ky - 18, 7, '#dedacd');
+      if (work) [[1.3, 1.9], [2, 1.5], [1.6, 1.2]].forEach(([u, v], i) => { const [x, y] = iso(o.x + u, o.y + v); ctx.drawImage(emo('👷'), x - 9, y - 10, 18, 18); ctx.save(); ctx.translate(x + 9, y - 1); ctx.rotate(Math.sin(t / 160 + i * 2) * 0.6); ctx.drawImage(emo('⛏️'), -6, -9, 13, 13); ctx.restore(); });
+      if (J && now >= J.e) { for (let i = 0; i < 6; i++) stone(cx - 16 + (i % 3) * 16, cy + 6 - Math.floor(i / 3) * 9, 8, i % 2 ? '#c9c4b5' : '#dedacd'); if (!ro) bubble(cx, cy - 24, '🪨', t); }
+      if (work && !ro && J.k) bar(cx, cy + 40, 1 - (J.e - now) / (F.SMJENE[J.k].h * F.H), '#ffd65a');
+    }
+    function drawIsk(o, t) {
+      const S = farm.isk; if (!S) return;
+      const [cx, cy] = iso(o.x + 1.5, o.y + 1.5), P = (u, v) => iso(o.x + u, o.y + v), g = S.g || [];
+      diamond(cx, cy, 2.85, '#d9bd84', '#b4935a');
+      const N = 5, c0 = 0.75, st = 0.4; // mreža nalazišta: iskopana polja su tamnija, nalazi vire
+      for (let i = 0; i < N * N; i++) {
+        const [x, y] = P(c0 + st * (i % N + 0.5), c0 + st * (Math.floor(i / N) + 0.5)), v = g[i], dug = v != null || (ro && hash(i, 8) > 0.5);
+        diamond(x, y, st * 0.92, dug ? '#8d6a3c' : '#cdab6d', 'rgba(90,65,30,.35)');
+        if (F.ART[v]) ctx.drawImage(emo(F.ART[v].e), x - 7, y - 10, 14, 14);
+      }
+      ctx.fillStyle = '#6f4b27'; for (const [u, v] of [[0.7, 0.7], [2.8, 0.7], [0.7, 2.8], [2.8, 2.8]]) { const [x, y] = P(u, v); ctx.fillRect(x - 1.2, y - 9, 2.4, 9); }
+      ctx.strokeStyle = 'rgba(240,235,215,.9)'; ctx.lineWidth = 1; ctx.beginPath(); [[0.7, 0.7], [2.8, 0.7], [2.8, 2.8], [0.7, 2.8], [0.7, 0.7]].forEach(([u, v], i) => { const [x, y] = P(u, v); i ? ctx.lineTo(x, y - 7) : ctx.moveTo(x, y - 7); }); ctx.stroke();
+      const [tx, ty] = P(0.35, 1.7); // šator arheologa
+      ctx.fillStyle = '#e8dcc0'; ctx.beginPath(); ctx.moveTo(tx - 18, ty + 4); ctx.lineTo(tx, ty - 26); ctx.lineTo(tx + 6, ty + 10); ctx.fill(); ctx.fillStyle = '#cbb88e'; ctx.beginPath(); ctx.moveTo(tx, ty - 26); ctx.lineTo(tx + 20, ty + 2); ctx.lineTo(tx + 6, ty + 10); ctx.fill(); ctx.fillStyle = '#6d5536'; ctx.beginPath(); ctx.moveTo(tx - 7, ty + 6.5); ctx.lineTo(tx - 1, ty - 12); ctx.lineTo(tx + 1, ty + 8.5); ctx.fill();
+      const [hx, hy] = P(2.85, 1.6 + Math.sin(t / 2600) * 0.7); ctx.drawImage(emo('🧑‍🌾'), hx - 8, hy - 15, 16, 16);
+      if (!ro && S.t && F.iskLop(farm, nowFn()).n >= F.ISK.max) bubble(cx, cy - 24, '⛏️', t);
+    }
+    function drawMuz(o, t) {
+      const M = farm.muz; if (!M) return;
+      const [cx, cy] = iso(o.x + 1.5, o.y + 1.5), H1 = 34 + M.l * 4;
+      diamond(cx, cy, 2.85, '#d9d2bf', '#b3aa92'); diamond(cx, cy - 4, 2.55, '#ece6d6', '#c4bba3');
+      ctx.save(); ctx.translate(0, -4);
+      const g = box(o.x + 0.4, o.y + 0.4, 2.2, 2.2, ['#e9e2cf', '#d2c8ad'], ['#b5654a', '#94503a'], H1, 13);
+      const face = (A, B, c1, c2) => { // stupovi po pročelju, pa bijeli vijenac na vrhu
+        for (let i = 0; i < 6; i++) { const q = (i + 0.5) / 6, x = A[0] + (B[0] - A[0]) * q, y = A[1] + (B[1] - A[1]) * q; ctx.fillStyle = 'rgba(70,55,35,.28)'; ctx.fillRect(x + 2, y - H1 + 7, 3, H1 - 8); ctx.fillStyle = c1; ctx.fillRect(x - 3, y - H1 + 6, 6, H1 - 6); ctx.fillStyle = c2; ctx.fillRect(x + 1, y - H1 + 6, 2, H1 - 6); }
+        ctx.fillStyle = '#fbf7ea'; ctx.beginPath(); ctx.moveTo(A[0], A[1] - H1 - 1); ctx.lineTo(B[0], B[1] - H1 - 1); ctx.lineTo(B[0], B[1] - H1 + 7); ctx.lineTo(A[0], A[1] - H1 + 7); ctx.fill();
+      };
+      face(g.Lp, g.Bp, '#fffaf0', '#d9d0b8'); face(g.Bp, g.Rp, '#f1ead8', '#c4b99c');
+      const dx = (g.Bp[0] + g.Rp[0]) / 2, dy = (g.Bp[1] + g.Rp[1]) / 2; ctx.fillStyle = '#5b3a22'; ctx.beginPath(); ctx.moveTo(dx - 7, dy + 3.5); ctx.lineTo(dx + 7, dy - 3.5); ctx.lineTo(dx + 7, dy - 25); ctx.lineTo(dx - 7, dy - 18); ctx.fill();
+      const lx = (g.Lp[0] + g.Bp[0]) / 2, ly = (g.Lp[1] + g.Bp[1]) / 2; // plakati izložbe
+      ['#b3372f', '#2f6fb5'].forEach((c, i) => { const x = lx - 17 + i * 28, y = ly - 9 + i * 14; ctx.fillStyle = c; ctx.fillRect(x, y - H1 + 12, 10, 19); ctx.drawImage(emo(i ? '🦖' : '🏺'), x + 0.5, y - H1 + 15, 9, 9); });
+      ctx.restore();
+      const n = ro ? M.n : F.artN(farm); // posjetitelji, više predmeta = više ljudi
+      for (let i = 0; i < Math.min(5, Math.ceil(n / 4)); i++) { const [x, y] = iso(o.x + 2.85, o.y + 0.7 + i * 0.45); ctx.drawImage(emo(PEOPLE[(i * 3 + 1) % PEOPLE.length]), x - 6.5, y - 13 - Math.abs(Math.sin(t / 420 + i * 2)) * 1.5, 13, 13); }
+      if (!ro && n && F.muzCash(farm, nowFn()) >= F.muzRate(farm) * F.MUZ_H * 0.98) bubble(cx, cy - H1 - 26, '🪙', t);
+    }
     // 📦 skladište (v2.32): kamena zgrada s velikim vratima i sanducima; raste s razinom
     function drawSkl(o, t) {
       const l = farm.skl || 0, u = (farm.ups || []).find(x => x.k === 's'), now = nowFn();
@@ -1369,6 +1420,9 @@
       else if (o.w === 'r') drawArena(o, t);
       else if (o.w === 'u') drawPort(o, t);
       else if (o.w === 'n') drawSafari(o, t);
+      else if (o.w === 'q') drawKam(o, t);
+      else if (o.w === 'j') drawIsk(o, t);
+      else if (o.w === 'm') drawMuz(o, t);
       else if (o.w === 'o') drawDef(o, t);
       else if (o.w === 'k') drawVoj(o, t);
       else if (o.w === 'd') { drawDeco(o, t); const D = F.DECOS[o.k]; if (D && D.g && farm.gcd && farm.gcd[o.k] > nowFn()) { const [cx, cy] = iso(o.x + 0.5, o.y + 0.5); ctx.globalAlpha = 0.6 + 0.4 * Math.sin(t / 500); ctx.drawImage(emo('💤'), cx + 6, cy - 44, 14, 14); ctx.globalAlpha = 1; } }

@@ -170,7 +170,10 @@ const PACE = {
 const PACE_SCALE = +process.env.BRK_PACE_SCALE || 1; // samo za testove
 for (const k in PACE) for (const f in PACE[k]) PACE[k][f] *= PACE_SCALE;
 const pace = r => PACE[r.kind] || PACE.briskula;
-const HAND_PAUSE = 9000, POKER_PAUSE = 7000, AWAY_AUTOPLAY = 25000, ROOM_TTL = 30 * 60 * 1000;
+const HAND_PAUSE = 9000, POKER_PAUSE = 7000, AWAY_AUTOPLAY = 25000;
+// soba u kojoj više nitko nije spojen briše se nakon ROOM_TTL; dok je netko u njoj, ostaje (vidi čišćenje na dnu)
+const ROOM_TTL = +process.env.BRK_ROOM_TTL || 30 * 60 * 1000, SWEEP = +process.env.BRK_SWEEP || 60000; // env samo za testove
+const PING_MISS = 3; // toliko pingova zaredom bez odgovora = veza je mrtva
 
 function code() {
   const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -329,8 +332,18 @@ function leaveCurrent(token) {
     const h = r.seats.find(s => s && !s.bot);
     r.host = h ? h.token : null;
   }
-  if (!r.seats.some(s => s && !s.bot)) { clearTimeout(r.timer); clearTimeout(r.sahTimer); stopTurnTimer(r); kvStop(r); rooms.delete(r.code); endWatch(r, 'Svi igrači su izašli, partija je gotova.'); liveListSoon(); return; }
+  if (!r.seats.some(s => s && !s.bot)) return closeRoom(r, 'Svi igrači su izašli, partija je gotova.');
   broadcast(r);
+}
+
+// je li netko od igrača sad stvarno u sobi (spojen)
+const roomOccupied = r => r.seats.some(s => { const c = s && !s.bot && clients.get(s.token); return !!(c && c.ws && c.room === r.code); });
+// ukloni sobu i sve što na nju pokazuje (inače se odspojeni igrači nikad ne bi očistili iz memorije)
+function closeRoom(r, msg) {
+  clearTimeout(r.timer); clearTimeout(r.sahTimer); clearTimeout(r.awayTimer); stopTurnTimer(r); kvStop(r);
+  rooms.delete(r.code);
+  for (const s of r.seats) { const c = s && !s.bot && clients.get(s.token); if (c && c.room === r.code) c.room = null; }
+  endWatch(r, msg); liveListSoon();
 }
 
 function pushSignal(r, from, text, teamOnly) {
@@ -1839,7 +1852,9 @@ wss.on('connection', (ws, req) => {
   const ip = ipOf(req);
   // neispravan okvir (kriv UTF-8, prevelika poruka…): ws javi 'error' i zatvori vezu; bez ovoga bi se srušio cijeli server
   ws.on('error', e => console.warn('ws:', e && e.code || e && e.message));
+  ws.missed = 0; ws.on('pong', () => { ws.missed = 0; });
   ws.on('message', raw => {
+    ws.missed = 0;
     let m; try { m = JSON.parse(raw); } catch { return; }
     // poruka mora biti objekt s tekstualnim tipom (npr. "null" ili "5" bi inače srušili cijeli server)
     if (!m || typeof m !== 'object' || Array.isArray(m) || typeof m.type !== 'string') return;
@@ -1882,6 +1897,8 @@ wss.on('connection', (ws, req) => {
         const wr = c.watch && rooms.get(c.watch);
         if (wr && wr.game && wr.watchers.has(token)) send(ws, roomView(wr, token));
         else if (c.watch) { c.watch = null; send(ws, { type: 'watchEnd', msg: 'Partija koju si gledao/la je završila.' }); }
+        // nije ni u jednoj sobi: ako preglednik još prikazuje staru (obrisanu) sobu, neka se vrati u izbornik
+        else if (!c.room && !c.kvRoom) send(ws, { type: 'roomGone' });
       };
       if (!m.auth) done(null);
       else if (ACC.isReady()) done(ACC.bySession(m.auth)); // odmah, da poruke koje stignu iza "hello" već vide prijavu
@@ -2061,12 +2078,16 @@ wss.on('connection', (ws, req) => {
   });
 });
 
-// čišćenje starih soba
+// čišćenje: mrtve veze (npr. mobitel ostao bez signala pa se veza nije uredno zatvorila), pa napuštene sobe
 setInterval(() => {
   const now = Date.now();
-  for (const [k, r] of rooms) if (now - r.touched > ROOM_TTL) { clearTimeout(r.timer); clearTimeout(r.sahTimer); stopTurnTimer(r); kvStop(r); rooms.delete(k); endWatch(r, 'Partija je gotova.'); liveListSoon(); }
+  for (const ws of wss.clients) { if (ws.missed >= PING_MISS) ws.terminate(); else { ws.missed++; ws.ping(); } }
+  for (const r of rooms.values()) {
+    if (roomOccupied(r)) r.touched = now; // netko je u sobi (makar samo čeka): soba ostaje
+    else if (now - r.touched > ROOM_TTL) closeRoom(r, 'Partija je gotova.');
+  }
   for (const [k, c] of clients) if (!c.ws && !c.room && !c.kvRoom) { unwatch(k); detach(k, c); clients.delete(k); }
-}, 60000).unref();
+}, SWEEP).unref();
 
 // Render (i ostali) šalju SIGTERM prije gašenja: zapiši sve u bazu
 process.once('SIGTERM', () => { REP.tick(); ACC.flush().finally(() => process.exit(0)); setTimeout(() => process.exit(0), 4000).unref(); });

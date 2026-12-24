@@ -20,6 +20,7 @@
  *   farmaBurza                           → farmaBurza { p, h, ev, next, now } (v2.47 burza, cijene iste za sve)
  *   farmaBurzaTrade { k, n }             → farma (+ msg/err) + farmaBurza; n > 0 kupnja, n < 0 prodaja
  *   farmaKlan { k: 'my'|'list'|'create'|'join'|'leave'|'kick'|'chat'|'give', ... } → farmaKlan { my, list } (v2.48 klanovi)
+ *   farmaArena { id }                    → farmaVisit (+ msg/err) + farma; vlasniku farma + note (v2.52 gost na priredbi u Areni)
  *   farmaAttack { nuke? }                → farmaBattleGo { army, g (posada), n, T, dt } (v2.50 bitka uživo počinje; napad se odmah broji)
  *   farmaDeploy { d: [[tik, vojnik, x×10, y×10]] } → (ništa) spuštanja vojnika tijekom bitke
  *   farmaAttackEnd { T }                 → farmaBattle { res, coins, items, du } + farma; branitelju farma + note (i Telegram).
@@ -32,7 +33,7 @@ const F = require('../public/farma.js');
 const SCALE = +process.env.BRK_FARMA_SCALE || 1;
 const T0 = Date.now();
 const now = () => SCALE === 1 ? Date.now() : Math.round(T0 + (Date.now() - T0) * SCALE);
-const MSGS = new Set(['farmaOpen', 'farmaAct', 'farmaFriends', 'farmaVisit', 'farmaWater', 'farmaGift', 'farmaTop', 'farmaRaid', 'farmaFeed', 'farmaTrade', 'farmaTradeAns', 'farmaTradeCancel', 'farmaVb', 'farmaAttack', 'farmaDeploy', 'farmaAttackEnd', 'farmaBurza', 'farmaBurzaTrade', 'farmaKlan']);
+const MSGS = new Set(['farmaOpen', 'farmaAct', 'farmaFriends', 'farmaVisit', 'farmaWater', 'farmaGift', 'farmaTop', 'farmaRaid', 'farmaFeed', 'farmaTrade', 'farmaTradeAns', 'farmaTradeCancel', 'farmaVb', 'farmaAttack', 'farmaDeploy', 'farmaAttackEnd', 'farmaBurza', 'farmaBurzaTrade', 'farmaKlan', 'farmaArena']);
 
 function create({ store, ACC, send, toUser, userRow, newImgs, day, tg, pushAccount, isAdmin }) {
   const key = uid => 'farma:' + uid;
@@ -118,7 +119,7 @@ function create({ store, ACC, send, toUser, userRow, newImgs, day, tg, pushAccou
       const gifted = me.gift && me.gift.d === d && me.gift.to.includes(+fid);
       if (!ff) { list.push({ id: +fid, lv: 0, w: 0, left: F.HELP_DAY, gift: false }); continue; }
       const left = F.helpLeft(me, +fid, d);
-      list.push({ id: +fid, lv: ff.lv, xp: ff.xp, w: Math.min(left, F.waterable(ff, t).length), left, gift: !gifted, nm: ff.nm || '' });
+      list.push({ id: +fid, lv: ff.lv, xp: ff.xp, w: Math.min(left, F.waterable(ff, t).length), left, gift: !gifted, nm: ff.nm || '', ev: ff.ar && ff.ar.ev && t < ff.ar.ev.e && !(ff.ar.ev.v || []).includes(u.id) ? ff.ar.ev.k : 0 });
     }
     return { type: 'farmaFriends', list };
   }
@@ -126,16 +127,16 @@ function create({ store, ACC, send, toUser, userRow, newImgs, day, tg, pushAccou
   function topMsg(c, u) {
     const all = [];
     for (const [k, f] of store.docs) if (k.startsWith('farma:') && f.xp > 0) all.push([+k.slice(6), f]);
-    all.sort((a, b) => b[1].xp - a[1].xp || a[0] - b[0]);
-    const row = ([uid, f], i) => { const x = ACC.user(uid); return x ? Object.assign({ rank: i + 1, lv: f.lv, xp: f.xp, me: uid === u.id }, userRow(x)) : null; };
+    all.sort((a, b) => b[1].lv - a[1].lv || F.xpAll(b[1]) - F.xpAll(a[1]) || a[0] - b[0]);
+    const row = ([uid, f], i) => { const x = ACC.user(uid); return x ? Object.assign({ rank: i + 1, lv: f.lv, xp: F.xpAll(f), me: uid === u.id }, userRow(x)) : null; };
     const top = all.slice(0, 10).map(row).filter(Boolean);
     const mi = all.findIndex(([uid]) => uid === u.id);
     const out = { type: 'farmaTop', top, me: mi >= 10 ? row(all[mi], mi) : null, players: all.length, imgs: newImgs(c, top.map(x => x.av)) };
     // admin vidi sve koji imaju imanje (i prazna, npr. napravljena samo otvaranjem)
     if (isAdmin && isAdmin(u)) {
       out.all = [];
-      for (const [k, f] of store.docs) if (k.startsWith('farma:')) { const x = ACC.user(+k.slice(6)); if (x) out.all.push({ name: x.name || x.uname, uname: x.uname, lv: f.lv, xp: f.xp, h: f.st ? f.st.h : 0, at: f.at || 0 }); }
-      out.all.sort((a, b) => b.xp - a.xp || a.uname.localeCompare(b.uname));
+      for (const [k, f] of store.docs) if (k.startsWith('farma:')) { const x = ACC.user(+k.slice(6)); if (x) out.all.push({ name: x.name || x.uname, uname: x.uname, lv: f.lv, xp: F.xpAll(f), h: f.st ? f.st.h : 0, at: f.at || 0 }); }
+      out.all.sort((a, b) => b.lv - a.lv || b.xp - a.xp || a.uname.localeCompare(b.uname));
     }
     return out;
   }
@@ -398,6 +399,20 @@ function create({ store, ACC, send, toUser, userRow, newImgs, day, tg, pushAccou
         if (tg && tg.can && tg.can(fu) && !tg.active(fid)) tg.send(fu, '🌾 <b>Stancija</b>: ' + note.replace(/[<>&]/g, ''));
         return true;
       }
+      case 'farmaArena': { // 🎭 dođi na priredbu u Areni prijatelja
+        const fid = Math.floor(+m.id), fu = ACC.user(fid);
+        if (!friendsOk(u, fid) || !fu) { err('Na priredbe možeš samo prijateljima.'); return true; }
+        const owner = theirs(fid), me = mine(u.id);
+        if (!owner) { err('Ovaj prijatelj još nema Stanciju.'); return true; }
+        const res = F.arenaVisit(owner, fid, me, u.id, nameOf(u), now(), day());
+        if (res.err) { send(ws, Object.assign(visitMsg(u, fid), { err: res.err })); return true; }
+        save(fid, owner); save(u.id, me);
+        const lv = levelReward(u, me, res.lvUp);
+        send(ws, Object.assign(visitMsg(u, fid), { msg: `${res.E.e} ${res.E.n}: odlična zabava! +${res.c} 🪙` + (lv ? ' ' + lv : '') }));
+        toUser(u.id, view(u.id, me));
+        push(fid, { note: `${res.E.e} ${nameOf(u)} je došao/la na tvoju priredbu u Areni!` });
+        return true;
+      }
       case 'farmaTrade': {
         const fid = Math.floor(+m.id), fu = ACC.user(fid);
         if (!friendsOk(u, fid) || !fu) { err('Mijenjati možeš samo s prijateljima.'); return true; }
@@ -555,19 +570,21 @@ function create({ store, ACC, send, toUser, userRow, newImgs, day, tg, pushAccou
     f.trees.forEach(x => { if (x && t >= F.treeReady(x)) out.push({ k: 't', at: F.treeReady(x) }); });
     f.pens.forEach(x => { const r = x && F.penReady(x); if (r && t >= r) out.push({ k: 'a', at: r }); });
     for (const b in f.bld) if (!f.bld[b].br) f.bld[b].q.forEach(j => { if (t >= j.e) out.push({ k: 'b', at: j.e }); });
+    if (f.br) f.br.v.forEach(b => { if (b && t >= b.e) out.push({ k: 'v', at: b.e }); });
     return out;
   }
   const hourZg = () => { try { return +new Date().toLocaleString('en-GB', { timeZone: 'Europe/Zagreb', hour: '2-digit', hour12: false }) % 24; } catch { return new Date().getUTCHours() + 1; } };
   function tgText(items) {
     const crops = {};
-    let tr = 0, an = 0, bl = 0;
-    for (const x of items) if (x.k === 'p') crops[x.it] = (crops[x.it] || 0) + 1; else if (x.k === 't') tr++; else if (x.k === 'a') an++; else bl++;
+    let tr = 0, an = 0, bl = 0, br = 0;
+    for (const x of items) if (x.k === 'p') crops[x.it] = (crops[x.it] || 0) + 1; else if (x.k === 't') tr++; else if (x.k === 'a') an++; else if (x.k === 'v') br++; else bl++;
     const lines = [];
     const cs = Object.keys(crops).map(k => { const I = F.ITEMS[k] || { e: '🌱', n: k }; return `${I.e} ${I.n} ×${crops[k]}`; });
     if (cs.length) lines.push('Zrelo za berbu: ' + cs.join(', '));
     if (tr) lines.push(`🌳 Plodovi na stablima: ${tr}`);
     if (an) lines.push(`🐄 Životinje imaju što dati: ${an}`);
     if (bl) lines.push(`🏭 Gotovo u radionicama: ${bl}`);
+    if (br) lines.push(`⛵ Brodovi su se vratili: ${br}`);
     return '🌾 <b>Stancija</b>: nešto je gotovo i čeka da ga skupiš!\n' + lines.join('\n');
   }
   /** jednom u minuti (server/index.js): obavijesti na Telegram; vraća broj poslanih */
@@ -601,8 +618,8 @@ function create({ store, ACC, send, toUser, userRow, newImgs, day, tg, pushAccou
     const ready = f.plots.filter(p => F.plotState(p, t) === 'ready').length
       + f.trees.filter(x => x && t >= F.treeReady(x)).length
       + f.pens.filter(x => x && F.penReady(x) && t >= F.penReady(x)).length
-      + Object.values(f.bld).reduce((a, b) => a + (b.br ? 0 : b.q.filter(j => t >= j.e).length), 0);
-    return { lv: f.lv, xp: f.xp, c: f.c, ready, box: f.box.length, h: f.st.h, o: f.st.o };
+      + Object.values(f.bld).reduce((a, b) => a + (b.br ? 0 : b.q.filter(j => t >= j.e).length), 0) + F.brodReady(f, t);
+    return { lv: f.lv, xp: F.xpAll(f), c: f.c, ready, box: f.box.length, h: f.st.h, o: f.st.o };
   }
 
   return { message, summary, tgSweep, readyItems, MSGS, get, now, leave };

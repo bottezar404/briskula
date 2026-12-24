@@ -1,4 +1,4 @@
-/* Kviz „Znalac” – pravila (dijeli se između preglednika i servera)
+/* Kviz „Znalac” – pravila (samo na serveru; preglednik zna samo public/kviz-info.js i dobiva viewFor)
  *
  * Svi igrači odgovaraju na ista pitanja u isto vrijeme (nema reda poteza).
  * Partija: 3 runde po 5 pitanja. Runde 1 i 2 imaju svaka svoju kategoriju,
@@ -11,7 +11,7 @@
  *
  * Faze: 'collect' + stage 'intro' (najava runde) → 'play' (pitanje otvoreno) →
  * 'collect' + stage 'reveal' (točan odgovor i tko je što odabrao) → … → 'over'.
- * Koliko traje pauza u 'collect', piše u g.wait (ms); poslužitelj/preglednik
+ * Koliko traje pauza u 'collect', piše u g.wait (ms); poslužitelj
  * nakon toga zove collect(g).
  * Potez je 'a:N' (odgovor N, 0–3) ili 't:tekst' (pitanja na pisanje). Vrijeme se mjeri u
  * play() (Date.now() ili opts.clock).
@@ -24,18 +24,17 @@
  * removePlayer), pitanja idu u krugovima po KRUG pitanja; na kraju kruga je poredak
  * (stage 'board'), pa novi krug s bodovima od nule.
  */
-(function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory(require('./kviz-pitanja.js'));
-  else root.KvizEngine = factory(root.KvizPitanja);
-})(typeof self !== 'undefined' ? self : this, function (KP) {
-  'use strict';
+'use strict';
+const KP = require('./kviz-pitanja.js');
+const KS = require('./kviz-slike.js');
+const INFO = require('../public/kviz-info.js');
+module.exports = (() => {
 
-  const QTIME = 15000, WTIME = 22000, ROUNDS = 3, PER_ROUND = 5, WRITE_PER_ROUND = 1, GRACE = 600;
-  const KRUG = 15, KRUG_WRITE = 3, KRUG_IMG = 3, MAX_ANS = 40; // krug: 9 s ponuđenim odgovorima, 3 na pisanje, 3 sa slikama
+  const { NAME, QTIME, WTIME, ROUNDS, PER_ROUND, KRUG, MAX_ANS, catOf } = INFO;
+  const WRITE_PER_ROUND = 1, GRACE = 600;
+  const KRUG_WRITE = 3, KRUG_IMG = 3; // krug: 9 s ponuđenim odgovorima, 3 na pisanje, 3 sa slikama
   const PAUSE = { intro: 2800, reveal: 4200, board: 9000 };
-  const NAME = 'Znalac';
   const CATS = KP.CATS, BANK = KP.ALL;
-  const catOf = id => CATS.find(c => c.id === id) || { id, name: id, icon: '❓' };
 
   function shuffle(a, rng) {
     for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
@@ -307,7 +306,8 @@
     return out;
   }
   // pitanja sa slikama idu u krug samo ako ih u kategoriji ima dovoljno (da se ne ponavljaju svaki krug)
-  const hasImgs = cat => BANK.filter(q => isI(q) && (cat === 'mix' || q.cat === cat)).length >= IMG_MIN;
+  const IMG_CATS = new Set(['mix'].concat(CATS.map(c => c.id)).filter(cat => BANK.filter(q => isI(q) && (cat === 'mix' || q.cat === cat)).length >= IMG_MIN));
+  const hasImgs = cat => IMG_CATS.has(cat);
   /** novi krug: bodovi od nule, nova pitanja (cat 'mix' = sve kategorije) */
   function newKrug(g) {
     const rng = g.rng;
@@ -353,6 +353,10 @@
   /** soba ostala bez igrača: stani (sljedeći igrač pokreće novi krug) */
   function pause(g) { g.phase = 'idle'; g.stage = 'idle'; g.wait = 0; g.players = []; g.mode = 0; }
 
+  // ponuđeni odgovori za preglednik: tekst, ili za sliku { svg, name } (oznaka i naziv slike odaju
+  // odgovor, npr. '#fr' = Francuska, pa se naziv šalje tek kad je pitanje zatvoreno, a oznaka nikad)
+  const optsOut = (opts, open) => opts.map(o => KS.isImg(o) ? { svg: KS.svg(o.slice(1)), name: open ? null : KS.label(o) } : o);
+
   /** prikaz za igrača p: točan odgovor i tuđi odgovori vide se tek nakon zatvaranja pitanja */
   function viewFor(g, p, now) {
     now = now == null ? g.clock() : now;
@@ -370,8 +374,8 @@
       })),
       qi: g.qi, total: g.qs.length, perRound: PER_ROUND, rounds: g.rounds,
       round: q ? q.round : ROUNDS - 1, k: q ? q.k : 0, mult: q ? q.mult : 1, cat: rnd ? rnd.cat : null, qcat: q ? q.cat : null,
-      q: showQ ? { text: q.text, type: q.type || 'c', song: q.song || null, opts: q.opts ? q.opts.slice() : null, ans: open ? null : q.ans, answer: open ? null : q.answer || null, cat: q.cat } : null,
-      endless: !!g.endless, krugNo: g.krugNo || 0, roomCat: g.endless ? g.cat : null,
+      q: showQ ? { text: q.text, type: q.type || 'c', song: q.song || null, opts: q.opts ? optsOut(q.opts, open) : null, ans: open ? null : q.ans, answer: open ? null : q.answer || null, cat: q.cat } : null,
+      endless: !!g.endless, krugNo: g.krugNo || 0, roomCat: g.endless ? g.cat : null, imgs: !!g.endless && hasImgs(g.cat),
       qTime: g.qTime, qLeft: open ? Math.max(0, g.qEnd - now) : 0,
       last: g.last && !open ? g.last : null,
       turn: -1, trick: [], trickNo: g.trickNo, dealer: g.dealer, result: g.result,
@@ -381,4 +385,4 @@
 
   return { NAME, QTIME, WTIME, ROUNDS, PER_ROUND, KRUG, GRACE, PAUSE, MAX_ANS, CATS, BANK, catOf, pointsFor, norm, matchText, pickQuestions, newGame, play, timeUp, collect, nextHand, legal, viewFor, standings,
     newEndless, addPlayer, removePlayer, newKrug, pause, hasImgs, STI_KRUG, STIH_CATS };
-});
+})();

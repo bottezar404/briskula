@@ -1,4 +1,4 @@
-/* Kviz „Znalac” – pitanja (dijeli se između preglednika i servera)
+/* Kviz „Znalac” – pitanja (samo na serveru! nikad u public/, jer bi se odgovori mogli pročitati u pregledniku)
  *
  * Pitanja s ponuđenim odgovorima (Q) i pitanja na pisanje (W, niže).
  * Svako pitanje je tekst: 'Pitanje|točan odgovor|krivi 1|krivi 2|krivi 3'.
@@ -6,23 +6,9 @@
  * (da se ista pitanja ne ponavljaju prečesto), pa nova pitanja dodaji NA KRAJ popisa.
  * Strani filmovi, serije i pjesme pišu se pod originalnim naslovom (npr. „The Godfather”, ne „Kum”).
  */
-(function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory();
-  else root.KvizPitanja = factory();
-})(typeof self !== 'undefined' ? self : this, function () {
-  'use strict';
-  const CATS = [
-    { id: 'geo', name: 'Geografija', icon: '🌍' },
-    { id: 'pov', name: 'Povijest', icon: '🏛️' },
-    { id: 'spo', name: 'Sport', icon: '⚽' },
-    { id: 'glz', name: 'Glazba', icon: '🎵' },
-    { id: 'fil', name: 'Film i TV', icon: '🎬' },
-    { id: 'zna', name: 'Znanost i priroda', icon: '🔬' },
-    { id: 'hrv', name: 'Hrvatska', icon: '🇭🇷' },
-    { id: 'opc', name: 'Opće znanje', icon: '💡' },
-    { id: 'sti', name: 'Stihovi – domaće', icon: '🎤' },
-    { id: 'stx', name: 'Stihovi – strane', icon: '🎸' },
-  ];
+'use strict';
+const { CATS } = require('../public/kviz-info.js');
+module.exports = (() => {
   const Q = {
     geo: [
       'Koji je glavni grad Australije?|Canberra|Sydney|Melbourne|Perth',
@@ -11039,4 +11025,4 @@
     ALL.push({ id: cat + ':w' + i, cat, type: 'w', text: stihText(f, 'Upiši što nedostaje'), answer: acc[0], accept: acc, org, song: { a, s: n, y }, full });
   });
   return { CATS, ALL };
-});
+})();

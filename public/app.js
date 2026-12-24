@@ -5,14 +5,14 @@
   const T = window.TresetaEngine, TB = window.TresetaBot, AV = window.Avatars;
   const P = window.PokerEngine, PB = window.PokerBot, TR = window.Turnir;
   const CJ = window.CovjeceEngine, CB = window.CovjeceBot;
-  const KV = window.KvizEngine, KVB = window.KvizBot, KVS = window.KvizSlike;
+  const KV = window.KvizInfo; // samo nazivi i trajanja: pitanja i pravila kviza su na serveru
   const SH = window.Shop, SK = window.Skakavac, GB = window.Galeb, ZM = window.Zmija, KZ = window.Krizaljka, FM = window.Farma;
   const SA = window.SahEngine, SAB = window.SahBot;
   const NZ = window.NizEngine, NZB = window.NizBot;
   const XO = window.XoEngine, XOB = window.XoBot;
   const KSP = window.KspEngine, KSPB = window.KspBot;
-  const engOf = k => k === 'treseta' ? T : k === 'poker' ? P : k === 'covjece' ? CJ : k === 'kviz' ? KV : k === 'sah' ? SA : k === 'niz' ? NZ : k === 'xo' ? XO : k === 'ksp' ? KSP : E;
-  const botOf = k => k === 'treseta' ? TB : k === 'poker' ? PB : k === 'covjece' ? CB : k === 'kviz' ? KVB : k === 'sah' ? SAB : k === 'niz' ? NZB : k === 'xo' ? XOB : k === 'ksp' ? KSPB : B;
+  const engOf = k => k === 'treseta' ? T : k === 'poker' ? P : k === 'covjece' ? CJ : k === 'sah' ? SA : k === 'niz' ? NZ : k === 'xo' ? XO : k === 'ksp' ? KSP : E;
+  const botOf = k => k === 'treseta' ? TB : k === 'poker' ? PB : k === 'covjece' ? CB : k === 'sah' ? SAB : k === 'niz' ? NZB : k === 'xo' ? XOB : k === 'ksp' ? KSPB : B;
   // u pokeru, Čovječe i kvizu svatko igra za sebe (i u četvero); "Chi fa meno" postoji samo za briškulu i trešetu
   const solo = k => k === 'poker' || k === 'covjece' || k === 'kviz' || duo(k);
   // igre samo za dvoje
@@ -209,7 +209,7 @@
     else if (!m.user) lobbyReset();
     if (!was && m.user && modal === 'account') modal = null;
     gate.wait = false;
-    if (!m.user) { modal = null; if (room && !room.local) { room = null; chat.open = false; } if (ctrl === net) ctrl = null; }
+    if (!m.user) { modal = null; if (room && (!room.local || ctrl === net)) { room = null; chat.open = false; } if (ctrl === net) ctrl = null; }
     // poveznica ?soba=KOD: nakon prijave ravno u sobu
     if (m.user && gate.join) { const code = gate.join; gate.join = null; ctrl = getNet(); ctrl.send({ type: 'join', code }); }
     // poveznica ?dm=KORISNIK (npr. iz Telegrama): nakon prijave otvori razgovor s tim prijateljem
@@ -333,11 +333,7 @@
         }
       }
       this.dealer = (this.dealer + 1) % this.mode;
-      this.kvStop();
-      // kviz: pitanja iz zadnjih partija se ne ponavljaju odmah (pamti se u pregledniku)
-      const kvUsed = this.kind === 'kviz' ? store.get('kvUsed', []) : undefined;
-      this.st = this.E.newGame(this.mode, { names: this.names, bots: this.names.map((_, i) => i > 0), dealer: this.dealer, low: this.low, target: this.target, akuze: this.tour ? true : this.akuze, exclude: kvUsed });
-      if (this.kind === 'kviz') store.set('kvUsed', kvUsed.concat(this.st.qs.map(q => q.id)).slice(-800));
+      this.st = this.E.newGame(this.mode, { names: this.names, bots: this.names.map((_, i) => i > 0), dealer: this.dealer, low: this.low, target: this.target, akuze: this.tour ? true : this.akuze });
       this.counted = false; this.t0 = Date.now(); // trajanje partije (sati igranja u statistici)
       this.signals = [];
       this.emit(); this.schedule();
@@ -364,27 +360,9 @@
       }
       onRoom(this.view());
     }
-    kvStop() { (this.kvB || []).forEach(clearTimeout); this.kvB = []; this.kvQ = -1; }
-    // kviz: svi odgovaraju istodobno; botovi svaki u svoje vrijeme, pitanje se zatvori kad istekne vrijeme
-    kvSchedule() {
-      const st = this.st;
-      if (st.phase === 'collect') { this.kvStop(); this.timer = setTimeout(() => { KV.collect(st); this.emit(); this.schedule(); }, st.wait); }
-      else if (st.phase === 'play') {
-        this.timer = setTimeout(() => { if (KV.timeUp(st)) { this.emit(); this.schedule(); } }, Math.max(0, st.qEnd - Date.now()) + 150);
-        if (this.kvQ !== st.trickNo) {
-          this.kvStop(); this.kvQ = st.trickNo;
-          st.players.forEach((pl, p) => {
-            if (!p) return;
-            const pick = KVB.plan(st, p, this.level);
-            this.kvB.push(setTimeout(() => { if (this.st === st && st.phase === 'play' && this.kvQ === st.trickNo && KV.play(st, p, pick.move)) { this.emit(); this.schedule(); } }, Math.min(pick.delay, st.qTime - 50)));
-          });
-        }
-      } else this.kvStop();
-    }
     schedule() {
       clearTimeout(this.timer);
       const st = this.st;
-      if (this.kind === 'kviz') return this.kvSchedule();
       // kamen, škare, papir: bot bira sam (ne vidi moj odabir); nakon otkrivanja pauza pa novi krug
       if (this.kind === 'ksp') {
         if (st.phase === 'collect') this.timer = setTimeout(() => { if (this.E.collect(st)) { this.emit(); this.schedule(); } }, 2600);
@@ -426,7 +404,7 @@
     }
     rematch() { this.start(); }
     leave() {
-      clearTimeout(this.timer); this.kvStop();
+      clearTimeout(this.timer);
       // poker napušten prije kraja: ulog je izgubljen (kao i online)
       if (this.kind === 'poker' && this.st.phase !== 'over' && !this.counted) { this.counted = true; reportBotGame('poker', false, 'l', this.mode, Date.now() - this.t0, this.level); }
     }
@@ -1030,7 +1008,7 @@
     // otvoreni prozor (npr. "Moj račun" nakon odjave) se zatvara; ostaje samo "Što je novo"
     if (modal !== 'notes') modal = null;
     renderModal();
-    if (room && !room.local) room = null;
+    if (room && (!room.local || ctrl === net)) room = null;
     renderChat(); renderDm(); renderLobbyChat(); renderSideF();
     const inv = document.getElementById('invite'); if (inv) inv.hidden = true;
     const fan = ['kupe-1', 'spade-13', 'dinari-3', 'bate-12'].map((c, i) => `<div style="transform: rotate(${(i - 1.5) * 12}deg) translateY(${Math.abs(i - 1.5) * 6}px)">${Art.face(c)}</div>`).join('');
@@ -1200,6 +1178,12 @@
     else if (S.kind === 'farma') { bindFarmaPanel(); }
     else $app.querySelector('#playBots').onclick = () => {
       needName();
+      // kviz: i protiv botova igra se preko servera, da se točni odgovori ne mogu vidjeti u pregledniku
+      if (S.kind === 'kviz') {
+        if (window.BRK_OFFLINE || !net || !net.ok) return toast('Za kviz treba internetska veza.');
+        ctrl = net; ctrl.send(profileMsg()); ctrl.send({ type: 'kvSolo', mode: modeOf(S.kind, S.botMode), level: S.botLevel });
+        return;
+      }
       const low = hasLow(S.kind) && !!S.naManje;
       if (loggedIn() && net) net.send({ type: 'botGame', kind: S.kind, low, mode: modeOf(S.kind, S.botMode) }); // prijatelji vide u kojoj si igri
       ctrl = new LocalGame(modeOf(S.kind, S.botMode), S.botLevel, S.name, S.kind, S.target, low, !!S.akuze);
@@ -3040,7 +3024,6 @@
 
   // ---------- kviz Znalac ----------
   const KV_LET = ['A', 'B', 'C', 'D'];
-  const kvLabel = o => (KVS ? KVS.label(o) : String(o)); // slika kao odgovor -> njezin naziv
   const kvSec = ms => (ms / 1000).toFixed(1).replace('.', ',') + ' s';
   const kvCat = id => id === 'mix' ? { name: 'Finale', icon: '🏆' } : KV.catOf(id);
   const kvPts = n => Math.round(+n || 0).toLocaleString('hr-HR');
@@ -3119,7 +3102,7 @@
         <div class="kv-rn">${esc(r.roomName || cat.name)} · krug ${g.krugNo}</div>
         <div class="kv-big">${cat.icon}</div>
         <div class="kv-rt">Novi krug</div>
-        <p class="muted">${g.total} pitanja${g.cat === 'mix' ? ' iz svih kategorija' : ''}, od toga tri na pisanje${KV.hasImgs && KV.hasImgs(g.cat) ? ' i tri sa slikama' : ''}. Bodovi kreću od nule, a brži točan odgovor nosi više. 🏆 uz ime je broj osvojenih krugova dok si u sobi.</p>
+        <p class="muted">${g.total} pitanja${g.cat === 'mix' ? ' iz svih kategorija' : ''}, od toga tri na pisanje${g.imgs ? ' i tri sa slikama' : ''}. Bodovi kreću od nule, a brži točan odgovor nosi više. 🏆 uz ime je broj osvojenih krugova dok si u sobi.</p>
       </div>`;
     } else if (board) {
       const res = g.result || { place: [], scores: [], winners: [] };
@@ -3150,7 +3133,7 @@
         let cls = '';
         if (rev) cls = i === g.q.ans ? 'right' : mine && mine.c === i ? 'wrong' : 'dim';
         else if (mine && mine.c === i) cls = 'picked';
-        return `<button class="kv-opt ${cls}" data-ans="${i}" ${canAns ? '' : 'tabindex="-1"'}><span class="kv-let">${KV_LET[i]}</span>${KVS && KVS.isImg(o) ? `<span class="kv-pic" role="img" aria-label="${rev ? esc(KVS.label(o)) : 'Slika ' + KV_LET[i]}">${KVS.svg(o.slice(1))}</span>${rev ? `<span class="kv-ot kv-pn">${esc(KVS.label(o))}</span>` : ''}` : `<span class="kv-ot">${esc(o)}</span>`}${rev ? `<span class="kv-who">${kvPickers(r, g, i)}</span>` : ''}</button>`;
+        return `<button class="kv-opt ${cls}" data-ans="${i}" ${canAns ? '' : 'tabindex="-1"'}><span class="kv-let">${KV_LET[i]}</span>${o && o.svg ? `<span class="kv-pic" role="img" aria-label="${rev ? esc(o.name) : 'Slika ' + KV_LET[i]}">${o.svg}</span>${rev ? `<span class="kv-ot kv-pn">${esc(o.name)}</span>` : ''}` : `<span class="kv-ot">${esc(o)}</span>`}${rev ? `<span class="kv-who">${kvPickers(r, g, i)}</span>` : ''}</button>`;
       }).join('');
       // pitanje na pisanje: polje za upis, a nakon pitanja točan odgovor i što je tko napisao
       let wHtml = '';
@@ -3168,7 +3151,7 @@
       card = `<div class="kv-card ${rev ? 'rev' : ''}">${head}${timer}
         ${g.q.song ? `<div class="kv-song">🎵 ${esc(g.q.song.a)} – „${esc(g.q.song.s)}”${g.q.song.y ? ` (${esc(g.q.song.y)}.)` : ''}</div>` : ''}
         <div class="kv-q">${esc(g.q.text)}</div>
-        ${isW ? wHtml : `<div class="kv-opts ${canAns ? 'can' : ''} ${KVS && g.q.opts.some(KVS.isImg) ? 'pics' : ''}">${opts}</div>`}
+        ${isW ? wHtml : `<div class="kv-opts ${canAns ? 'can' : ''} ${g.q.opts.some(o => o && o.svg) ? 'pics' : ''}">${opts}</div>`}
         <div class="kv-status">${sysMsg ? esc(sysMsg.text) : status}</div>
       </div>`;
     }
@@ -3939,10 +3922,10 @@
     else if (g.kind === 'kviz') {
       (g.qs || []).forEach((q, qi) => {
         const ans = g.moves.filter(x => x.q === qi);
-        const right = q.opts ? kvLabel(q.opts[q.ans]) : q.answer;
+        const right = q.opts ? q.opts[q.ans] : q.answer;
         body += `<div class="lh">${qi + 1}. ${esc(q.text)}</div><div class="ll muted">Točno: ${esc(right == null ? '?' : right)}</div>`;
         for (const a of ans) {
-          const m = String(a.m), txt = m.startsWith('t:') ? m.slice(2) : q.opts ? kvLabel(q.opts[+m.split(':')[1]]) : '?';
+          const m = String(a.m), txt = m.startsWith('t:') ? m.slice(2) : q.opts ? q.opts[+m.split(':')[1]] : '?';
           const ok = 'ok' in a ? a.ok : +m.split(':')[1] === q.ans;
           body += `<div class="ll">${nm(a.p)}: ${esc(txt == null ? '?' : txt)} ${ok ? '✅' : '❌'}</div>`;
         }

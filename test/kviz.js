@@ -4,9 +4,9 @@
 process.env.PORT = 0; process.env.BRK_PACE_SCALE = '0.02';
 process.env.BRK_DATA_FILE = ':memory:'; process.env.DATABASE_URL = '';
 const assert = require('assert');
-const K = require('../public/kviz.js');
-const KB = require('../public/kviz-bot.js');
-const KP = require('../public/kviz-pitanja.js');
+const K = require('../server/kviz.js');
+const KB = require('../server/kviz-bot.js');
+const KP = require('../server/kviz-pitanja.js');
 
 { // banka pitanja: dosta pitanja, 4 različita odgovora, oznake jedinstvene
   assert(KP.ALL.length >= 300, 'barem 300 pitanja');
@@ -23,7 +23,7 @@ const KP = require('../public/kviz-pitanja.js');
     assert(KP.ALL.filter(q => q.cat === c.id && q.type === 'w').length >= 12, 'dosta pitanja na pisanje: ' + c.name);
   }
   { // pitanja sa slikama: svaka slika postoji, sve ili nijedna opcija je slika, svaka slika ima ime
-    const KS = require('../public/kviz-slike.js');
+    const KS = require('../server/kviz-slike.js');
     let n = 0;
     for (const q of KP.ALL) {
       if (q.type === 'w') { assert(!String(q.answer).startsWith('#'), 'slika u pitanju na pisanje: ' + q.text); continue; }
@@ -192,7 +192,7 @@ const wrong = (q, k) => q.type === 'w' ? 't:krivo' + k : 'a:' + ((q.ans + k) % 4
   }
   assert(!KP.ALL.some(q => /prometni znak|znak opasnosti/i.test(q.text)), 'nema prometnih znakova');
   { // prijedlog #15: teža pitanja sa slikom – bez očitih („Kojom se loptom igra košarka?”), dovoljno u svakoj kategoriji
-    const S = require('../public/kviz-slike.js');
+    const S = require('../server/kviz-slike.js');
     const pics = KP.ALL.filter(q => q.opts && String(q.opts[0]).startsWith('#'));
     assert(!pics.some(q => /^Kojom se loptom igra (košarka|nogomet)\?|gricka u kinu|Koji je simbol za pauzu/.test(q.text)), 'nema prelaganih slikovnih pitanja');
     for (const c of KP.CATS) if (!K.STIH_CATS.includes(c.id)) assert(pics.filter(q => q.cat === c.id).length >= 12, 'slikovna pitanja: ' + c.id);
@@ -241,6 +241,41 @@ const wrong = (q, k) => q.type === 'w' ? 't:krivo' + k : 'a:' + ((q.ans + k) % 4
     assert(multi / ids.length > 0.8, 'isti stih pita različite riječi: ' + multi + '/' + ids.length);
   }
   console.log('kviz pisanje i stalne sobe ok');
+}
+
+// ---------- odgovori ne smiju u preglednik ----------
+{
+  const fs = require('fs'), path = require('path');
+  const PUB = path.join(__dirname, '..', 'public');
+  // nijedna datoteka u public/ ne sadrži pitanja (provjera na uzorku iz cijele banke)
+  const all = fs.readdirSync(PUB).filter(f => /\.(js|html|json|webmanifest)$/.test(f)).map(f => fs.readFileSync(path.join(PUB, f), 'utf8')).join('\n');
+  for (let i = 0; i < KP.ALL.length; i += 37) assert(!all.includes(KP.ALL[i].text), 'pitanje je u public/: ' + KP.ALL[i].text);
+  assert(!/kviz-(pitanja|slike|bot)\.js|['"]kviz\.js/.test(all), 'preglednik ne učitava pravila ni pitanja');
+  // dok je pitanje otvoreno, prikaz ne sadrži ništa što odaje odgovor; nakon toga da
+  const KS = require('../server/kviz-slike.js');
+  let pics = 0, typed = 0;
+  for (let n = 0; n < 60; n++) {
+    const g = K.newGame(2, {});
+    while (g.phase !== 'over') {
+      K.collect(g);
+      if (g.phase !== 'play') continue;
+      const q = g.qs[g.qi];
+      for (const who of [0, 1, -1]) { // igrači i gledatelj
+        const v = K.viewFor(g, who), js = JSON.stringify(v);
+        assert.deepStrictEqual(Object.keys(v.q).sort(), ['ans', 'answer', 'cat', 'opts', 'song', 'text', 'type'], 'samo poznata polja');
+        assert(v.q.ans === null && v.q.answer === null && v.last === null, 'točan odgovor se ne šalje');
+        assert(!js.includes('"' + q.id + '"') && !js.includes('accept'), 'ni oznaka pitanja ni prihvaćeni odgovori');
+        if (q.opts && KS.isImg(q.opts[0])) { pics++; for (const [i, o] of v.q.opts.entries()) { assert(o.name === null && o.svg.startsWith('<svg'), 'slika bez naziva'); assert(!js.includes(JSON.stringify(q.opts[i])), 'oznaka slike se ne šalje'); } }
+        if (q.type === 'w') typed++;
+      }
+      K.timeUp(g);
+      const v = K.viewFor(g, 0);
+      if (q.type === 'w') assert.strictEqual(v.q.answer, q.answer); else assert.strictEqual(v.q.ans, q.ans);
+      if (q.opts && KS.isImg(q.opts[0])) assert.deepStrictEqual(v.q.opts.map(o => o.name), q.opts.map(KS.label), 'nazivi slika nakon pitanja');
+    }
+  }
+  assert(pics && typed);
+  console.log('kviz: odgovori ostaju na serveru ok');
 }
 
 // ---------- kviz bodovi na računu ----------
@@ -447,5 +482,73 @@ function client(port, name, auto, login) {
   assert(S1.duk > duk0, 'dukati za kviz sam/a');
   e.send({ type: 'leave' });
   console.log('kviz sam u sobi ok');
+
+  // stare adrese datoteka s pitanjima više ne postoje (server vrati početnu stranicu)
+  for (const f of ['kviz-pitanja.js', 'kviz.js', 'kviz-slike.js', 'kviz-bot.js', 'server/kviz-pitanja.js', '..%2fserver%2fkviz-pitanja.js']) {
+    const t = await (await fetch(`http://localhost:${port}/${f}`)).text();
+    assert(!t.includes('Canberra') && !t.includes('KvizPitanja'), 'pitanja nisu dostupna: ' + f);
+  }
+
+  // protiv botova: igra se na serveru, u sobi u koju nitko drugi ne može
+  const s = client(port, 'Sanja', false), x = client(port, 'Uljez', false);
+  await s.open; await x.open;
+  const sent = [];
+  s.ws.on('message', d => { const m = JSON.parse(d); if (m.type === 'room') sent.push(m); });
+  s.send({ type: 'kvSolo', mode: 3, level: 'hard' });
+  const s1 = await s.until(m => m.game && m.game.phase === 'play');
+  assert.strictEqual(s1.local, true); assert.strictEqual(s1.code, null, 'bez koda sobe'); assert.strictEqual(s1.level, 'hard');
+  assert.deepStrictEqual(s1.seats.map(t => t.bot), [false, true, true]);
+  const code = [...server.rooms.values()].find(r => r.solo).code;
+  const errOf = () => msgOf(x, 'error');
+  let er = errOf(); x.send({ type: 'join', code }); assert.strictEqual((await er).msg, 'Soba ne postoji.');
+  er = errOf(); x.send({ type: 'watch', code }); await er;
+  const live = msgOf(x, 'liveList'); x.send({ type: 'live' });
+  assert(!(await live).games.some(g => g.code === code), 'nije u popisu partija uživo');
+  // točan odgovor (test ga zna sa servera), i dugačak upisani odgovor stigne cijeli
+  const room = server.rooms.get(code), done = new Set();
+  const answer = m => {
+    const g = m.game; if (!g || g.phase !== 'play' || !g.legal.length || done.has(g.qi)) return;
+    done.add(g.qi);
+    s.send({ type: 'play', card: right(room.game.qs[g.qi]) });
+  };
+  const accS = msgOf(s, 'account', m => m.user && m.user.stats.bots && m.user.stats.bots.kviz);
+  const auto = d => { const m = JSON.parse(d); if (m.type === 'room') answer(m); };
+  s.ws.on('message', auto); answer(s1);
+  const over = await s.until(m => m.game && m.game.phase === 'over', 60000);
+  assert.strictEqual(over.game.result.scores[0].correct, 15, 'svi točni odgovori priznati');
+  for (const m of sent) if (m.game && m.game.phase === 'play') assert(m.game.q.ans === null && m.game.q.answer === null);
+  s.ws.off('message', auto);
+  const US = (await accS).user;
+  assert.strictEqual(US.stats.bots.kviz.p, 1, 'server je upisao partiju');
+  assert.strictEqual(US.kviz.pts, 0, 'protiv botova se ne skupljaju bodovi za ljestvicu');
+  // lažni rezultat iz preglednika se ne prima
+  s.send({ type: 'stat', kind: 'kviz', res: 'w', mode: 2, ms: 1000, level: 'hard' });
+  // nova partija: druga pitanja
+  const old = new Set(room.game.qs.map(q => q.id));
+  s.send({ type: 'start', fillBots: true });
+  await s.until(m => m.game && m.game.phase !== 'over');
+  assert(!room.game.qs.some(q => old.has(q.id)), 'nova pitanja');
+  const accS2 = msgOf(s, 'account'); s.send({ type: 'leave' }); s.send({ type: 'account' });
+  assert.strictEqual((await accS2).user.stats.bots.kviz.p, 1, 'lažna i napuštena partija se ne broje');
+  assert(!server.rooms.has(code), 'soba se briše izlaskom');
+  { // i nakon izlaska server pamti zadnja pitanja računa
+    s.send({ type: 'kvSolo', mode: 2, level: 'easy' });
+    await s.until(m => m.game && m.game.mode === 2);
+    const r2 = [...server.rooms.values()].find(r => r.solo);
+    assert(!r2.game.qs.some(q => old.has(q.id)), 'pitanja iz zadnje partije se ne ponavljaju');
+    s.send({ type: 'leave' });
+  }
+  { // dugačak upisani odgovor (do MAX_ANS znakova) stigne cijeli
+    const long = 'a'.repeat(K.MAX_ANS);
+    s.send({ type: 'kvSolo', mode: 2, level: 'easy' });
+    await s.until(m => m.game && m.game.mode === 2);
+    const r3 = [...server.rooms.values()].find(r => r.solo);
+    r3.game.qs[0] = Object.assign({}, r3.game.qs[0], { type: 'w', answer: long, accept: [long], opts: null, ans: -1, time: K.WTIME });
+    await s.until(m => m.game && m.game.phase === 'play');
+    const rv = s.until(m => m.game && m.game.players[0].ans);
+    s.send({ type: 'play', card: 't:' + long });
+    assert.strictEqual((await rv).game.players[0].ans.c, long);
+  }
+  console.log('kviz protiv botova na serveru ok');
   process.exit(0);
 })().catch(e => { console.error(e); process.exit(1); });

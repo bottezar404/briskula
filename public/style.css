@@ -1987,3 +1987,8 @@ body[class*="tb-"] .prof-pop { background: var(--felt2); }
   .menu.home > .home-play { grid-column: 2; }
   .menu.home .logo { margin-bottom: 10px; }
 }
+/* v2.52: Arena na Brijunu */
+.fm-arr { cursor: default; margin-bottom: 6px; }
+.fm-arr .fm-pbar { display: block; margin: 4px 0 0; height: 6px; }
+.fm-arr .fm-pbar i { display: block; }
+.fm-arb { display: flex; gap: 5px; flex-wrap: wrap; justify-content: flex-end; }

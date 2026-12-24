@@ -7,7 +7,8 @@
 // test/version.js provjerava da se broj slaže s package.json.
 (function () {
   const NOTES = [
-  { v: '2.51.5', d: '2026-12-24', t: 'Sigurnost: server sada provjerava identitet baze podataka prije spajanja.' },
+  { v: '2.51.6', d: '2026-12-24', t: 'Sigurnost: server sada provjerava identitet baze podataka prije spajanja.' },
+  { v: '2.51.5', d: '2026-12-24', t: 'Kviz: točni odgovori sad su samo na serveru, pa se ne mogu pročitati u pregledniku. Zato kviz protiv botova treba internet.' },
   { v: '2.51.4', d: '2026-12-24', t: 'Stancija: biljka raštika sada se zove Broskva.' },
   { v: '2.51.3', d: '2026-12-24', t: 'Skakavac: na ljestvicu ulaze samo rezultati s ispravnom snimkom. Stancija: jedna bitka odjednom, a iz blagajne klana najviše 7500 🪙 na dan.' },
   { v: '2.51.2', d: '2026-12-21', t: 'Stancija: u bitki drži prst na karti i vojnici se spuštaju jedan za drugim (možeš i povlačiti prst).' },

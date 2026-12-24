@@ -14,7 +14,8 @@ npm test           # simulacija partija botova (briškula, chi fa meno, trešeta
 
 ## Što ima
 
-- **Protiv botova** (lako / srednje / teško) – radi i bez interneta, sve se vrti u pregledniku.
+- **Protiv botova** (lako / srednje / teško) – radi i bez interneta, sve se vrti u pregledniku
+  (osim kviza: pitanja i odgovori su samo na serveru, `server/kviz*.js`, pa kviz treba vezu).
 - **Online** – „Napravi sobu” daje kod od 5 slova i link (`?soba=KOD`) za prijatelje.
   Prazna mjesta domaćin popuni botovima. „Brza igra” spaja s bilo kim tko čeka.
 - **Parovi** – suigrači nasuprot, tajni znakovi samo za suigrača, a kad se špil potroši vidiš karte suigrača.

@@ -1,15 +1,12 @@
-/* Kviz „Znalac” – slike za odgovore (dijeli se između preglednika i servera)
+/* Kviz „Znalac” – slike za odgovore (samo na serveru: preglednik dobije crtež, a naziv slike tek nakon pitanja)
  *
  * Sve slike su nacrtane ovdje kao jednostavan SVG (bez vanjskih datoteka): zastave
  * (pojednostavljene, bez sitnih detalja grbova), prometni znakovi, geometrijski likovi
  * i znakovi francuskih karata. U pitanjima se slika piše kao odgovor '#oznaka',
  * npr. 'Koja je zastava Francuske?|#fr|#it|#ie|#be'.
  */
-(function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory();
-  else root.KvizSlike = factory();
-})(typeof self !== 'undefined' ? self : this, function () {
-  'use strict';
+'use strict';
+module.exports = (() => {
   const W = 30, H = 20; // zastave: 3:2
   const svgWrap = (body, vb) => `<svg viewBox="${vb || `0 0 ${W} ${H}`}" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">${body}</svg>`;
   const rect = (x, y, w, h, c) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${c}"/>`;
@@ -274,4 +271,4 @@
     /** tekst odgovora: za sliku njezin naziv (npr. u povijesti partija) */
     label: o => (isImg(o) ? ALL[o.slice(1)].name : String(o)),
   };
-});
+})();

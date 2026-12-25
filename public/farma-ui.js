@@ -252,7 +252,7 @@
       bura: 'Mlin daje jedno brašno više kod vađenja, ali usjevi rastu malo sporije (0,85×).',
       magla: 'Divlje životinje se lakše hvataju (+10 % šanse).',
       tuca: 'Rijetka nepogoda: uništi do četvrtine usjeva (najviše 4 polja). Mreža protiv tuče (u 🛒 Gradi → Ukrasi) obrani usjeve u 60 % slučajeva, a nakon obrane se odmara 24 h.',
-      mecava: 'Napada snijeg i sve uspori: usjevi, stabla, životinje, radionice i majstori rade upola sporije dok mećava traje (najviše 2 sata). Mećava ništa ne uništava. Mećave ima samo zimi, do kraja ožujka.',
+      mecava: 'Napada snijeg i sve uspori: usjevi, stabla, životinje, radionice i majstori rade upola sporije dok mećava traje (najviše 2 sata). Na početku smrzne dio usjeva koji još rastu (najviše 3 polja), a zreli su sigurni. Mećave ima samo zimi, do kraja ožujka.',
     };
     function weatherSheet() {
       const now = F.weatherAt(nowS()).k;
@@ -440,7 +440,7 @@
       if (o.w === 'p') {
         const p = F0.plots[o.i], st = F.plotState(p, t);
         if (st === 'empty') return '🟫 Prazno polje';
-        if (st === 'ruin') return `${p.r === 'v' ? '🐗' : p.r === 't' ? '🧊' : p.r === 's' ? '🦗' : p.r === 'n' ? '🦫' : p.r === 'o' ? '⛈️' : '🐦'} <b>Uništeno polje</b> · dodirni da ga urediš`;
+        if (st === 'ruin') return `${p.r === 'v' ? '🐗' : p.r === 'm' ? '❄️' : p.r === 't' ? '🧊' : p.r === 's' ? '🦗' : p.r === 'n' ? '🦫' : p.r === 'o' ? '⛈️' : '🐦'} <b>${p.r === 'm' ? 'Smrznuto polje' : 'Uništeno polje'}</b> · dodirni da ga urediš`;
         const I0 = I[p.c] || { e: '🌱', n: p.c };
         return `${I0.e} <b>${esc(I0.n)}</b> · ` + (st === 'grow' ? `⏱ još ${left(F.readyAt(p))}${p.w ? ' 💧' : ''}${p.g ? ' 🧪' : ''}` : st === 'ready' ? '✨ zrelo' : '🥀 uvenulo');
       }
@@ -666,6 +666,7 @@
     }
     function logLine(e) {
       const R = F.RAIDS[e.x];
+      if (e.a === 'mraz') return `❄️ Mećava je smrznula ${e.k} ${e.k === 1 ? 'polje' : 'polja'}`;
       if (e.a === 'h') return e.k ? `🧊 Tuča je uništila ${e.k} ${e.k === 1 ? 'polje' : e.k < 5 ? 'polja' : 'polja'}` : '🥅 Mreža je obranila usjeve od tuče';
       if (e.a === 'x' && R && e.d) return `${R.e} <b>${esc(e.n)}</b> ti je poslao/la: ${R.n.toLowerCase()} (${esc(e.d)})`;
       if (e.a === 'x' && R) return `${R.e} <b>${esc(e.n)}</b> ti je poslao/la: ${R.n.toLowerCase()} (${e.b ? 'pokvarena ' + esc(F.BUILDINGS[e.b] ? F.BUILDINGS[e.b].n : '') : `uništeno ${e.k} ${e.k === 1 ? 'polje' : 'polja'}`})`;
@@ -1420,7 +1421,7 @@
         f = m.f; off = m.now - Date.now(); if (m.day) today = m.day;
         // nova divlja životinja na imanju
         if (!first && f.wild && (!pw || pw.t !== f.wild.t)) { const W = F.WILD[f.wild.k]; opts.toast(`${W.e} Na imanju se pojavio/la: ${W.n}! Brzo, dodirni je.`); if (opts.sound) { opts.beep(1200, 0.05); setTimeout(() => opts.beep(1500, 0.05), 90); } }
-        if (!first && f.hx && (!phx || phx.t !== f.hx.t)) opts.toast(f.hx.g ? '🥅 Pala je tuča, ali mreža je obranila usjeve!' : f.hx.n ? `🧊 Pala je tuča i uništila ${f.hx.n} ${f.hx.n === 1 ? 'polje' : 'polja'}. Očisti ih i posadi ponovno.` : '🧊 Pala je tuča, ali nije ništa raslo.');
+        if (!first && f.hx && (!phx || phx.t !== f.hx.t)) opts.toast(f.hx.m ? `❄️ Mećava je smrznula ${f.hx.n} ${f.hx.n === 1 ? 'polje' : 'polja'}. Očisti ih i posadi ponovno.` : f.hx.g ? '🥅 Pala je tuča, ali mreža je obranila usjeve!' : f.hx.n ? `🧊 Pala je tuča i uništila ${f.hx.n} ${f.hx.n === 1 ? 'polje' : 'polja'}. Očisti ih i posadi ponovno.` : '🧊 Pala je tuča, ali nije ništa raslo.');
         const pu = prevUpd; prevUpd = Math.max(0, ...(f.upd || []).map(x => x.t)); // najveći t, ne zadnji (stari zapisi nisu poredani)
         if (!first) for (const u of (f.upd || []).filter(x => x.t > pu)) { opts.toast(u.k === 'r' ? `🏛️ Arena: gotova je faza ${u.l} (${F.ARENA[u.l].n})! Bonus: ${F.ARENA[u.l].b}.` : `👷 Gotovo: ${F.upName(u.k)} je sad na razini ${u.l}!`); fx('⬆️ ' + F.upName(u.k) + ' ' + u.l); }
         if (sheet && sheet.k === 'catch' && (!f.wild || f.wild.t !== sheet.t)) sheet = null;

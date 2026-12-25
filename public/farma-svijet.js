@@ -35,7 +35,7 @@
     let farm = null, nowFn = () => Date.now(), ro = null, mode = null;
     let cam = { x: 0, y: 0, z: 1 }, camSet = false;
     let ground = null, groundKey = '';
-    let hover = null, dead = false, dirty = true, lastDraw = 0, sel = null;
+    let snow = 0, hover = null, dead = false, dirty = true, lastDraw = 0, sel = null;
 
     const rrect = (x, y, w, h, r) => { if (ctx.roundRect) ctx.roundRect(x, y, w, h, r); else ctx.rect(x, y, w, h); };
     function resize() {
@@ -211,6 +211,17 @@
       if (fill) { ctx.fillStyle = fill; ctx.fill(); }
       if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 1.5; ctx.stroke(); }
     }
+    // 🌨️ snijeg (snow = 0–1, vidi F.snowAt): bijeli pokrivač po otocima, a krovovi, krošnje i polja dobiju svoj sloj
+    const snowCol = a => `rgba(246,250,255,${(a * snow).toFixed(3)})`;
+    function drawSnowGround() {
+      const I = F.ISLE, B = F.BRIJUN, isles = [[0, 0, F.LAND.max], [I.x, I.y, I.max]].concat(showB() ? [[B.x, B.y, B.max]] : []);
+      ctx.fillStyle = snowCol(0.88);
+      for (const [x0, y0, n] of isles) {
+        ctx.beginPath();
+        [[x0, y0], [x0 + n, y0], [x0 + n, y0 + n], [x0, y0 + n]].forEach(([u, v], i) => { const [a, b] = iso(u, v); if (i) ctx.lineTo(a, b); else ctx.moveTo(a, b); });
+        ctx.closePath(); ctx.fill();
+      }
+    }
     const shadow = (cx, cy, rx) => { ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.beginPath(); ctx.ellipse(cx, cy + 3, rx, rx / 2, 0, 0, Math.PI * 2); ctx.fill(); };
 
     function drawPlot(o, t) {
@@ -219,6 +230,7 @@
       diamond(cx, cy, 0.92, p && p.w ? '#55361c' : '#7a4f2a');
       ctx.strokeStyle = p && p.w ? 'rgba(20,10,0,.35)' : 'rgba(40,20,5,.35)'; ctx.lineWidth = 1.4;
       for (let k = -2; k <= 2; k++) { const dx = k * HW * 0.3, dy = k * HH * 0.3; ctx.beginPath(); ctx.moveTo(cx + dx - HW * 0.42 + HW * 0.12, cy - dy - HH * 0.42 + HH * 0.12 - HH * 0.1); ctx.lineTo(cx + dx + HW * 0.32, cy - dy + HH * 0.32 - HH * 0.1); ctx.stroke(); }
+      if (snow) diamond(cx, cy, 0.92, snowCol(0.5));
       if (st === 'ruin') { // uništeno: rupe i perje (vrane) ili tragovi (vepar)
         ctx.fillStyle = 'rgba(40,22,8,.55)';
         for (const [ox, oy, r] of [[-10, -1, 5], [8, -3, 4], [1, 5, 6]]) { ctx.beginPath(); ctx.ellipse(cx + ox, cy + oy, r, r / 2, 0, 0, Math.PI * 2); ctx.fill(); }
@@ -266,12 +278,16 @@
         for (const [ox, oy, r] of blobs) { ctx.fillStyle = col[0]; ctx.beginPath(); ctx.arc(cx + ox + sway, cy + oy, r, 0, Math.PI * 2); ctx.fill(); }
         for (const [ox, oy, r] of blobs) { ctx.fillStyle = col[1]; ctx.beginPath(); ctx.arc(cx + ox - 3 + sway, cy + oy - 3, r * 0.5, 0, Math.PI * 2); ctx.fill(); }
       }
+      if (snow) { // snijeg na krošnji
+        ctx.fillStyle = snowCol(0.92);
+        for (const [ox, oy, rx] of tr.k === 'loza' ? [[-11, -36, 7], [0, -40, 8], [11, -36, 7]] : [[-11, -40, 8], [10, -40, 8], [0, -51, 10]]) { ctx.beginPath(); ctx.ellipse(cx + ox + sway, cy + oy, rx, rx * 0.45, 0, 0, Math.PI * 2); ctx.fill(); }
+      }
       const it = F.ITEMS[T.it].e;
       if (ok) {
         const b = Math.sin(t / 300 + o.i) * 1.5;
         for (const [ox, oy] of [[-10, -34], [8, -38], [0, -26]]) ctx.drawImage(emo(it), cx + ox - 8 + sway, cy + oy - 8 + b, 16, 16);
         if (Math.sin(t / 400 + o.i * 2) > 0.3) ctx.drawImage(emo('✨'), cx + 12, cy - 54, 14, 14);
-      } else bar(cx, cy + 8, 1 - (end - now) / (T.h * F.H), '#ffd65a');
+      } else bar(cx, cy + 8, 1 - (end - now) / (end - tr.t), '#ffd65a');
     }
     function fence(cx, cy) {
       const k = 0.86, pts = [[cx, cy - HH * k], [cx + HW * k, cy], [cx, cy + HH * k], [cx - HW * k, cy]];
@@ -284,6 +300,7 @@
       const pn = farm.pens[o.i], [cx, cy] = iso(o.x + 0.5, o.y + 0.5), now = nowFn();
       const A = F.ANIMALS[pn.k];
       diamond(cx, cy, 0.86, pn.k === 'kosnica' ? '#a7c46a' : '#cfae6e');
+      if (snow) diamond(cx, cy, 0.86, snowCol(0.55));
       if (pn.k !== 'kosnica') {
         // malo sijena
         ctx.fillStyle = '#e8cf7a'; ctx.beginPath(); ctx.ellipse(cx + 12, cy + 3, 7, 3, 0, 0, Math.PI * 2); ctx.fill();
@@ -305,7 +322,7 @@
       const end = F.penReady(pn);
       if (!end) bubble(cx, cy - 26, F.ITEMS[Object.keys(A.f)[0]].e, t);
       else if (now >= end) bubble(cx, cy - 26, F.ITEMS[A.it].e, t);
-      else bar(cx, cy + 8, 1 - (end - now) / (A.m * F.MIN), '#ffd65a');
+      else bar(cx, cy + 8, 1 - (end - now) / (end - pn.t), '#ffd65a');
     }
     // izometrijska kućica: zidovi, krov, ikona
     function box(x, y, sw, sh, wall, roof, hgt, rh) {
@@ -326,6 +343,7 @@
       poly([L2, B2, apex], roof[0]); poly([B2, R2, apex], roof[1]);
       ctx.strokeStyle = 'rgba(80,25,10,.25)';
       for (let i = 1; i < 4; i++) { ctx.beginPath(); ctx.moveTo(L2[0] + (apex[0] - L2[0]) * i / 4, L2[1] + (apex[1] - L2[1]) * i / 4); ctx.lineTo(B2[0] + (apex[0] - B2[0]) * i / 4, B2[1] + (apex[1] - B2[1]) * i / 4); ctx.stroke(); }
+      if (snow) { poly([L2, T2, R2, apex], snowCol(0.8)); poly([L2, B2, apex], snowCol(0.85)); poly([B2, R2, apex], snowCol(0.72)); } // snijeg na krovu
       return { cx, cy, Lp, Rp, Bp, apex, hgt };
     }
     // v2.25.9 (Ivan): svaka radionica ima svoj oblik, boje, krov i znak da se lako raspoznaju
@@ -1315,6 +1333,8 @@
       ctx.setTransform(dpr * cam.z, 0, 0, dpr * cam.z, dpr * (W / 2 - cam.x * cam.z + shx), dpr * (Hh / 2 - cam.y * cam.z + shy));
       ctx.imageSmoothingEnabled = true;
       ctx.drawImage(ground.c, ground.minX, ground.minY, ground.c.width / ground.S, ground.c.height / ground.S);
+      snow = F.snowAt(nowFn());
+      if (snow) drawSnowGround();
       // valovi
       const M = F.LAND.max;
       ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = 1.2;
@@ -1377,6 +1397,19 @@
           const x0 = ((hash(i, 4) * Wd + t * 0.012 * dpr) % (Wd + 400 * dpr)) - 200 * dpr, y0 = hash(i, 8) * Hd, r = (160 + hash(i, 2) * 140) * dpr;
           const g = ctx.createRadialGradient(x0, y0, 0, x0, y0, r); g.addColorStop(0, 'rgba(240,243,246,.35)'); g.addColorStop(1, 'rgba(240,243,246,0)');
           ctx.fillStyle = g; ctx.fillRect(x0 - r, y0 - r, 2 * r, 2 * r);
+        }
+      } else if (wk === 'mecava') {
+        // mećava: bjelina i dva sloja pahulja koje vjetar nosi ukoso (sitne daleke, krupne bliske)
+        const den = Math.max(1, Math.min(2.5, W * Hh / 4e5)); // na velikom ekranu više pahulja
+        ctx.fillStyle = 'rgba(214,224,238,.2)'; ctx.fillRect(0, 0, Wd, Hd);
+        for (const [n, r0, vx, vy, a, sd] of [[130, 1, 0.1, 0.13, 0.75, 3], [60, 2, 0.2, 0.24, 0.95, 40]]) {
+          ctx.fillStyle = `rgba(255,255,255,${a})`; ctx.beginPath();
+          for (let i = 0; i < n * den; i++) {
+            const r = (r0 + hash(i, sd + 10) * r0) * dpr, sw = Math.sin(t / 700 + i) * 8 * dpr;
+            const x0 = Wd - ((hash(i, sd) * Wd + t * vx * dpr) % Wd) + sw, y0 = (hash(i, sd + 4) * Hd + t * vy * dpr) % Hd;
+            ctx.moveTo(x0 + r, y0); ctx.arc(x0, y0, r, 0, Math.PI * 2);
+          }
+          ctx.fill();
         }
       } else if (wk === 'tuca') {
         ctx.fillStyle = 'rgba(40,50,70,.22)'; ctx.fillRect(0, 0, Wd, Hd);

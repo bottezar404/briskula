@@ -1318,34 +1318,85 @@
     // v2.30 (Ivan): bura, magla i rijetka tuča
     bura: { n: 'Bura', e: '💨', d: 'mlin melje više, usjevi rastu sporije' },
     magla: { n: 'Magla', e: '🌫️', d: 'divljač se lakše hvata' },
-    tuca: { n: 'Tuča', e: '🧊', d: 'može uništiti usjeve (mreža štiti)' } };
+    tuca: { n: 'Tuča', e: '🧊', d: 'može uništiti usjeve (mreža štiti)' },
+    // v2.55 (Ivan): zimska mećava, samo do kraja ožujka 2027. (vidi SNOW)
+    mecava: { n: 'Mećava', e: '🌨️', d: 'sve raste i radi upola sporije' } };
   // 🧪 gnojivo (v2.29, Ivan): usjev koji raste treba FERT manje vremena; cijena ovisi o sjemenu
   const FERT = 0.4, fertCost = k => Math.max(5, Math.round(CROPS[k].c * 0.6));
   const RAIN = 1.5, W_BLOCK = 12 * H, W_MIN = 30 * MIN, W_MAX = 4 * H;
   const W_KINDS = [['kisa', 0.2], ['sunce', 0.42], ['oblak', 0.22], ['bura', 0.08], ['magla', 0.06], ['tuca', 0.015]], W_RAIN_MAX = 2 * H;
   const W_LEN_MAX = { kisa: W_RAIN_MAX, magla: 2 * H, bura: 3 * H, tuca: 45 * MIN }; // najdulje trajanje
-  const GROW_RATE = { kisa: 1.5, bura: 0.85 }; // brzina rasta usjeva po vremenu (ostalo 1)
+  // 🌨️ mećava: pada samo u ovom razdoblju, a poslije se sama ugasi. Granice su na početku bloka od 12 h, da se
+  // vrijeme koje je već prošlo (i usjevi koji su po njemu rasli) ne promijeni unatrag.
+  // slow = brzina usjeva, stabala, životinja, radionica i majstora dok traje; melt = koliko se snijeg topi (samo izgled)
+  const SNOW = { from: Date.UTC(2026, 11, 26, 0), to: Date.UTC(2027, 2, 31, 12), w: 0.12, slow: 0.5, max: 2 * H, fall: 10 * MIN, melt: 90 * MIN };
+  W_LEN_MAX.mecava = SNOW.max;
+  const snowSeason = now => now >= SNOW.from && now < SNOW.to;
+  const GROW_RATE = { kisa: 1.5, bura: 0.85, mecava: SNOW.slow }; // brzina rasta usjeva po vremenu (ostalo 1)
   const HAIL = { part: 0.25, max: 4, guard: 0.6 }; // tuča uništi četvrtinu usjeva (najviše 4); mreža je otjera u 60 % slučajeva, pa se odmara
   let fixedW = null; // samo za testove: stalno isto vrijeme
   const hash = n => { let x = (n * 2654435761) >>> 0; x ^= x >>> 15; x = Math.imul(x, 2246822519) >>> 0; x = (x ^ (x >>> 13)) >>> 0; return (x % 100000) / 100000; };
   // v2.25.2: vrijeme traje nasumično (30 min – 4 h) i ne zna se unaprijed kad će se promijeniti; isto za sve igrače.
   // Svaki blok od 12 h podijeli se na nasumične odsječke; vrsta se bira 30 % kiša, 45 % sunce, 25 % oblačno, i nikad ista dvaput zaredom.
-  function weatherAt(now) {
-    if (fixedW) return { k: fixedW, end: now + H };
-    const b = Math.floor(now / W_BLOCK);
+  const wCache = new Map(); // blok -> odsječci [{ k, s, e }]; crtanje i rast ih traže stalno
+  function wBlock(b) {
+    let segs = wCache.get(b);
+    if (segs) return segs;
+    segs = [];
+    const be = (b + 1) * W_BLOCK, kinds = snowSeason(b * W_BLOCK) ? W_KINDS.concat([['mecava', SNOW.w]]) : W_KINDS;
     let t = b * W_BLOCK, i = 0, prev = 'kisa'; // blok nikad ne počinje kišom, pa se kiše dvaju blokova ne spajaju
-    for (;;) {
+    while (t < be) {
       const h1 = hash(b * 1009 + i * 2 + 11), h2 = hash(b * 1013 + i * 2 + 17);
       let len = W_MIN + Math.round(h1 * h1 * (W_MAX - W_MIN) / MIN) * MIN; // kraći odsječci češći
       // v2.29: kiše je manje (oko 20 %) i traje najviše 2 h; nikad ista vrsta dvaput zaredom (bez prednosti za kišu)
-      const ks = W_KINDS.filter(x => x[0] !== prev), tot = ks.reduce((a, x) => a + x[1], 0);
+      const ks = kinds.filter(x => x[0] !== prev && (i || x[0] !== 'mecava')), tot = ks.reduce((a, x) => a + x[1], 0); // ni mećava ne počinje blok
       let x2 = h2 * tot, k = ks[ks.length - 1][0];
       for (const [kk, w] of ks) { x2 -= w; if (x2 < 0) { k = kk; break; } }
       if (W_LEN_MAX[k]) len = Math.min(len, W_LEN_MAX[k]);
-      const be = (b + 1) * W_BLOCK, e = Math.min(be, be - (t + len) < W_MIN && (!W_LEN_MAX[k] || be - t <= W_LEN_MAX[k]) ? be : t + len); // bez kratkih ostataka na kraju bloka
-      if (now < e) return { k, end: e };
+      const e = Math.min(be, be - (t + len) < W_MIN && (!W_LEN_MAX[k] || be - t <= W_LEN_MAX[k]) ? be : t + len); // bez kratkih ostataka na kraju bloka
+      segs.push({ k, s: t, e });
       t = e; prev = k; i++;
     }
+    if (wCache.size > 200) wCache.clear();
+    wCache.set(b, segs);
+    return segs;
+  }
+  function weatherAt(now) {
+    if (fixedW) return { k: fixedW, end: now + H };
+    const w = wBlock(Math.floor(now / W_BLOCK)).find(x => now < x.e);
+    return { k: w.k, end: w.e };
+  }
+  /** koliko je snijega na tlu (0–1), samo za prikaz: napada na početku mećave, a poslije se polako topi */
+  function snowAt(now) {
+    if (fixedW) return fixedW === 'mecava' ? 1 : 0;
+    if (now < SNOW.from || now >= SNOW.to + SNOW.melt) return 0;
+    const b = Math.floor(now / W_BLOCK);
+    let c = 0;
+    for (const w of wBlock(b - 1).concat(wBlock(b))) {
+      if (w.k !== 'mecava' || now < w.s) continue;
+      const top = Math.min(1, (Math.min(now, w.e) - w.s) / SNOW.fall);
+      c = Math.max(c, now < w.e ? top : top * (1 - (now - w.e) / SNOW.melt));
+    }
+    return c;
+  }
+  // stabla, životinje, radionice i majstori usporava samo mećava (usjeve i ostalo vrijeme, vidi readyAt)
+  const noSnow = (a, b) => !fixedW && (b <= SNOW.from || a >= SNOW.to);
+  /** kad je gotov posao koji počne u t i bez mećave traje ms */
+  function slowEnd(t, ms) {
+    if (noSnow(t, t + ms)) return t + ms;
+    for (let i = 0; i < 1000; i++) {
+      const w = weatherAt(t), r = w.k === 'mecava' ? SNOW.slow : 1, span = Math.max(1, w.end - t);
+      if (span * r >= ms) return Math.round(t + ms / r);
+      ms -= span * r; t = w.end;
+    }
+    return Math.round(t + ms);
+  }
+  /** obrnuto: koliko je posla napravljeno između a i b */
+  function slowWork(a, b) {
+    if (noSnow(a, b)) return b - a;
+    let ms = 0;
+    for (let i = 0; i < 1000 && a < b; i++) { const w = weatherAt(a), e = Math.min(b, Math.max(a + 1, w.end)); ms += (e - a) * (w.k === 'mecava' ? SNOW.slow : 1); a = e; }
+    return ms;
   }
   // kad je usjev zreo: rast se zbraja po odsječcima vremena, a dok pada kiša raste RAIN puta brže
   function readyAt(p) {
@@ -1358,8 +1409,8 @@
     return Math.round(t + need);
   }
   const plotState = (p, now) => p && p.r ? 'ruin' : !p || !p.c ? 'empty' : now < readyAt(p) ? 'grow' : now < readyAt(p) + wiltMs(p.c) ? 'ready' : 'wilt';
-  const treeReady = tr => tr.t + TREES[tr.k].h * H;
-  const penReady = pn => { const a = ANIMALS[pn.k]; return a.f && !pn.t ? 0 : pn.t + a.m * MIN; }; // 0 = gladna
+  const treeReady = tr => slowEnd(tr.t, TREES[tr.k].h * H);
+  const penReady = pn => { const a = ANIMALS[pn.k]; return a.f && !pn.t ? 0 : slowEnd(pn.t, a.m * MIN); }; // 0 = gladna
   // koliko mjesta smiješ imati na razini L
   const over30 = L => Math.max(0, L - LV_OLD); // v2.52: iznad 30 po jedno mjesto više na svakoj razini
   const plotsMax = L => Math.min(86, START.plots + 2 * (L - 1) + PLOT5 * Math.floor(L / 5)) + over30(L) + PLOT5 * Math.floor(over30(L) / 5);
@@ -2152,7 +2203,7 @@
         if (!has(f, r.in)) return { err: `Treba ${fmtNeed(r.in)}.` };
         take(f, r.in);
         const last = b.q.length ? b.q[b.q.length - 1].e : 0;
-        b.q.push({ r: a.r, e: Math.max(now, last) + Math.round(r.m * MIN * bSpeed(b) * (law(f, 'rad') ? 0.85 : 1) * (arHas(f, 5) ? 0.95 : 1)) });
+        b.q.push({ r: a.r, e: slowEnd(Math.max(now, last), Math.round(r.m * MIN * bSpeed(b) * (law(f, 'rad') ? 0.85 : 1) * (arHas(f, 5) ? 0.95 : 1))) });
         return done();
       }
       case 'unmake': {
@@ -2160,9 +2211,10 @@
         const b = own(f.bld, a.b) ? f.bld[a.b] : null, j = Math.floor(+a.j);
         if (!b || !(j >= 0) || !b.q[j]) return { err: 'Toga nema u redu.' };
         if (now >= b.q[j].e) return { err: 'To je već gotovo, izvadi ga.' };
-        const from = Math.max(now, j ? b.q[j - 1].e : now), cut = b.q[j].e - from, rk = b.q[j].r, r = RECIPES[rk];
+        const from = Math.max(now, j ? b.q[j - 1].e : now), rk = b.q[j].r, r = RECIPES[rk];
+        let old = b.q[j].e, at = from; // poslovi iza njega počnu ranije (trajanje se preračuna, jer mećava usporava)
         b.q.splice(j, 1);
-        for (let x = j; x < b.q.length; x++) b.q[x].e -= cut;
+        for (let x = j; x < b.q.length; x++) { const w = slowWork(old, b.q[x].e); old = b.q[x].e; at = b.q[x].e = slowEnd(at, w); }
         for (const it in r.in) put(f, it, r.in[it]);
         return done(`Otkazano: ${ITEMS[rk].n}. Sirovine su vraćene.`);
       }
@@ -2259,7 +2311,7 @@
         if (f.c < U.c) return { err: `Za to treba ${U.c} 🪙.` };
         f.c -= U.c;
         if (k === 's' && !f.pos.s) f.pos.s = [a.x, a.y];
-        (f.ups || (f.ups = [])).push({ k, l: U.l, e: now + U.m * MIN, s: now });
+        (f.ups || (f.ups = [])).push({ k, l: U.l, e: slowEnd(now, U.m * MIN), s: now });
         xp += Math.max(2, Math.round(U.c / 150));
         return done(`👷 Majstor gradi: ${upName(k)} (razina ${U.l}). Gotovo za ${U.m < 60 ? U.m + ' min' : U.m / 60 + ' h'}.`);
       }
@@ -2634,7 +2686,7 @@
   for (const T of [ITEMS, CROPS, TREES, ANIMALS, BUILDINGS, RECIPES, DECOS, TAX, LAWS, RAIDS, WILD, TROOPS, DEF, VOJARNE, SIZE, SPECIAL, UPS_PLAIN, WEATHER, EVENTS, PORTS, SAFARI, BRG, SMJENE, ZB, ART]) Object.setPrototypeOf(T, null);
 
   const api = {
-    NAME, NAME_MAX, farmName, feedFor, WEATHER, weatherAt, setWeather: k => { fixedW = k || null; }, GUARD_REST, guardReady, RAIN, HAIL, hailTick, GROW_RATE, FERT, fertCost, lvCoins, LEVEL_DUK_OLD, DAILY, WILD, RARITY, HUNT, wildTick, wildTier, wildCoins, FISH, FISHING, baitOf, TRADE, tradeOffer, tradeAnswer, tradeCancel, tradeClean, tradeTxt, tradeWhy, RAIDS, RAID, raid, ORDER_SLOTS, ordersOf, SPECIAL, makeSpecial, raidCheck, repairCost, HOUSE, houseOf, houseUp, capOf, ITEMS, CROPS, TREES, ANIMALS, BUILDINGS, RECIPES, DECOS, DECO_MAX, LAND, SIZE, landCost, landLv, ISLE, isleCost, isleLv, BRIJUN, brijunCost, brijunLv, onBrijun, ARENA_AT, PORT_AT, ARENA, arLv, arHas, arNext, arLuck, EVENTS, EVENT, evPay, arenaVisit, SAFARI, BOJE, SF, sfAlbum, sfRate, sfBuy, sfFood, sfSell, sfOdds, sfCash, sfReady, onBrijunRect, BRG, brgOf, SMJENE, kamUp, KAM, kamY, ZB, ART, artFull, artN, artDup, ISK, iskLop, MUZ, MUZ_H, muzShow, muzRate, muzCash, PORTS, BROD, brodHold, brodMs, portAsk, brodDeal, brodReady, noSteal, xpAll, bldMax, LV_OLD, MARKET, mkCap, mkSrc, mkSat, mkFullLeft, priceMul, sellValue, SLOW, SELO, RANKS, TAX, LAWS, selOf, housing, prosperity, popWant, rankOf, happy, taxRate, selTick, supplyMax, orderBonus, BUNAR, LUKA, baitMax, lands, inLand, onIsle, PLOT5, freePlots, objects, fits, freeSpot, migrate, QMAX, LV_MAX, START, MAX, CAP_STEP, WATER, HELP_DAY, HELP_PAY, GIFT_RCV, BOX_MAX, ORDERS, LEVEL_DUK, MIN, H,
+    NAME, NAME_MAX, farmName, feedFor, WEATHER, weatherAt, SNOW, snowSeason, snowAt, slowEnd, slowWork, setWeather: k => { fixedW = k || null; }, GUARD_REST, guardReady, RAIN, HAIL, hailTick, GROW_RATE, FERT, fertCost, lvCoins, LEVEL_DUK_OLD, DAILY, WILD, RARITY, HUNT, wildTick, wildTier, wildCoins, FISH, FISHING, baitOf, TRADE, tradeOffer, tradeAnswer, tradeCancel, tradeClean, tradeTxt, tradeWhy, RAIDS, RAID, raid, ORDER_SLOTS, ordersOf, SPECIAL, makeSpecial, raidCheck, repairCost, HOUSE, houseOf, houseUp, capOf, ITEMS, CROPS, TREES, ANIMALS, BUILDINGS, RECIPES, DECOS, DECO_MAX, LAND, SIZE, landCost, landLv, ISLE, isleCost, isleLv, BRIJUN, brijunCost, brijunLv, onBrijun, ARENA_AT, PORT_AT, ARENA, arLv, arHas, arNext, arLuck, EVENTS, EVENT, evPay, arenaVisit, SAFARI, BOJE, SF, sfAlbum, sfRate, sfBuy, sfFood, sfSell, sfOdds, sfCash, sfReady, onBrijunRect, BRG, brgOf, SMJENE, kamUp, KAM, kamY, ZB, ART, artFull, artN, artDup, ISK, iskLop, MUZ, MUZ_H, muzShow, muzRate, muzCash, PORTS, BROD, brodHold, brodMs, portAsk, brodDeal, brodReady, noSteal, xpAll, bldMax, LV_OLD, MARKET, mkCap, mkSrc, mkSat, mkFullLeft, priceMul, sellValue, SLOW, SELO, RANKS, TAX, LAWS, selOf, housing, prosperity, popWant, rankOf, happy, taxRate, selTick, supplyMax, orderBonus, BUNAR, LUKA, baitMax, lands, inLand, onIsle, PLOT5, freePlots, objects, fits, freeSpot, migrate, QMAX, LV_MAX, START, MAX, CAP_STEP, WATER, HELP_DAY, HELP_PAY, GIFT_RCV, BOX_MAX, ORDERS, LEVEL_DUK, MIN, H,
     xpAt, levelOf, cropMs, wiltMs, readyAt, plotState, treeReady, penReady, plotsMax, treesMax, pensMax, plotCost, treeSlotCost, penCost, capCost,
     invCount, has, fmtNeed, producible, newFarm, tick, act, bldJobs, helpLeft, waterable, water, gift, publicView, addXp, unlocksAt,
     VB, TVR, TROOPS, DEF, VOJARNE, NUKE, nukeWhy, BURZA, burzaStep, burzaNew, burzaTrade, KLAN, klanName, klanPayLeft, vojQMax, vbClosed, vbClosedCount, defMul, defUpCost, wallRow, TV_UPTIME, vbLv, onIsleRect, armySpace, queueSpace, armyCount, defCount, vbTick, vbDay, vbHits, vbStructs, posada, vbCheck, lootMax, ugledDelta, npcBase, npcCoins, vbPublic,

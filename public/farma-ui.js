@@ -252,10 +252,11 @@
       bura: 'Mlin daje jedno brašno više kod vađenja, ali usjevi rastu malo sporije (0,85×).',
       magla: 'Divlje životinje se lakše hvataju (+10 % šanse).',
       tuca: 'Rijetka nepogoda: uništi do četvrtine usjeva (najviše 4 polja). Mreža protiv tuče (u 🛒 Gradi → Ukrasi) obrani usjeve u 60 % slučajeva, a nakon obrane se odmara 24 h.',
+      mecava: 'Napada snijeg i sve uspori: usjevi, stabla, životinje, radionice i majstori rade upola sporije dok mećava traje (najviše 2 sata). Mećava ništa ne uništava. Mećave ima samo zimi, do kraja ožujka.',
     };
     function weatherSheet() {
       const now = F.weatherAt(nowS()).k;
-      const rows = Object.keys(F.WEATHER).map(k => { const W = F.WEATHER[k]; return `<div class="fm-opt${k === now ? ' on' : ''}"><span class="fm-oe">${W.e}</span><span class="fm-ot"><b>${W.n}${k === now ? ' · sada' : ''}</b><small>${W_INFO[k] || W.d}</small></span></div>`; }).join('');
+      const rows = Object.keys(F.WEATHER).filter(k => k !== 'mecava' || k === now || F.snowSeason(nowS())).map(k => { const W = F.WEATHER[k]; return `<div class="fm-opt${k === now ? ' on' : ''}"><span class="fm-oe">${W.e}</span><span class="fm-ot"><b>${W.n}${k === now ? ' · sada' : ''}</b><small>${W_INFO[k] || W.d}</small></span></div>`; }).join('');
       return `<div class="fm-sbg" data-a="closeSheet"></div><div class="fm-sp"><div class="fm-sph"><b>${F.WEATHER[now].e} Vrijeme: ${F.WEATHER[now].n}</b><button class="fm-ib" data-a="closeSheet" aria-label="Zatvori">✕</button></div><div class="fm-spl">${rows}<p class="muted fm-note">Vrijeme je isto za sve igrače i mijenja se nasumično, svakih pola sata do nekoliko sati.</p></div></div>`;
     }
     // ⭐ nova razina: nagrada i sve što se otključalo (prijedlog #42)

@@ -1071,7 +1071,7 @@
   }
   // 📈 burza (v2.47, prijedlog #48): dionice izmišljenih tvrtki, cijene se mijenjaju uživo (na serveru, svakih BURZA.step)
   // i iste su za sve igrače. Kupuješ i prodaješ novčićima, uz malu proviziju. Imanje drži f.bz = { dionica: { n (komada), c (plaćeno) } }
-  const BURZA = { lv: 10, fee: 0.015, step: 5 * MIN, hist: 72, max: 2000, rev: 0.04,
+  const BURZA = { lv: 10, fee: 0.015, step: 5 * MIN, hist: 72, max: 300, rev: 0.04,
     s: {
       ulje: { n: 'Istarsko ulje d.d.', e: '🫒', b: 60, v: 0.025 },
       vino: { n: 'Malvazija d.d.', e: '🍷', b: 90, v: 0.03 },
@@ -1079,11 +1079,11 @@
       prsut: { n: 'Pršut i sir d.d.', e: '🥓', b: 45, v: 0.02 },
       bura: { n: 'Bura energija', e: '🌬️', b: 30, v: 0.06 },
       tartuf: { n: 'Zlatni tartuf', e: '🍄', b: 220, v: 0.05 },
-      // v2.60 (prijedlog #53): nove tvrtke, s manjom granicom po igraču (max)
-      arena: { n: 'Arena priredbe d.d.', e: '🏟️', b: 75, v: 0.035, max: 300 },
-      safari: { n: 'Safari Brijun', e: '🦓', b: 55, v: 0.045, max: 300 },
-      kamen: { n: 'Istarski kamen d.d.', e: '⛏️', b: 35, v: 0.03, max: 300 },
-      riba: { n: 'Ribarnica na Rivi', e: '🐟', b: 25, v: 0.05, max: 300 },
+      // v2.60 (prijedlog #53)
+      arena: { n: 'Arena priredbe d.d.', e: '🏟️', b: 75, v: 0.035 },
+      safari: { n: 'Safari Brijun', e: '🦓', b: 55, v: 0.045 },
+      kamen: { n: 'Istarski kamen d.d.', e: '⛏️', b: 35, v: 0.03 },
+      riba: { n: 'Ribarnica na Rivi', e: '🐟', b: 25, v: 0.05 },
     },
     news: [
       ['ulje', 1, 'Rekordna berba maslina'], ['ulje', -1, 'Mraz u maslinicima'],
@@ -1116,16 +1116,17 @@
     return B;
   }
   const burzaNew = t => { const B = { t, p: {}, h: {}, ev: null }; for (const k in BURZA.s) { B.p[k] = BURZA.s[k].b; B.h[k] = [BURZA.s[k].b]; } return B; };
-  const bzMax = k => BURZA.s[k].max || BURZA.max;
   /** kupnja (n > 0) ili prodaja (n < 0) dionica po cijeni p; vraća { err } ili { ok, msg, c (novčići +/-) } */
   function burzaTrade(f, k, n, p) {
     const S = own(BURZA.s, k) ? BURZA.s[k] : null;
     if (!S || !Number.isFinite(p) || p <= 0) return { err: 'Nepoznata dionica.' };
     if ((f.lv || 0) < BURZA.lv) return { err: `Burza se otvara na razini ${BURZA.lv}.` };
-    n = Math.trunc(+n); if (!Number.isFinite(n) || !n || Math.abs(n) > BURZA.max) return { err: 'Neispravna količina.' };
+    n = Math.trunc(+n); if (!Number.isFinite(n) || !n || n > BURZA.max) return { err: 'Neispravna količina.' };
     const bz = f.bz || (f.bz = {}), H0 = bz[k] || { n: 0, c: 0 };
     if (n > 0) {
-      if (H0.n + n > bzMax(k)) return { err: `Najviše ${bzMax(k)} dionica te tvrtke.` };
+      // v2.60.1: granica spuštena s 2000 (cijena se vraća prema početnoj, pa su velike količine bile gotovo sigurna zarada);
+      // tko od prije ima više, zadržava ih i može prodati, samo ne može dokupiti
+      if (H0.n + n > BURZA.max) return { err: `Najviše ${BURZA.max} dionica jedne tvrtke.` };
       const cost = Math.ceil(n * p * (1 + BURZA.fee));
       if (f.c < cost) return { err: 'Nemaš dovoljno novčića.' };
       f.c -= cost; bz[k] = { n: H0.n + n, c: H0.c + cost };
@@ -2886,7 +2887,7 @@
     NAME, NAME_MAX, farmName, feedFor, WEATHER, weatherAt, SNOW, snowSeason, snowAt, slowEnd, slowWork, setWeather: k => { fixedW = k || null; }, GUARD_REST, guardReady, RAIN, HAIL, FROST, hailTick, GROW_RATE, FERT, fertCost, lvCoins, LEVEL_DUK_OLD, DAILY, WILD, RARITY, HUNT, wildTick, wildTier, wildCoins, FISH, FISHING, baitOf, TRADE, tradeOffer, tradeAnswer, tradeCancel, tradeClean, tradeTxt, tradeWhy, RAIDS, RAID, raid, ORDER_SLOTS, ordersOf, SPECIAL, makeSpecial, raidCheck, repairCost, HOUSE, houseOf, houseUp, capOf, ITEMS, CROPS, TREES, ANIMALS, BUILDINGS, RECIPES, DECOS, DECO_MAX, LAND, SIZE, landCost, landLv, ISLE, isleCost, isleLv, BRIJUN, brijunCost, brijunLv, onBrijun, ARENA_AT, PORT_AT, ARENA, arLv, arHas, arNext, arLuck, EVENTS, EVENT, evPay, arenaVisit, SAFARI, BOJE, SF, sfAlbum, sfRate, sfBuy, sfFood, sfSell, sfOdds, sfCash, sfReady, TUR, TIPOVI, TUR_LOST, tuStars, tuMax, tuGuides, tuWhy, tuPay, tuReady, onBrijunRect, BRG, brgOf, SMJENE, kamUp, KAM, kamY, ZB, ART, artFull, artN, artDup, ISK, iskLop, MUZ, MUZ_H, muzShow, muzRate, muzCash, PORTS, BROD, brodHold, brodMs, portAsk, brodDeal, brodReady, noSteal, xpAll, bldMax, LV_OLD, MARKET, mkCap, mkSrc, mkSat, mkFullLeft, priceMul, sellValue, SLOW, SELO, RANKS, TAX, LAWS, selOf, housing, prosperity, popWant, rankOf, happy, taxRate, selTick, supplyMax, orderBonus, BUNAR, LUKA, baitMax, lands, inLand, onIsle, PLOT5, freePlots, objects, fits, freeSpot, migrate, QMAX, LV_MAX, START, MAX, CAP_STEP, WATER, HELP_DAY, HELP_PAY, GIFT_RCV, BOX_MAX, ORDERS, LEVEL_DUK, MIN, H,
     xpAt, levelOf, cropMs, wiltMs, readyAt, plotState, treeReady, penReady, plotsMax, treesMax, pensMax, plotCost, treeSlotCost, penCost, capCost,
     invCount, has, fmtNeed, producible, newFarm, tick, act, bldJobs, helpLeft, waterable, water, gift, publicView, addXp, unlocksAt,
-    VB, TVR, TROOPS, DEF, VOJARNE, NUKE, nukeWhy, BURZA, burzaStep, burzaNew, burzaTrade, bzMax, KRIPTO, kriptoNew, kriptoFix, kriptoStep, kriptoDay, kriptoLeft, kriptoCost, kriptoVal, kriptoCan, kriptoTrade, KLAN, klanName, klanPayLeft, vojQMax, vbClosed, vbClosedCount, defMul, defUpCost, wallRow, TV_UPTIME, vbLv, onIsleRect, armySpace, queueSpace, armyCount, defCount, vbTick, vbDay, vbHits, vbStructs, posada, vbCheck, lootMax, ugledDelta, npcBase, npcCoins, vbPublic,
+    VB, TVR, TROOPS, DEF, VOJARNE, NUKE, nukeWhy, BURZA, burzaStep, burzaNew, burzaTrade, KRIPTO, kriptoNew, kriptoFix, kriptoStep, kriptoDay, kriptoLeft, kriptoCost, kriptoVal, kriptoCan, kriptoTrade, KLAN, klanName, klanPayLeft, vojQMax, vbClosed, vbClosedCount, defMul, defUpCost, wallRow, TV_UPTIME, vbLv, onIsleRect, armySpace, queueSpace, armyCount, defCount, vbTick, vbDay, vbHits, vbStructs, posada, vbCheck, lootMax, ugledDelta, npcBase, npcCoins, vbPublic,
     BK, TVR_BK, bkInit, bkCanDrop, bkDeploy, bkStep, bkPct, bkRes, bkRun, bkAuto, attackStart, attackEnd, attackNpcStart, attackNpcEnd,
     B_SPEED, B_UPTIME, SKL, ZID, UP, upMax, bLv, bSpeed, qMaxOf, bUpCost, builders, upsOf, upInfo, upTick, upName,
   };

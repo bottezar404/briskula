@@ -1088,7 +1088,7 @@
           return `<div class="fm-bz"><div class="fm-bzh"><span class="fm-oe">${S.e}</span><span class="fm-ot"><b>${esc(S.n)}</b><small><b>${String(p).replace('.', ',')} 🪙</b> <span class="${up ? 'fm-up' : 'fm-dn'}">${up ? '▲' : '▼'} ${Math.abs(ch).toFixed(1).replace('.', ',')} % / 1 h</span>${H0 ? ` · imaš <b>${H0.n}</b> (plaćeno ${num(H0.c)} 🪙)` : ''}</small></span>${spark(hs, up)}</div>
             <div class="fm-bzb"><button class="small" data-bz="${k}" data-n="1" ${f.c < buy1 ? 'disabled' : ''}>Kupi 1</button><button class="small" data-bz="${k}" data-n="10" ${f.c < buy1 * 10 ? 'disabled' : ''}>Kupi 10</button><button class="small" data-bz="${k}" data-n="100" ${f.c < buy1 * 100 ? 'disabled' : ''}>Kupi 100</button>${H0 ? `<button class="small ghost" data-bz="${k}" data-n="-10">Prodaj 10</button><button class="small ghost" data-bz="${k}" data-n="-${H0.n}">Prodaj sve</button>` : ''}</div></div>`;
         }).join('');
-        h += `<p class="muted fm-note">Najviše ${num(B.max)} dionica jedne tvrtke (za novije ${num(F.bzMax('arena'))}). Graf pokazuje zadnjih ${Math.round(B.hist * B.step / F.H)} sati.</p>`;
+        h += `<p class="muted fm-note">Najviše ${num(B.max)} dionica jedne tvrtke. Ako ih od prije imaš više, možeš ih zadržati ili prodati. Graf pokazuje zadnjih ${Math.round(B.hist * B.step / F.H)} sati.</p>`;
       }
       return `<div class="fm-sbg" data-a="closeSheet"></div><div class="fm-sp"><div class="fm-sph"><b>📈 Burza dionica</b><button class="fm-ib" data-a="closeSheet" aria-label="Zatvori">✕</button></div><div class="fm-spl">${h}</div></div>`;
     }

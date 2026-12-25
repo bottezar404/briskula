@@ -574,7 +574,7 @@ F.setWeather('oblak'); // vrijeme (kiša, sunce) se posebno provjerava
     assert.strictEqual(F.baitOf(p, t + F.FISHING.regen * 3 + 1).n, 3, 'mamci se obnavljaju');
     assert.strictEqual(F.baitOf(p, t + F.FISHING.regen * 100).n, F.FISHING.max, 'najviše max');
     F.act(p, { type: 'cast' }, t + F.FISHING.regen); assert(F.act(p, { type: 'reel', q: 2 }, t + F.FISHING.regen + F.FISHING.stay + 1).err, 'riba ode ako se čeka');
-    const tiers = new Set(); for (let i = 0; i < 300; i++) { const q = F.newFarm(t); q.lv = 3; F.act(q, { type: 'cast' }, t, Math.random); tiers.add(q.fh.l); } assert.strictEqual(tiers.size, 5, 'sve razine riba');
+    const tiers = new Set(); for (let i = 0; i < 2000; i++) { const q = F.newFarm(t); q.lv = 3; F.act(q, { type: 'cast' }, t, Math.random); tiers.add(q.fh.l); } assert.strictEqual(tiers.size, 5, 'sve razine riba');
     const o = F.newFarm(t); assert(!F.producible(20).some(x => x.startsWith('r_')), 'riba nije u narudžbama'); }
   console.log('stancija: razine divljači i pecanje ok');
   // vrijeme: kiša ubrzava posađeno, sunce daje plod više
@@ -1083,7 +1083,12 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   assert(F.burzaTrade(g, 'ulje', 100, 50).ok && g.c === 10000 - Math.ceil(100 * 50 * 1.015));
   assert(F.burzaTrade(g, 'ulje', -100, 50).ok && g.c < 10000 && !g.bz.ulje, 'kupi pa prodaj po istoj cijeni = gubitak provizije');
   assert(F.burzaTrade(g, 'ulje', -1, 50).err, 'ne prodaje se što nemaš');
-  assert(/Najviše 300/.test(F.burzaTrade({ c: 1e9, lv: 10, bz: { arena: { n: 1, c: 1 } } }, 'arena', 300, 50).err), 'nove tvrtke imaju manju granicu');
+  // v2.58.1: najviše 300 dionica; tko od prije ima više može ih prodati, ali ne i dokupiti
+  assert.strictEqual(F.BURZA.max, 300);
+  { const o = { c: 1e6, lv: 10, bz: { ulje: { n: 2000, c: 120000 }, arena: { n: 1, c: 75 } } };
+    assert(/Najviše 300/.test(F.burzaTrade(o, 'arena', 300, 50).err) && /Najviše 300/.test(F.burzaTrade(o, 'ulje', 1, 50).err));
+    assert(F.burzaTrade(o, 'ulje', -1500, 50).ok && o.bz.ulje.n === 500 && o.bz.ulje.c === 30000, 'prodaja starih zaliha');
+    assert(F.burzaTrade(o, 'ulje', -Infinity, 50).err && F.burzaTrade(o, 'ulje', -1e9, 50).ok && !o.bz.ulje && o.c === 1e6 + Math.floor(1500 * 50 * 0.985) + Math.floor(500 * 50 * 0.985), 'nikad ne proda više nego što ima'); }
   console.log('stancija: HIMARS, nuklearka i burza ok');
 }
 { // v2.58 (prijedlog #53): kripto

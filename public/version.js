@@ -7,6 +7,7 @@
 // test/version.js provjerava da se broj slaže s package.json.
 (function () {
   const NOTES = [
+  { v: '2.58.1', d: '2026-12-25', t: 'Stancija: na burzi možeš imati najviše 300 dionica jedne tvrtke. Ako ih već imaš više, ostaju ti i možeš ih prodati.' },
   { v: '2.58.0', d: '2026-12-25', t: 'Stancija: 💠 kripto na burzi! Tri izmišljene valute mogu poletjeti ili pasti na nulu. Uz to i 4 nove tvrtke.' },
   { v: '2.57.3', d: '2026-12-25', t: 'Stancija: sad možeš postaviti do 400 ukrasa i kuća (prije 120), a u trgovini piše koliko ih imaš.' },
   { v: '2.57.1', d: '2026-12-25', t: 'Stancija: mećava sad smrzne i dio usjeva koji još rastu (najviše 3 polja). Zreli usjevi su sigurni.' },

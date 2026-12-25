@@ -8,7 +8,6 @@
 (function () {
   const NOTES = [
   { v: '2.60.1', d: '2026-12-25', t: 'Stancija: na burzi možeš imati najviše 300 dionica jedne tvrtke. Ako ih već imaš više, ostaju ti i možeš ih prodati.' },
-  { v: '2.58.0', d: '2026-12-25', t: 'Stancija: 💠 kripto na burzi! Tri izmišljene valute mogu poletjeti ili pasti na nulu. Uz to i 4 nove tvrtke.' },
   { v: '2.60.0', d: '2026-12-25', t: 'Stancija: 💠 kripto na burzi! Tri izmišljene valute mogu poletjeti ili pasti na nulu. Uz to i 4 nove tvrtke.' },
   { v: '2.59.0', d: '2026-12-25', t: 'Stancija: na Brijun stižu turisti! Donesi im robu, povedi ih na obilazak ili pronađi što su izgubili i skupljaj zvjezdice otoka. 🧳' },
   { v: '2.57.3', d: '2026-12-25', t: 'Stancija: sad možeš postaviti do 400 ukrasa i kuća (prije 120), a u trgovini piše koliko ih imaš.' },

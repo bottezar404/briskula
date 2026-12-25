@@ -49,6 +49,19 @@ const Shop = require('../public/shop.js');
   console.log('Stancija: jedna bitka odjednom, prazan napad bez nagrade ok');
 }
 
+{ // dugačak tekst iz poruke: pamti se samo kratka kopija, ne cijela poruka (provjera 25.12.2026.)
+  const cut = require('../server/cut.js'), v8 = require('v8'), keep = [];
+  assert.strictEqual(cut('čšž😀abc', 5), 'čšž😀');
+  const m0 = v8.getHeapStatistics().used_heap_size;
+  for (let i = 0; i < 400; i++) keep.push(cut(JSON.parse('"' + ' '.repeat(250000) + 'ime koje je dugo ' + i + '"').trim(), 20));
+  v8.setFlagsFromString('--expose_gc'); require('vm').runInNewContext('gc')();
+  assert(v8.getHeapStatistics().used_heap_size - m0 < 20e6, 'tekst ne drži cijelu poruku'); assert.strictEqual(keep.length, 400);
+  // Stancija: luka mora biti tekst (['trst'] je davao drugu potražnju u luci)
+  const t = 1.7e12, f = F.newFarm(t); f.lv = 40; f.xp = F.xpAt(40); f.c = 1e6; F.migrate(f); assert(F.act(f, { type: 'brijun' }, t).ok); f.inv.torta = 20;
+  assert(F.act(f, { type: 'brod', to: ['trst'], cargo: { torta: 20 } }, t).ok); assert.strictEqual(f.br.v[0].to, 'trst');
+  console.log('kratke kopije teksta i luka ok');
+}
+
 { // prijava istječe nakon 30 dana bez korištenja, a korištenje je produžuje
   const S = require('../server/store.js').open({ url: '', file: ':memory:' });
   const A = require('../server/accounts.js').create(S);
@@ -152,6 +165,29 @@ server.on('listening', async () => {
     assert.strictEqual(await get('/health'), 200, 'server i dalje radi');
     assert.strictEqual(await get('/..%2Fpublic-x%2Fa.js'), 403, 'izlaz iz public mape odbijen');
     console.log('nul-znak u putu ne ruši server ok');
+
+    // 8) (provjera 25.12.2026.) jedna veza koja se stalno predstavlja kao novi igrač: ne ostavlja lažne igrače, sobe ni memoriju
+    const g8 = client(port, 'du' + id); await g8.open;
+    const rooms0 = server.rooms.size, cl0 = server.clients.size;
+    for (let i = 0; i < 20; i++) { g8.send({ type: 'create', kind: 'briskula', mode: 2 }); g8.send({ type: 'hello', name: 'x', auth: g8.sess }); }
+    await g8.until(m => m.type === 'roomGone'); await sleep(300);
+    assert.strictEqual(server.rooms.size, rooms0, 'napuštene sobe su zatvorene');
+    assert.strictEqual(server.clients.size, cl0, 'stari igrači ove veze su uklonjeni');
+    // 9) mjesto mora biti cijeli broj; jačina botova ne mijenja se usred partije (nagrada ovisi o njoj)
+    g8.send({ type: 'create', kind: 'briskula', mode: 4 }); await g8.until(m => m.type === 'room');
+    const r8 = [...server.rooms.values()].pop();
+    g8.send({ type: 'seat', seat: 0.5 }); await sleep(100);
+    assert(r8.seats[0] && !('0.5' in r8.seats), 'necijelo mjesto odbijeno');
+    g8.send({ type: 'level', level: 'easy' }); g8.send({ type: 'start', fillBots: true }); await g8.until(m => m.type === 'room' && m.game);
+    g8.send({ type: 'level', level: 'hard' }); await sleep(100);
+    assert.strictEqual(r8.level, 'easy', 'jačina ostaje');
+    // 10) kviz protiv botova: najviše 10 novih partija u 10 s
+    let n8 = 0; const mk8 = server.rooms.set; server.rooms.set = function (k, v) { n8++; return mk8.call(this, k, v); };
+    for (let i = 0; i < 30; i++) g8.send({ type: 'kvSolo', mode: 2 });
+    await sleep(250); delete server.rooms.set;
+    assert(n8 === 10, 'kviz partija u nizu: ' + n8);
+    g8.ws.close();
+    console.log('lažni igrači, mjesto, jačina i kviz u nizu ok');
 
     // 6) promjena lozinke odjavi druge uređaje
     const other = client(port, 'sa' + id, a.sess); await other.open; // "drugi uređaj" s istom prijavom

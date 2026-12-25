@@ -94,6 +94,7 @@
   }
   window.Blagdani = {
     season,
+    on: active, // i Stancija po ovome crta ukrase i snijeg (public/farma-svijet.js)
     set(v) { want = !!v; sync(); },
     msgHtml() { const m = active() ? greeting() : ''; return m ? `<p class="bl-msg">${m}</p>` : ''; },
   };

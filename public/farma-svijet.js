@@ -35,6 +35,7 @@
     let farm = null, nowFn = () => Date.now(), ro = null, mode = null;
     let cam = { x: 0, y: 0, z: 1 }, camSet = false;
     let ground = null, groundKey = '';
+    const xmas = () => !!(window.Blagdani && window.Blagdani.on());
     let snow = 0, hover = null, dead = false, dirty = true, lastDraw = 0, sel = null;
 
     const rrect = (x, y, w, h, r) => { if (ctx.roundRect) ctx.roundRect(x, y, w, h, r); else ctx.rect(x, y, w, h); };
@@ -57,7 +58,7 @@
     const mapEnd = () => { const M = F.LAND.max, I = F.ISLE, B = F.BRIJUN; return [I.x + I.max, Math.max(M, I.y + I.max, showB() ? B.y + B.max : 0)]; };
     function buildGround() {
       const land = farm.land, M = F.LAND.max, I = F.ISLE, i2 = farm.i2 || 0, BR = F.BRIJUN, i3 = farm.i3 || 0, sb = showB();
-      const zl = farm.zid || 0, lk = farm.luk || 0, key = land + ':' + M + ':' + zl + ':' + i2 + ':' + lk + ':' + i3 + ':' + sb;
+      const zl = farm.zid || 0, lk = farm.luk || 0, key = land + ':' + M + ':' + zl + ':' + i2 + ':' + lk + ':' + i3 + ':' + sb + ':' + xmas();
       if (key === groundKey && ground) return;
       groundKey = key;
       // v2.33: dva otoka – glavni (0, 0, M) i Školjić (I.x, I.y, I.max)
@@ -96,6 +97,20 @@
           x.fillStyle = h < 0.12 ? '#b7ad99' : '#4f6b2c';
           x.beginPath(); x.ellipse(cx, cy - 3, 7 + h * 8, 4 + h * 4, 0, 0, Math.PI * 2); x.fill();
         }
+      }
+      if (xmas()) { // ❄️ snijeg na travi u mekim, nepravilnim krpama (drawSnowGround povrh toga doda tanki pokrivač)
+        const Q = 6, nz = (u, v) => { const a = Math.floor(u), b = Math.floor(v), p = u - a, q = v - b, sp = p * p * (3 - 2 * p), sq = q * q * (3 - 2 * q); return (hash(a, b) * (1 - sp) + hash(a + 1, b) * sp) * (1 - sq) + (hash(a, b + 1) * (1 - sp) + hash(a + 1, b + 1) * sp) * sq; };
+        x.save(); x.transform(HW, HH, -HW, HH, 0, 0); // pločice (u, v) → svijet
+        for (const [x0, y0, n] of isles) {
+          const c = document.createElement('canvas'); c.width = c.height = n * Q;
+          const cx = c.getContext('2d'), im = cx.createImageData(n * Q, n * Q);
+          for (let b = 0; b < n * Q; b++) for (let a = 0; a < n * Q; a++) {
+            const u = x0 + a / Q, v = y0 + b / Q, h = nz(u / 1.7 + 40, v / 1.7 + 9) * 0.65 + nz(u * 1.3 + 7, v * 1.3 + 70) * 0.35, k = Math.max(0, Math.min(1, (h - 0.34) / 0.2));
+            const p = (b * n * Q + a) * 4; im.data[p] = 246; im.data[p + 1] = 250; im.data[p + 2] = 255; im.data[p + 3] = 215 * k * k * (3 - 2 * k);
+          }
+          cx.putImageData(im, 0, 0); x.drawImage(c, x0, y0, n, n);
+        }
+        x.restore();
       }
       // suhozid oko kupljene zemlje
       x.lineCap = 'round';
@@ -319,10 +334,43 @@
         const s = pn.k === 'kokos' ? 26 : 32;
         ctx.drawImage(emo(A.e), -s / 2, -s + 4, s, s); ctx.restore();
       }
+      if (fest && pn.k !== 'kosnica') lights([[cx - HW * 0.86, cy - 7], [cx, cy + HH * 0.86 - 7], [cx + HW * 0.86, cy - 7]], o.i);
       const end = F.penReady(pn);
       if (!end) bubble(cx, cy - 26, F.ITEMS[Object.keys(A.f)[0]].e, t);
       else if (now >= end) bubble(cx, cy - 26, F.ITEMS[A.it].e, t);
       else bar(cx, cy + 8, 1 - (end - now) / (end - pn.t), '#ffd65a');
+    }
+    // 🎄 blagdanski ukrasi (public/blagdani.js, sami se gase 20.1.2027.): fest se postavlja jednom po kadru, u bitki ih nema
+    let fest = false, festT = 0;
+    const FCOL = ['#ff5a4d', '#ffd54a', '#5ac8ff', '#7be07b'];
+    /** žaruljice na žici kroz točke pts, svaka treperi u svom ritmu */
+    function lights(pts, seed) {
+      let n = seed;
+      for (let i = 1; i < pts.length; i++) {
+        const [x1, y1] = pts[i - 1], [x2, y2] = pts[i], len = Math.hypot(x2 - x1, y2 - y1), k = Math.max(2, Math.round(len / 9));
+        const at = q => [x1 + (x2 - x1) * q, y1 + (y2 - y1) * q + Math.sin(q * Math.PI) * 3];
+        ctx.strokeStyle = 'rgba(25,60,35,.8)'; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.moveTo(x1, y1); ctx.quadraticCurveTo((x1 + x2) / 2, (y1 + y2) / 2 + 6, x2, y2); ctx.stroke();
+        for (let j = 0; j < k; j++, n++) {
+          const [px, py] = at((j + 0.5) / k), on = Math.sin(festT / 450 + n * 1.9) > -0.35;
+          ctx.fillStyle = FCOL[((n % 4) + 4) % 4];
+          if (on) { ctx.globalAlpha = 0.3; ctx.beginPath(); ctx.arc(px, py + 1.5, 4, 0, Math.PI * 2); ctx.fill(); }
+          ctx.globalAlpha = on ? 1 : 0.55; ctx.beginPath(); ctx.arc(px, py + 1.5, 1.7, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+      ctx.globalAlpha = 1;
+    }
+    /** okićena jelka s poklonima (uz kuću) */
+    function xmasTree(x, y) {
+      shadow(x, y, 9);
+      ctx.fillStyle = '#6b4526'; ctx.fillRect(x - 1.5, y - 5, 3, 6);
+      for (const [w, a, b, c] of [[11, -4, -17, '#17603a'], [9, -12, -25, '#1e7446'], [6.5, -20, -33, '#278a55']]) { ctx.fillStyle = c; ctx.beginPath(); ctx.moveTo(x - w, y + a); ctx.lineTo(x, y + b); ctx.lineTo(x + w, y + a); ctx.fill(); }
+      lights([[x - 9, y - 7], [x + 7, y - 11]], 1); lights([[x - 6, y - 15], [x + 5, y - 19]], 2);
+      ctx.drawImage(emo('⭐'), x - 5, y - 41, 10, 10);
+      ctx.drawImage(emo('🎁'), x + 5, y - 7, 10, 10);
+    }
+    function wreath(x, y) {
+      ctx.strokeStyle = '#1e7446'; ctx.lineWidth = 2.6; ctx.beginPath(); ctx.arc(x, y, 3.8, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = '#d23a30'; ctx.beginPath(); ctx.moveTo(x, y + 3.5); ctx.lineTo(x - 3.5, y + 1.8); ctx.lineTo(x - 3.5, y + 5.8); ctx.lineTo(x, y + 3.5); ctx.lineTo(x + 3.5, y + 1.8); ctx.lineTo(x + 3.5, y + 5.8); ctx.fill();
     }
     // izometrijska kućica: zidovi, krov, ikona
     function box(x, y, sw, sh, wall, roof, hgt, rh) {
@@ -344,6 +392,12 @@
       ctx.strokeStyle = 'rgba(80,25,10,.25)';
       for (let i = 1; i < 4; i++) { ctx.beginPath(); ctx.moveTo(L2[0] + (apex[0] - L2[0]) * i / 4, L2[1] + (apex[1] - L2[1]) * i / 4); ctx.lineTo(B2[0] + (apex[0] - B2[0]) * i / 4, B2[1] + (apex[1] - B2[1]) * i / 4); ctx.stroke(); }
       if (snow) { poly([L2, T2, R2, apex], snowCol(0.8)); poly([L2, B2, apex], snowCol(0.85)); poly([B2, R2, apex], snowCol(0.72)); } // snijeg na krovu
+      if (fest && rh >= 5 && hgt >= 14) {
+        // kapa snijega oko sljemena s valovitim rubom, pa žaruljice uz strehu
+        const cap = (P, Q, a) => { const pts = [apex]; for (let i = 0; i <= 6; i++) { const q = i / 6, k = i % 2 ? 0.56 : 0.42; pts.push([apex[0] + (P[0] + (Q[0] - P[0]) * q - apex[0]) * k, apex[1] + (P[1] + (Q[1] - P[1]) * q - apex[1]) * k]); } poly(pts, `rgba(250,252,255,${a})`); };
+        cap(L2, B2, 0.95); cap(B2, R2, 0.82);
+        lights([L2, B2, R2], Math.floor(x * 3 + y));
+      }
       return { cx, cy, Lp, Rp, Bp, apex, hgt };
     }
     // v2.25.9 (Ivan): svaka radionica ima svoj oblik, boje, krov i znak da se lako raspoznaju
@@ -526,6 +580,7 @@
         ctx.fillStyle = '#8a5a35'; ctx.beginPath(); ctx.ellipse(kb.Lp[0] - 2, kb.Lp[1] - 4, 5, 7, 0, 0, Math.PI * 2); ctx.fill();
         ctx.strokeStyle = '#4a3220'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(kb.Lp[0] - 7, kb.Lp[1] - 6); ctx.lineTo(kb.Lp[0] + 3, kb.Lp[1] - 6); ctx.moveTo(kb.Lp[0] - 7, kb.Lp[1] - 2); ctx.lineTo(kb.Lp[0] + 3, kb.Lp[1] - 2); ctx.stroke();
       }
+      if (fest) { wreath(rx, ry - 14); xmasTree(g.Rp[0] - 1, g.Rp[1] + 8); }
       if (hl >= 3) { // kula na stražnjem kutu i zastava koja se vije
         const k = tower;
         const fx = k.apex[0], fy = k.apex[1];
@@ -1281,6 +1336,10 @@
         const sway = Math.sin(t / 1100 + o.x) * 1;
         ctx.fillStyle = '#244f27'; ctx.beginPath(); ctx.moveTo(cx - 8, cy - 4); ctx.quadraticCurveTo(cx - 10, cy - 34, cx + sway, cy - 62); ctx.quadraticCurveTo(cx + 10, cy - 34, cx + 8, cy - 4); ctx.closePath(); ctx.fill();
         ctx.fillStyle = '#336b34'; ctx.beginPath(); ctx.moveTo(cx - 3, cy - 8); ctx.quadraticCurveTo(cx - 5, cy - 34, cx + sway, cy - 58); ctx.quadraticCurveTo(cx - 1, cy - 30, cx + 1, cy - 8); ctx.closePath(); ctx.fill();
+        if (fest) { // čempres kao božićno drvce
+          for (let i = 0; i < 4; i++) { const w = 8.5 - i * 1.5, y0 = cy - 12 - i * 12; lights([[cx - w, y0], [cx + w, y0 - 5]], i + o.x); }
+          ctx.drawImage(emo('⭐'), cx + sway - 6, cy - 70, 12, 12);
+        }
       } else if (k === 'klupa') {
         box(o.x + 0.2, o.y + 0.2, 0.6, 0.6, ['#d6ccb6', '#bcb29b'], ['#e3dac6', '#d0c6b0'], 8, 0);
       } else if (k === 'bunar') {
@@ -1296,7 +1355,11 @@
         ctx.fillStyle = '#c0583a'; ctx.beginPath(); ctx.moveTo(cx - 8, cy - 27); ctx.lineTo(cx + 8, cy - 27); ctx.lineTo(cx + 6, cy - 10); ctx.lineTo(cx - 6, cy - 10); ctx.closePath(); ctx.fill();
         ctx.fillStyle = '#e8c27a'; ctx.beginPath(); ctx.arc(cx, cy - 32, 5.5, 0, Math.PI * 2); ctx.fill();
         ctx.fillStyle = '#d9b25a'; ctx.fillRect(cx - 15, cy - 26, 4, 4); ctx.fillRect(cx + 11, cy - 26, 4, 4);
-        ctx.fillStyle = '#3b2a1a'; ctx.beginPath(); ctx.ellipse(cx, cy - 36, 9, 2.5, 0, 0, Math.PI * 2); ctx.fill(); ctx.fillRect(cx - 5, cy - 44, 10, 8);
+        ctx.fillStyle = '#3b2a1a'; 
+        if (fest) { // kapa Djeda Mraza umjesto šešira
+          ctx.fillStyle = '#d23a30'; ctx.beginPath(); ctx.moveTo(cx - 6, cy - 36); ctx.quadraticCurveTo(cx - 2, cy - 50, cx + 9, cy - 44); ctx.quadraticCurveTo(cx + 5, cy - 43, cx + 6, cy - 36); ctx.fill();
+          ctx.fillStyle = '#fff'; ctx.beginPath(); rrect(cx - 7.5, cy - 38, 15, 4, 2); ctx.fill(); ctx.beginPath(); ctx.arc(cx + 9, cy - 43, 2.4, 0, Math.PI * 2); ctx.fill();
+        } else { ctx.beginPath(); ctx.ellipse(cx, cy - 36, 9, 2.5, 0, 0, Math.PI * 2); ctx.fill(); ctx.fillRect(cx - 5, cy - 44, 10, 8); }
       } else if (k === 'gromobran') {
         shadow(cx, cy, 6);
         ctx.strokeStyle = '#8c9298'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(cx, cy + 2); ctx.lineTo(cx, cy - 48); ctx.stroke();
@@ -1333,7 +1396,9 @@
       ctx.setTransform(dpr * cam.z, 0, 0, dpr * cam.z, dpr * (W / 2 - cam.x * cam.z + shx), dpr * (Hh / 2 - cam.y * cam.z + shy));
       ctx.imageSmoothingEnabled = true;
       ctx.drawImage(ground.c, ground.minX, ground.minY, ground.c.width / ground.S, ground.c.height / ground.S);
-      snow = F.snowAt(nowFn());
+      // 🎄 do 20.1.2027. lagani snijeg stalno pokriva mapu; mećava ga pojača, a poslije se vrati na ovu razinu
+      fest = xmas() && !bat; festT = t;
+      snow = Math.max(F.snowAt(nowFn()), xmas() ? 0.45 : 0);
       if (snow) drawSnowGround();
       // valovi
       const M = F.LAND.max;
@@ -1372,6 +1437,16 @@
     // vrijeme preko cijelog prizora: kiša (kapi i malo tamnije) ili sunce (toplije svjetlo)
     function drawWeather(t) {
       const wk = F.weatherAt(nowFn()).k;
+      if (xmas() && wk !== 'mecava' && wk !== 'kisa' && wk !== 'tuca') { // pokoja pahulja (mećava crta svoje)
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.beginPath();
+        for (let i = 0; i < 26; i++) {
+          const r = (1.3 + hash(i, 21) * 1.9) * dpr, y0 = (hash(i, 23) * cv.height + t * (0.02 + hash(i, 27) * 0.025) * dpr) % (cv.height + 20) - 10;
+          const x0 = (hash(i, 25) * cv.width + Math.sin(t / 1400 + i) * 14 * dpr + cv.width) % cv.width;
+          ctx.moveTo(x0 + r, y0); ctx.arc(x0, y0, r, 0, Math.PI * 2);
+        }
+        ctx.fill();
+      }
       if (wk === 'oblak') return;
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       const Wd = cv.width, Hd = cv.height;

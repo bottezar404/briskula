@@ -4152,7 +4152,7 @@
     else if (modal === 'settings') html = `<h2>Postavke</h2>
       ${room && !room.local && room.game ? '<p class="muted">U online igri bodovi se tijekom ruke ne prikazuju, po pravilima ih brojiš sam/a. Vidi se samo ukupni rezultat.</p>' : ''}
       <label class="chk"><input type="checkbox" id="sp" ${S.showPoints ? 'checked' : ''}> Prikaži bodove tijekom igre (protiv botova)</label>
-      ${Blagdani.season() ? `<label class="chk"><input type="checkbox" id="snijeg" ${S.snijeg ? 'checked' : ''}> ❄️ Snijeg i blagdanski ukrasi</label>` : ''}
+      ${Blagdani.season() ? `<label class="chk"><input type="checkbox" id="snijeg" ${S.snijeg ? 'checked' : ''}> ❄️ Snijeg i blagdanski ukrasi (i u Stanciji)</label>` : ''}
       <label class="chk"><input type="checkbox" id="scm" ${S.showSt ? 'checked' : ''}> Prikaži broj pobjeda ispod avatara</label>
       <label class="chk"><input type="checkbox" id="snd" ${S.sound ? 'checked' : ''}> Zvukovi</label>
       <div class="row" style="margin-top:12px"><button class="ghost" id="rulesB">Pravila</button><button id="close">Zatvori</button></div>

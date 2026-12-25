@@ -1334,6 +1334,8 @@
   const snowSeason = now => now >= SNOW.from && now < SNOW.to;
   const GROW_RATE = { kisa: 1.5, bura: 0.85, mecava: SNOW.slow }; // brzina rasta usjeva po vremenu (ostalo 1)
   const HAIL = { part: 0.25, max: 4, guard: 0.6 }; // tuča uništi četvrtinu usjeva (najviše 4); mreža je otjera u 60 % slučajeva, pa se odmara
+  // ❄️ mraz (Ivan): svaka mećava smrzne dio usjeva koji još rastu; zreli su sigurni. Blaže od tuče jer je mećava češća
+  const FROST = { part: 0.15, max: 3 };
   let fixedW = null; // samo za testove: stalno isto vrijeme
   const hash = n => { let x = (n * 2654435761) >>> 0; x ^= x >>> 15; x = Math.imul(x, 2246822519) >>> 0; x = (x ^ (x >>> 13)) >>> 0; return (x % 100000) / 100000; };
   // v2.25.2: vrijeme traje nasumično (30 min – 4 h) i ne zna se unaprijed kad će se promijeniti; isto za sve igrače.
@@ -1566,7 +1568,7 @@
     selTick(f, now);
     vbTick(f, now);
   }
-  // 🧊 tuča: svaka tuča koja je počela nakon zadnje provjere (f.hz) jednom pogodi imanje
+  // 🧊 tuča i ❄️ mećava: svaka koja je počela nakon zadnje provjere (f.hz) jednom pogodi imanje
   function hailTick(f, now, rnd) {
     if (fixedW && fixedW !== 'tuca') { f.hz = now; return; }
     if (!f.hz || now - f.hz > 2 * 24 * H) { f.hz = now; return; } // bez tuče unatrag za stara imanja
@@ -1574,9 +1576,19 @@
     for (let i = 0; i < 200 && t < now; i++) {
       const w = weatherAt(t), start = t;
       if (w.k === 'tuca' && start > f.hz) hailHit(f, start, rnd);
+      if (w.k === 'mecava' && start > f.hz) frostHit(f, start, rnd);
       t = fixedW ? now : w.end;
     }
     f.hz = now;
+  }
+  function frostHit(f, at, rnd) {
+    const idx = f.plots.map((p, i) => i).filter(i => plotState(f.plots[i], at) === 'grow');
+    for (let i = idx.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [idx[i], idx[j]] = [idx[j], idx[i]]; }
+    const hit = idx.slice(0, Math.min(FROST.max, Math.ceil(idx.length * FROST.part)));
+    if (!hit.length) return;
+    for (const i of hit) f.plots[i] = { r: 'm' };
+    f.hx = { t: at, n: hit.length, m: 1 };
+    f.log.push({ t: at, n: '', a: 'mraz', k: hit.length }); if (f.log.length > LOG_MAX) f.log.splice(0, f.log.length - LOG_MAX);
   }
   function hailHit(f, at, rnd) {
     const guard = f.pos && f.pos.d.some(d => d[0] === 'mreza') && guardReady(f, 'mreza', at);
@@ -2686,7 +2698,7 @@
   for (const T of [ITEMS, CROPS, TREES, ANIMALS, BUILDINGS, RECIPES, DECOS, TAX, LAWS, RAIDS, WILD, TROOPS, DEF, VOJARNE, SIZE, SPECIAL, UPS_PLAIN, WEATHER, EVENTS, PORTS, SAFARI, BRG, SMJENE, ZB, ART]) Object.setPrototypeOf(T, null);
 
   const api = {
-    NAME, NAME_MAX, farmName, feedFor, WEATHER, weatherAt, SNOW, snowSeason, snowAt, slowEnd, slowWork, setWeather: k => { fixedW = k || null; }, GUARD_REST, guardReady, RAIN, HAIL, hailTick, GROW_RATE, FERT, fertCost, lvCoins, LEVEL_DUK_OLD, DAILY, WILD, RARITY, HUNT, wildTick, wildTier, wildCoins, FISH, FISHING, baitOf, TRADE, tradeOffer, tradeAnswer, tradeCancel, tradeClean, tradeTxt, tradeWhy, RAIDS, RAID, raid, ORDER_SLOTS, ordersOf, SPECIAL, makeSpecial, raidCheck, repairCost, HOUSE, houseOf, houseUp, capOf, ITEMS, CROPS, TREES, ANIMALS, BUILDINGS, RECIPES, DECOS, DECO_MAX, LAND, SIZE, landCost, landLv, ISLE, isleCost, isleLv, BRIJUN, brijunCost, brijunLv, onBrijun, ARENA_AT, PORT_AT, ARENA, arLv, arHas, arNext, arLuck, EVENTS, EVENT, evPay, arenaVisit, SAFARI, BOJE, SF, sfAlbum, sfRate, sfBuy, sfFood, sfSell, sfOdds, sfCash, sfReady, onBrijunRect, BRG, brgOf, SMJENE, kamUp, KAM, kamY, ZB, ART, artFull, artN, artDup, ISK, iskLop, MUZ, MUZ_H, muzShow, muzRate, muzCash, PORTS, BROD, brodHold, brodMs, portAsk, brodDeal, brodReady, noSteal, xpAll, bldMax, LV_OLD, MARKET, mkCap, mkSrc, mkSat, mkFullLeft, priceMul, sellValue, SLOW, SELO, RANKS, TAX, LAWS, selOf, housing, prosperity, popWant, rankOf, happy, taxRate, selTick, supplyMax, orderBonus, BUNAR, LUKA, baitMax, lands, inLand, onIsle, PLOT5, freePlots, objects, fits, freeSpot, migrate, QMAX, LV_MAX, START, MAX, CAP_STEP, WATER, HELP_DAY, HELP_PAY, GIFT_RCV, BOX_MAX, ORDERS, LEVEL_DUK, MIN, H,
+    NAME, NAME_MAX, farmName, feedFor, WEATHER, weatherAt, SNOW, snowSeason, snowAt, slowEnd, slowWork, setWeather: k => { fixedW = k || null; }, GUARD_REST, guardReady, RAIN, HAIL, FROST, hailTick, GROW_RATE, FERT, fertCost, lvCoins, LEVEL_DUK_OLD, DAILY, WILD, RARITY, HUNT, wildTick, wildTier, wildCoins, FISH, FISHING, baitOf, TRADE, tradeOffer, tradeAnswer, tradeCancel, tradeClean, tradeTxt, tradeWhy, RAIDS, RAID, raid, ORDER_SLOTS, ordersOf, SPECIAL, makeSpecial, raidCheck, repairCost, HOUSE, houseOf, houseUp, capOf, ITEMS, CROPS, TREES, ANIMALS, BUILDINGS, RECIPES, DECOS, DECO_MAX, LAND, SIZE, landCost, landLv, ISLE, isleCost, isleLv, BRIJUN, brijunCost, brijunLv, onBrijun, ARENA_AT, PORT_AT, ARENA, arLv, arHas, arNext, arLuck, EVENTS, EVENT, evPay, arenaVisit, SAFARI, BOJE, SF, sfAlbum, sfRate, sfBuy, sfFood, sfSell, sfOdds, sfCash, sfReady, onBrijunRect, BRG, brgOf, SMJENE, kamUp, KAM, kamY, ZB, ART, artFull, artN, artDup, ISK, iskLop, MUZ, MUZ_H, muzShow, muzRate, muzCash, PORTS, BROD, brodHold, brodMs, portAsk, brodDeal, brodReady, noSteal, xpAll, bldMax, LV_OLD, MARKET, mkCap, mkSrc, mkSat, mkFullLeft, priceMul, sellValue, SLOW, SELO, RANKS, TAX, LAWS, selOf, housing, prosperity, popWant, rankOf, happy, taxRate, selTick, supplyMax, orderBonus, BUNAR, LUKA, baitMax, lands, inLand, onIsle, PLOT5, freePlots, objects, fits, freeSpot, migrate, QMAX, LV_MAX, START, MAX, CAP_STEP, WATER, HELP_DAY, HELP_PAY, GIFT_RCV, BOX_MAX, ORDERS, LEVEL_DUK, MIN, H,
     xpAt, levelOf, cropMs, wiltMs, readyAt, plotState, treeReady, penReady, plotsMax, treesMax, pensMax, plotCost, treeSlotCost, penCost, capCost,
     invCount, has, fmtNeed, producible, newFarm, tick, act, bldJobs, helpLeft, waterable, water, gift, publicView, addXp, unlocksAt,
     VB, TVR, TROOPS, DEF, VOJARNE, NUKE, nukeWhy, BURZA, burzaStep, burzaNew, burzaTrade, KLAN, klanName, klanPayLeft, vojQMax, vbClosed, vbClosedCount, defMul, defUpCost, wallRow, TV_UPTIME, vbLv, onIsleRect, armySpace, queueSpace, armyCount, defCount, vbTick, vbDay, vbHits, vbStructs, posada, vbCheck, lootMax, ugledDelta, npcBase, npcCoins, vbPublic,

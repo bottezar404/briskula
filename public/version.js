@@ -7,7 +7,8 @@
 // test/version.js provjerava da se broj slaže s package.json.
 (function () {
   const NOTES = [
-  { v: '2.57.1', d: '2026-12-25', t: 'Sigurnost: server sada provjerava identitet baze podataka prije spajanja.' },
+  { v: '2.57.2', d: '2026-12-25', t: 'Sigurnost: server sada provjerava identitet baze podataka prije spajanja.' },
+  { v: '2.57.1', d: '2026-12-25', t: 'Stancija: mećava sad smrzne i dio usjeva koji još rastu (najviše 3 polja). Zreli usjevi su sigurni.' },
   { v: '2.57.0', d: '2026-12-25', t: 'Stancija je pod laganim snijegom, s lampicama na kućama i okićenim drvcima, do 20. siječnja. 🎄' },
   { v: '2.56.0', d: '2026-12-25', t: 'Stancija: stiže zima! Povremena mećava zabijeli imanje i na sat-dva sve uspori na pola brzine. Mećave ima do kraja ožujka.' },
   { v: '2.55.0', d: '2026-12-25', t: 'Blagdanski Shuffle: snijeg, lampice i bor do 20. siječnja. Možeš ih isključiti u Postavkama. Sretan Božić! 🎄' },

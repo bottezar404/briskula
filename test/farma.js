@@ -630,6 +630,15 @@ F.setWeather('oblak'); // vrijeme (kiša, sunce) se posebno provjerava
     assert.strictEqual(F.slowEnd(S.to + 5, 7 * F.H), S.to + 5 + 7 * F.H, 'nakon sezone sve kao prije');
     assert.strictEqual(F.snowAt(first), 0); assert.strictEqual(F.snowAt(first + S.fall), 1); // snijeg napada pa se otopi
     assert.strictEqual(F.snowAt(S.to + S.melt), 0);
+    // mraz: smrzne dio usjeva koji rastu, zrele ne dira, i to samo jednom po mećavi
+    const fr = (n, c, t0) => { const h = F.newFarm(first - F.H); h.plots = Array.from({ length: n }, () => ({ c, t: t0 })); h.pos.p = h.plots.map((_, i) => [4 + i % 8, 1 + (i >> 3)]); h.hz = first - 5 * M; return h; };
+    const frozen = h => h.plots.filter(p => p.r === 'm').length, half = () => 0.5;
+    let h = fr(8, 'lubenica', first - 10 * M); F.tick(h, first + M, half);
+    assert.strictEqual(frozen(h), 2, 'smrzne 15 %'); assert(h.hx.m && h.hx.n === 2 && h.log.some(e => e.a === 'mraz'));
+    F.tick(h, first + 2 * M, half); assert.strictEqual(frozen(h), 2, 'ista mećava samo jednom');
+    assert(F.act(h, { type: 'clear', i: h.plots.findIndex(p => p.r) }, first + 3 * M).ok, 'smrznuto se čisti');
+    h = fr(60, 'lubenica', first - 10 * M); F.tick(h, first + M, half); assert.strictEqual(frozen(h), F.FROST.max, 'najviše 3 polja');
+    h = fr(8, 'mrkva', first - 5 * F.H); F.tick(h, first + M, half); assert(!frozen(h) && !h.hx, 'zreli usjevi su sigurni');
     // stalna mećava: sve traje dvostruko
     F.setWeather('mecava');
     assert.strictEqual(F.readyAt({ c: 'mrkva', t }), t + 2 * F.cropMs('mrkva'), 'usjev');

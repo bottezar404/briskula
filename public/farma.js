@@ -410,7 +410,7 @@
   const guardReady = (f, g, now) => !(f.gcd && f.gcd[g] > now);
   const guardRest = (f, g, now) => { (f.gcd || (f.gcd = {}))[g] = now + (GUARD_REST[g] || 8 * H); };
   const repairCost = k => Math.round(BUILDINGS[k].c * 0.2);
-  const DECO_MAX = 120;
+  const DECO_MAX = 400; // prijedlog #52: bilo 120; granica ostaje da crtanje na mobitelu i zapis imanja ne narastu previše
   const LAND = { start: 12, step: 2, max: 24 };
   const landCost = n => Math.round(250 * Math.pow(1.55, (n - LAND.start) / LAND.step)); // v2.24 jeftinije (prije 400 · 1.8^n)
   const landLv = n => 2 + 3 * ((n - LAND.start) / LAND.step); // za sljedeće proširenje treba razina
@@ -1680,7 +1680,7 @@
         const D = DECOS[a.k];
         if (!D) return { err: 'Nepoznat ukras.' };
         if (D.lv > L) return { err: `${D.n} se otključava na razini ${D.lv}.` };
-        if (f.pos.d.length >= DECO_MAX) return { err: 'Imaš previše ukrasa.' };
+        if (f.pos.d.length >= DECO_MAX) return { err: `Imaš najviše ukrasa i kuća (${DECO_MAX}). Makni neki u ✋ Uredi.` };
         if (!fits(f, a.x, a.y, 1, 1)) return { err: 'Tu nema mjesta.' };
         if (f.c < D.c) return { err: 'Nemaš dovoljno novčića.' };
         f.c -= D.c; f.pos.d.push([a.k, a.x, a.y]);

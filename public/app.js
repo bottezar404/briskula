@@ -62,6 +62,7 @@
     showPoints: store.get('showPoints', true),
     showSt: store.get('showSt', true), // kratka statistika (pobjede) ispod avatara u igri
     sound: store.get('sound', true),
+    snijeg: store.get('snijeg', true), // blagdanski ukrasi (public/blagdani.js), do 20.1.2027.
     botMode: store.get('botMode', 2), botLevel: store.get('botLevel', 'normal'),
     onMode: store.get('onMode', 2),
     // vrsta igre: briškula, "Chi fa meno" (pobjeđuje tko ima manje bodova) ili trešeta
@@ -1024,6 +1025,7 @@
     const focus = $app.contains(document.activeElement) && document.activeElement.id;
     $app.innerHTML = `<div class="menu gate">
       <div class="logo"><div class="fan">${fan}</div><h1>Shuffle</h1></div>
+      ${Blagdani.msgHtml()}
       <p class="gate-sub">Briškula, trešeta, poker, šah, Čovječe ne ljuti se, kviz, Skakavac, Galeb, Zmija i križaljka. Igraj protiv botova ili online s prijateljima.</p>
       <div class="panel gate-box">${body}</div>
       ${gate.wait ? '' : `<p class="muted gate-note">${reg ? 'Ne treba e-mail: samo korisničko ime i lozinka. Na računu ti se pamte ime, avatar, statistika, dukati i prijatelji, na svakom uređaju.' : 'Za igru je potreban račun. Nemaš ga? Odaberi „Novi račun”, gotovo je za pola minute.'}</p>`}
@@ -1118,6 +1120,7 @@
     $app.innerHTML = `<div class="menu home">
       ${homeTopHtml()}
       <div class="logo"><div class="fan">${fan}</div><h1>Shuffle</h1></div>
+      ${Blagdani.msgHtml()}
       ${lobbyBtn('lobbyBtn', 'ghost lobby-main')}
       <div class="panel home-kinds">
         <h2>Vrsta igre</h2>
@@ -4149,6 +4152,7 @@
     else if (modal === 'settings') html = `<h2>Postavke</h2>
       ${room && !room.local && room.game ? '<p class="muted">U online igri bodovi se tijekom ruke ne prikazuju, po pravilima ih brojiš sam/a. Vidi se samo ukupni rezultat.</p>' : ''}
       <label class="chk"><input type="checkbox" id="sp" ${S.showPoints ? 'checked' : ''}> Prikaži bodove tijekom igre (protiv botova)</label>
+      ${Blagdani.season() ? `<label class="chk"><input type="checkbox" id="snijeg" ${S.snijeg ? 'checked' : ''}> ❄️ Snijeg i blagdanski ukrasi</label>` : ''}
       <label class="chk"><input type="checkbox" id="scm" ${S.showSt ? 'checked' : ''}> Prikaži broj pobjeda ispod avatara</label>
       <label class="chk"><input type="checkbox" id="snd" ${S.sound ? 'checked' : ''}> Zvukovi</label>
       <div class="row" style="margin-top:12px"><button class="ghost" id="rulesB">Pravila</button><button id="close">Zatvori</button></div>
@@ -4202,6 +4206,7 @@
       const wa = el.querySelector('#wnAll'); if (wa) wa.onclick = () => { markSeen(); modal = 'notes'; render(); };
     }
     const c = el.querySelector('#close'); if (c) c.onclick = () => { if (modal === 'whatsnew') markSeen(); modal = null; render(); };
+    const sn = el.querySelector('#snijeg'); if (sn) sn.onchange = () => { S.snijeg = sn.checked; save(); Blagdani.set(S.snijeg); render(); };
     const sp = el.querySelector('#sp'); if (sp) sp.onchange = () => { S.showPoints = sp.checked; save(); render(); };
     const scm = el.querySelector('#scm'); if (scm) scm.onchange = () => { S.showSt = scm.checked; save(); render(); };
     const snd = el.querySelector('#snd'); if (snd) snd.onchange = () => { S.sound = snd.checked; save(); };
@@ -4394,6 +4399,7 @@
     getNet(); // veza treba i za ekran prijave
     if (gate.wait) setTimeout(() => { if (gate.wait) { gate.wait = false; render(); } }, 6000);
   }
+  Blagdani.set(S.snijeg);
   render();
   window.__brk = { get room() { return room; }, get ctrl() { return ctrl; }, acc };
 })();

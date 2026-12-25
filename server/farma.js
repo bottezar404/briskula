@@ -19,6 +19,8 @@
  *   farmaVb { k: 'trazi'|'gusari'|'osveta'|'susjed', id? } → farmaScout { id, name, kind, f (njegov otok), loot } (v2.40 izviđanje)
  *   farmaBurza                           → farmaBurza { p, h, ev, next, now } (v2.47 burza, cijene iste za sve)
  *   farmaBurzaTrade { k, n }             → farma (+ msg/err) + farmaBurza; n > 0 kupnja, n < 0 prodaja
+ *   farmaKripto                          → farmaKripto { c: { valuta: { p, h, g, up } }, ev, next, now } (v2.60 izmišljene valute)
+ *   farmaKriptoTrade { k, n, p }         → farma (+ msg/err) + farmaKripto; p = cijena koju je igrač vidio, mora biti trenutna
  *   farmaKlan { k: 'my'|'list'|'create'|'join'|'leave'|'kick'|'chat'|'give', ... } → farmaKlan { my, list } (v2.48 klanovi)
  *   farmaArena { id }                    → farmaVisit (+ msg/err) + farma; vlasniku farma + note (v2.52 gost na priredbi u Areni)
  *   farmaAttack { nuke? }                → farmaBattleGo { army, g (posada), n, T, dt } (v2.50 bitka uživo počinje; napad se odmah broji)
@@ -34,7 +36,7 @@ const cut = require('./cut.js');
 const SCALE = +process.env.BRK_FARMA_SCALE || 1;
 const T0 = Date.now();
 const now = () => SCALE === 1 ? Date.now() : Math.round(T0 + (Date.now() - T0) * SCALE);
-const MSGS = new Set(['farmaOpen', 'farmaAct', 'farmaFriends', 'farmaVisit', 'farmaWater', 'farmaGift', 'farmaTop', 'farmaRaid', 'farmaFeed', 'farmaTrade', 'farmaTradeAns', 'farmaTradeCancel', 'farmaVb', 'farmaAttack', 'farmaDeploy', 'farmaAttackEnd', 'farmaBurza', 'farmaBurzaTrade', 'farmaKlan', 'farmaArena']);
+const MSGS = new Set(['farmaOpen', 'farmaAct', 'farmaFriends', 'farmaVisit', 'farmaWater', 'farmaGift', 'farmaTop', 'farmaRaid', 'farmaFeed', 'farmaTrade', 'farmaTradeAns', 'farmaTradeCancel', 'farmaVb', 'farmaAttack', 'farmaDeploy', 'farmaAttackEnd', 'farmaBurza', 'farmaBurzaTrade', 'farmaKripto', 'farmaKriptoTrade', 'farmaKlan', 'farmaArena']);
 
 function create({ store, ACC, send, toUser, userRow, newImgs, day, tg, pushAccount, isAdmin }) {
   const key = uid => 'farma:' + uid;
@@ -59,12 +61,27 @@ function create({ store, ACC, send, toUser, userRow, newImgs, day, tg, pushAccou
     const t = now(), st = F.BURZA.step;
     let B = store.get(BZ_KEY), ch = false;
     if (!B || !B.p) { B = F.burzaNew(t); ch = true; }
+    for (const k in F.BURZA.s) if (!B.p[k]) { B.p[k] = F.BURZA.s[k].b; B.h[k] = [B.p[k]]; ch = true; } // nova tvrtka u starom stanju
     let n = Math.floor((t - B.t) / st);
     if (n > F.BURZA.hist) { B.t = t - F.BURZA.hist * st; n = F.BURZA.hist; } // dugo nitko nije gledao: dovoljno je zadnjih hist koraka
     for (let i = 0; i < n; i++) { B.t += st; F.burzaStep(B); ch = true; }
     if (ch) store.put(BZ_KEY, B);
     return B;
   }
+  // 💠 kripto: isto kao burza, u svom ključu
+  const KR_KEY = 'stkripto';
+  function kripto() {
+    const t = now(), S = F.KRIPTO;
+    let K = store.get(KR_KEY), ch = false;
+    if (!K || !K.c) { K = F.kriptoNew(t); ch = true; }
+    if (F.kriptoFix(K)) ch = true;
+    let n = Math.floor((t - K.t) / S.step);
+    if (n > S.hist) { K.t = t - S.hist * S.step; n = S.hist; }
+    for (let i = 0; i < n; i++) { K.t += S.step; F.kriptoStep(K); ch = true; }
+    if (ch) store.put(KR_KEY, K);
+    return K;
+  }
+  const kriptoMsg = () => { const K = kripto(); return { type: 'farmaKripto', c: K.c, ev: K.ev, next: K.t + F.KRIPTO.step, now: now() }; };
   // 🛡️ klanovi: stklan:<id> = { id, n, e, o (vođa), m: [uid], at, kasa, log: [{ t, x }], ch: [{ t, u, x }] }
   const KK = id => 'stklan:' + id;
   const klanGet = id => (id && store.get(KK(id))) || null;
@@ -265,6 +282,7 @@ function create({ store, ACC, send, toUser, userRow, newImgs, day, tg, pushAccou
       }
       case 'farmaFriends': send(ws, friendsMsg(u)); return true;
       case 'farmaBurza': send(ws, burzaMsg()); return true;
+      case 'farmaKripto': send(ws, kriptoMsg()); return true;
       case 'farmaKlan': {
         const me = mine(u.id), K = myKlan(u.id, me), KL = F.KLAN, k = m.k;
         if (k === 'my' || k === 'list') { send(ws, klanMsg(u.id, me)); return true; }
@@ -345,6 +363,13 @@ function create({ store, ACC, send, toUser, userRow, newImgs, day, tg, pushAccou
         if (r.err) { err(r.err); return true; }
         save(u.id, me);
         send(ws, view(u.id, me, { msg: r.msg })); send(ws, burzaMsg());
+        return true;
+      }
+      case 'farmaKriptoTrade': {
+        const me = mine(u.id), r = F.kriptoTrade(me, m.k, m.n, kripto(), m.p, day());
+        if (r.err) { if (r.stale) send(ws, kriptoMsg()); err(r.err); return true; }
+        save(u.id, me);
+        send(ws, view(u.id, me, { msg: r.msg })); send(ws, kriptoMsg());
         return true;
       }
       case 'farmaTop': send(ws, topMsg(c, u)); return true;

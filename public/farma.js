@@ -1071,7 +1071,7 @@
   }
   // 📈 burza (v2.47, prijedlog #48): dionice izmišljenih tvrtki, cijene se mijenjaju uživo (na serveru, svakih BURZA.step)
   // i iste su za sve igrače. Kupuješ i prodaješ novčićima, uz malu proviziju. Imanje drži f.bz = { dionica: { n (komada), c (plaćeno) } }
-  const BURZA = { lv: 10, fee: 0.015, step: 5 * MIN, hist: 72, max: 2000, rev: 0.04,
+  const BURZA = { lv: 10, fee: 0.015, step: 5 * MIN, hist: 72, max: 300, rev: 0.04,
     s: {
       ulje: { n: 'Istarsko ulje d.d.', e: '🫒', b: 60, v: 0.025 },
       vino: { n: 'Malvazija d.d.', e: '🍷', b: 90, v: 0.03 },
@@ -1079,6 +1079,11 @@
       prsut: { n: 'Pršut i sir d.d.', e: '🥓', b: 45, v: 0.02 },
       bura: { n: 'Bura energija', e: '🌬️', b: 30, v: 0.06 },
       tartuf: { n: 'Zlatni tartuf', e: '🍄', b: 220, v: 0.05 },
+      // v2.60 (prijedlog #53)
+      arena: { n: 'Arena priredbe d.d.', e: '🏟️', b: 75, v: 0.035 },
+      safari: { n: 'Safari Brijun', e: '🦓', b: 55, v: 0.045 },
+      kamen: { n: 'Istarski kamen d.d.', e: '⛏️', b: 35, v: 0.03 },
+      riba: { n: 'Ribarnica na Rivi', e: '🐟', b: 25, v: 0.05 },
     },
     news: [
       ['ulje', 1, 'Rekordna berba maslina'], ['ulje', -1, 'Mraz u maslinicima'],
@@ -1087,6 +1092,10 @@
       ['prsut', 1, 'Turisti ne mogu bez pršuta'], ['prsut', -1, 'Pršut se nije stigao osušiti'],
       ['bura', 1, 'Puše jaka bura, vjetrenjače rade punom snagom'], ['bura', -1, 'Tjedan bez vjetra'],
       ['tartuf', 1, 'Pronađen tartuf od kilograma'], ['tartuf', -1, 'Psi ne nalaze tartufe'],
+      ['arena', 1, 'Rasprodan koncert u Areni'], ['arena', -1, 'Koncert otkazan zbog kiše'],
+      ['safari', 1, 'Na Brijunu se okotilo mladunče zebre'], ['safari', -1, 'Slon pobjegao pred turistima'],
+      ['kamen', 1, 'Novi trg popločen istarskim kamenom'], ['kamen', -1, 'Pukao stroj u kamenolomu'],
+      ['riba', 1, 'Bogat ulov srdela'], ['riba', -1, 'Jugo, brodovi ostali u luci'],
     ],
   };
   const bzRound = (k, p) => Math.max(1, Math.min(BURZA.s[k].b * 5, Math.round(p * 10) / 10));
@@ -1112,9 +1121,11 @@
     const S = own(BURZA.s, k) ? BURZA.s[k] : null;
     if (!S || !Number.isFinite(p) || p <= 0) return { err: 'Nepoznata dionica.' };
     if ((f.lv || 0) < BURZA.lv) return { err: `Burza se otvara na razini ${BURZA.lv}.` };
-    n = Math.trunc(+n); if (!Number.isFinite(n) || !n || Math.abs(n) > BURZA.max) return { err: 'Neispravna količina.' };
+    n = Math.trunc(+n); if (!Number.isFinite(n) || !n || n > BURZA.max) return { err: 'Neispravna količina.' };
     const bz = f.bz || (f.bz = {}), H0 = bz[k] || { n: 0, c: 0 };
     if (n > 0) {
+      // v2.60.1: granica spuštena s 2000 (cijena se vraća prema početnoj, pa su velike količine bile gotovo sigurna zarada);
+      // tko od prije ima više, zadržava ih i može prodati, samo ne može dokupiti
       if (H0.n + n > BURZA.max) return { err: `Najviše ${BURZA.max} dionica jedne tvrtke.` };
       const cost = Math.ceil(n * p * (1 + BURZA.fee));
       if (f.c < cost) return { err: 'Nemaš dovoljno novčića.' };
@@ -1127,6 +1138,86 @@
     if (m === H0.n) delete bz[k]; else bz[k] = { n: H0.n - m, c: H0.c - paid };
     const pl = got - paid;
     return { ok: true, c: got, msg: `📉 Prodano ${m} × ${S.e} ${S.n} za ${got} 🪙 (${pl >= 0 ? 'zarada +' : 'gubitak '}${pl} 🪙)` };
+  }
+  // 💠 kripto (v2.60, prijedlog #53): izmišljene valute unutar Stancije. Bez veze s pravim novcem i pravim kriptovalutama.
+  // Za razliku od dionica cijena se NE vraća prema početnoj (nema sigurne zarade "kupi kad je nisko"): svaki korak je u prosjeku
+  // nula, pa u prosjeku gubiš proviziju. Valuta može propasti (cijena 0): tada svi ulozi u nju vrijede 0, a nakon KRIPTO.off
+  // kreće novo izdanje (g + 1) od početne cijene. Imanje drži f.kr = { valuta: { n (komada), c (plaćeno), g (izdanje) } },
+  // a f.krd = { d (dan), c } pamti koliko je danas uloženo (dnevna granica, prodaja je ne vraća).
+  // b = početna cijena, v = kolebanje po koraku, q = vjerojatnost propasti po koraku, ev = vjerojatnost vijesti, max = najviše komada po igraču
+  const KRIPTO = { lv: 10, fee: 0.02, step: 5 * MIN, hist: 288, off: 3 * H, perLv: 300, hi: 8, lo: 0.05,
+    s: {
+      stan: { n: 'Stancoin', t: 'STC', e: '💠', b: 100, v: 0.02, q: 0.0003, ev: 0.004, max: 300, r: 'velik' },
+      bosk: { n: 'Boškarin Coin', t: 'BOŠ', e: '🐂', b: 40, v: 0.045, q: 0.0012, ev: 0.01, max: 600, r: 'jako velik' },
+      gale: { n: 'Galebcoin', t: 'GLB', e: '🐦', b: 10, v: 0.07, q: 0.003, ev: 0.015, max: 2000, r: 'ogroman' },
+    },
+    up: ['Svi u kafiću pričaju samo o njemu', 'Poznati youtuber ga je pohvalio', 'Konoba na rivi ga prima kao plaćanje', 'Netko je kupio cijelu vreću'],
+    dn: ['Veliki ulagač je sve prodao', 'Pokvario se server u podrumu', 'Šuška se da osnivač pakira kofere', 'Susjedi masovno prodaju'],
+    bust: ['Osnivač je pobjegao na pusti otok', 'Netko je zaboravio lozinku od blagajne', 'Galeb je odnio jedini disk s novčićima', 'Hakeri su ispraznili blagajnu'],
+  };
+  const kriptoNew = t => { const K = { t, c: {}, ev: null }; kriptoFix(K); return K; };
+  /** dopuni valute kojih u spremljenom stanju nema */
+  function kriptoFix(K) { let ch = false; for (const k in KRIPTO.s) if (!own(K.c, k)) { K.c[k] = { p: KRIPTO.s[k].b, h: [KRIPTO.s[k].b], g: 1, up: 0 }; ch = true; } return ch; }
+  /** jedan korak svih valuta u trenutku K.t (čista funkcija osim rnd) */
+  function kriptoStep(K, rnd) {
+    rnd = rnd || Math.random;
+    const gauss = () => { let u = 0; while (!u) u = rnd(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * rnd()); };
+    const one = a => a[Math.floor(rnd() * a.length)];
+    for (const k in KRIPTO.s) {
+      const S = KRIPTO.s[k], C = K.c[k];
+      if (!C.p) { // propala: čeka novo izdanje
+        if (K.t >= C.up) { C.g++; C.p = S.b; C.h = [S.b]; C.up = 0; K.ev = { k, d: 1, t: 'Krenulo je novo izdanje', at: K.t }; }
+        continue;
+      }
+      let p = 0, ev = null;
+      if (rnd() >= S.q) {
+        let m = Math.exp(S.v * gauss() - S.v * S.v / 2) / (1 - S.q); // prosjek koraka = 1, i s propašću
+        if (rnd() < S.ev) { const up = rnd() < 0.5; m *= up ? 1.2 + 0.6 * rnd() : 0.8 - 0.6 * rnd(); ev = { k, d: up ? 1 : -1, t: one(up ? KRIPTO.up : KRIPTO.dn), at: K.t }; }
+        p = Math.min(S.b * KRIPTO.hi, Math.round(C.p * m * 100) / 100);
+      }
+      if (p < S.b * KRIPTO.lo) { p = 0; C.up = K.t + KRIPTO.off; ev = { k, d: 0, t: one(KRIPTO.bust), at: K.t }; }
+      C.p = p; C.h.push(p); if (C.h.length > KRIPTO.hist) C.h.splice(0, C.h.length - KRIPTO.hist);
+      if (ev) K.ev = ev;
+    }
+    return K;
+  }
+  const kriptoDay = f => KRIPTO.perLv * (f.lv || 0);
+  const kriptoLeft = (f, day) => Math.max(0, kriptoDay(f) - (f.krd && f.krd.d === day ? f.krd.c : 0));
+  const kriptoCost = (n, p) => Math.ceil(n * p * (1 + KRIPTO.fee));
+  const kriptoVal = (n, p) => Math.floor(n * p * (1 - KRIPTO.fee));
+  /** koliko komada igrač sada još smije i može kupiti */
+  function kriptoCan(f, k, C, day) {
+    if (!C.p) return 0;
+    const H0 = f.kr && f.kr[k], have = H0 && H0.g === C.g ? H0.n : 0, money = Math.min(f.c, kriptoLeft(f, day));
+    let n = Math.max(0, Math.min(KRIPTO.s[k].max - have, Math.floor(money / (C.p * (1 + KRIPTO.fee)))));
+    while (n > 0 && kriptoCost(n, C.p) > money) n--;
+    return n;
+  }
+  /** kupnja (n > 0) ili prodaja (n < 0) valute; K = stanje sa servera, seen = cijena koju je igrač vidio na ekranu */
+  function kriptoTrade(f, k, n, K, seen, day) {
+    if (typeof k !== 'string' || !own(KRIPTO.s, k) || !own(K.c, k)) return { err: 'Nepoznata valuta.' };
+    const S = KRIPTO.s[k], C = K.c[k];
+    if ((f.lv || 0) < KRIPTO.lv) return { err: `Kripto se otvara na razini ${KRIPTO.lv}.` };
+    n = typeof n === 'number' ? Math.trunc(n) : 0; if (!n || !Number.isFinite(n) || Math.abs(n) > S.max) return { err: 'Neispravna količina.' };
+    const kr = f.kr || (f.kr = {}), H0 = own(kr, k) ? kr[k] : null, dead = H0 && (H0.g !== C.g || !C.p);
+    if (n < 0) {
+      if (!H0) return { err: 'Nemaš tu valutu.' };
+      if (dead) { delete kr[k]; return { ok: true, c: 0, msg: `💥 ${S.e} ${S.n} je propao: otpisano ${H0.c} 🪙` }; }
+    }
+    if (!C.p) return { err: `${S.n} je propao. Pričekaj novo izdanje.` };
+    if (seen !== C.p) return { err: 'Cijena se upravo promijenila. Pogledaj novu pa pokušaj opet.', stale: true };
+    if (n > 0) {
+      const have = H0 && !dead ? H0 : { n: 0, c: 0 }, cost = kriptoCost(n, C.p), left = kriptoLeft(f, day);
+      if (have.n + n > S.max) return { err: `Najviše ${S.max} komada: ${S.n}.` };
+      if (f.c < cost) return { err: 'Nemaš dovoljno novčića.' };
+      if (cost > left) return { err: left ? `Danas u kripto možeš uložiti još najviše ${left} 🪙.` : `Danas si već uložio/la ${kriptoDay(f)} 🪙 u kripto. Nastavi sutra.` };
+      f.c -= cost; f.krd = { d: day, c: kriptoDay(f) - left + cost }; kr[k] = { n: have.n + n, c: have.c + cost, g: C.g };
+      return { ok: true, c: -cost, msg: `${S.e} Kupljeno ${n} × ${S.n} za ${cost} 🪙` };
+    }
+    const m = Math.min(-n, H0.n), got = kriptoVal(m, C.p), paid = Math.round(H0.c * m / H0.n), pl = got - paid;
+    f.c += got;
+    if (m === H0.n) delete kr[k]; else kr[k] = { n: H0.n - m, c: H0.c - paid, g: H0.g };
+    return { ok: true, c: got, msg: `${S.e} Prodano ${m} × ${S.n} za ${got} 🪙 (${pl >= 0 ? 'zarada +' : 'gubitak '}${pl} 🪙)` };
   }
   // 🛡️ klanovi (v2.48, prijedlog #48): igrači se udružuju; članovi se ne napadaju međusobno, imaju zajednički razgovor,
   // blagajnu i ljestvicu klanova (zbroj ugleda članova). Klan je na serveru u ključu stklan:<id>, a imanje pamti f.kl = id
@@ -2796,7 +2887,7 @@
     NAME, NAME_MAX, farmName, feedFor, WEATHER, weatherAt, SNOW, snowSeason, snowAt, slowEnd, slowWork, setWeather: k => { fixedW = k || null; }, GUARD_REST, guardReady, RAIN, HAIL, FROST, hailTick, GROW_RATE, FERT, fertCost, lvCoins, LEVEL_DUK_OLD, DAILY, WILD, RARITY, HUNT, wildTick, wildTier, wildCoins, FISH, FISHING, baitOf, TRADE, tradeOffer, tradeAnswer, tradeCancel, tradeClean, tradeTxt, tradeWhy, RAIDS, RAID, raid, ORDER_SLOTS, ordersOf, SPECIAL, makeSpecial, raidCheck, repairCost, HOUSE, houseOf, houseUp, capOf, ITEMS, CROPS, TREES, ANIMALS, BUILDINGS, RECIPES, DECOS, DECO_MAX, LAND, SIZE, landCost, landLv, ISLE, isleCost, isleLv, BRIJUN, brijunCost, brijunLv, onBrijun, ARENA_AT, PORT_AT, ARENA, arLv, arHas, arNext, arLuck, EVENTS, EVENT, evPay, arenaVisit, SAFARI, BOJE, SF, sfAlbum, sfRate, sfBuy, sfFood, sfSell, sfOdds, sfCash, sfReady, TUR, TIPOVI, TUR_LOST, tuStars, tuMax, tuGuides, tuWhy, tuPay, tuReady, onBrijunRect, BRG, brgOf, SMJENE, kamUp, KAM, kamY, ZB, ART, artFull, artN, artDup, ISK, iskLop, MUZ, MUZ_H, muzShow, muzRate, muzCash, PORTS, BROD, brodHold, brodMs, portAsk, brodDeal, brodReady, noSteal, xpAll, bldMax, LV_OLD, MARKET, mkCap, mkSrc, mkSat, mkFullLeft, priceMul, sellValue, SLOW, SELO, RANKS, TAX, LAWS, selOf, housing, prosperity, popWant, rankOf, happy, taxRate, selTick, supplyMax, orderBonus, BUNAR, LUKA, baitMax, lands, inLand, onIsle, PLOT5, freePlots, objects, fits, freeSpot, migrate, QMAX, LV_MAX, START, MAX, CAP_STEP, WATER, HELP_DAY, HELP_PAY, GIFT_RCV, BOX_MAX, ORDERS, LEVEL_DUK, MIN, H,
     xpAt, levelOf, cropMs, wiltMs, readyAt, plotState, treeReady, penReady, plotsMax, treesMax, pensMax, plotCost, treeSlotCost, penCost, capCost,
     invCount, has, fmtNeed, producible, newFarm, tick, act, bldJobs, helpLeft, waterable, water, gift, publicView, addXp, unlocksAt,
-    VB, TVR, TROOPS, DEF, VOJARNE, NUKE, nukeWhy, BURZA, burzaStep, burzaNew, burzaTrade, KLAN, klanName, klanPayLeft, vojQMax, vbClosed, vbClosedCount, defMul, defUpCost, wallRow, TV_UPTIME, vbLv, onIsleRect, armySpace, queueSpace, armyCount, defCount, vbTick, vbDay, vbHits, vbStructs, posada, vbCheck, lootMax, ugledDelta, npcBase, npcCoins, vbPublic,
+    VB, TVR, TROOPS, DEF, VOJARNE, NUKE, nukeWhy, BURZA, burzaStep, burzaNew, burzaTrade, KRIPTO, kriptoNew, kriptoFix, kriptoStep, kriptoDay, kriptoLeft, kriptoCost, kriptoVal, kriptoCan, kriptoTrade, KLAN, klanName, klanPayLeft, vojQMax, vbClosed, vbClosedCount, defMul, defUpCost, wallRow, TV_UPTIME, vbLv, onIsleRect, armySpace, queueSpace, armyCount, defCount, vbTick, vbDay, vbHits, vbStructs, posada, vbCheck, lootMax, ugledDelta, npcBase, npcCoins, vbPublic,
     BK, TVR_BK, bkInit, bkCanDrop, bkDeploy, bkStep, bkPct, bkRes, bkRun, bkAuto, attackStart, attackEnd, attackNpcStart, attackNpcEnd,
     B_SPEED, B_UPTIME, SKL, ZID, UP, upMax, bLv, bSpeed, qMaxOf, bUpCost, builders, upsOf, upInfo, upTick, upName,
   };

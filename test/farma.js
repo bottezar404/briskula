@@ -110,6 +110,15 @@ F.setWeather('oblak'); // vrijeme (kiša, sunce) se posebno provjerava
   assert(F.act(f, { type: 'deco', k: 'cempres', x: 0, y: 10 }, t).ok);
   const nd = f.pos.d.length;
   assert(F.act(f, { type: 'remove', what: 'd', i: nd - 1 }, t).ok); assert.strictEqual(f.pos.d.length, nd - 1);
+  { // v2.57.3 (prijedlog #52): do DECO_MAX ukrasa, a od puno cvijeća ljepota (napredak) više ne raste
+    const g = JSON.parse(JSON.stringify(f)); g.land = F.LAND.max; g.c = 1e6; assert(F.DECO_MAX >= 400);
+    const add = () => { const q = F.freeSpot(g, 1, 1); return F.act(g, { type: 'deco', k: 'staza', x: q[0], y: q[1] }, t); };
+    while (g.pos.d.length < 120) assert(add().ok);
+    const p120 = F.prosperity(g);
+    while (g.pos.d.length < F.DECO_MAX) assert(add().ok);
+    assert.strictEqual(F.prosperity(g), p120, 'više ukrasa ne diže napredak');
+    const c = g.c; assert(add().err, 'preko granice ne ide'); assert.strictEqual(g.c, c); assert.strictEqual(g.pos.d.length, F.DECO_MAX);
+  }
   const nt = f.trees.length;
   assert(F.act(f, { type: 'remove', what: 't', i: 0 }, t).ok); assert.strictEqual(f.trees.length, nt - 1); assert.strictEqual(f.pos.t.length, nt - 1);
   F.act(f, { type: 'plant', i: [1], c: 'psenica' }, t);

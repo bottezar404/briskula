@@ -7,6 +7,7 @@
 // test/version.js provjerava da se broj slaže s package.json.
 (function () {
   const NOTES = [
+  { v: '2.54.2', d: '2026-12-25', t: 'Sigurnosni popravci: urednije zatvaranje veza i napuštenih soba.' },
   { v: '2.54.0', d: '2026-12-24', t: 'Stancija: na Brijunu su kamenolom, iskopine s 20 skrivenih predmeta i muzej u kojem ih izlažeš.' },
   { v: '2.53.0', d: '2026-12-24', t: 'Stancija: safari park na Brijunu s 6 vrsta životinja, ulaznicama, mladuncima rijetkih boja i albumom.' },
   { v: '2.52.1', d: '2026-12-24', t: 'Soba se više ne briše dok u njoj čekaš prijatelja, a ako je u međuvremenu nestala, igra ti to javi.' },

@@ -18,6 +18,7 @@ const CJ = require('../public/covjece.js');
 const CB = require('../public/covjece-bot.js');
 const GB = require('../public/galeb.js');
 const ZM = require('../public/zmija.js');
+const cut = require('./cut.js');
 const KV = require('./kviz.js');
 const KB = require('./kviz-bot.js');
 const KVS = require('./kviz-slike.js');
@@ -181,9 +182,9 @@ function code() {
   return c;
 }
 function send(ws, msg) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(msg)); }
-function clean(s, n) { return String(s || '').replace(/[<>]/g, '').trim().slice(0, n || 20); }
+function clean(s, n) { return cut(String(s || '').replace(/[<>]/g, '').trim(), n || 20); }
 // chat: bez kontrolnih znakova, razmaci sažeti, do 200 znakova
-function cleanChat(s, n) { return String(s || '').replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n || CHAT_LEN); }
+function cleanChat(s, n) { return cut(String(s || '').replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g, ' ').replace(/\s+/g, ' ').trim(), n || CHAT_LEN); }
 
 // ---------- profil: avatar (+ kratka statistika uz avatar u igri) ----------
 // slike se drže jednom po sadržaju (hash) i šalju klijentu samo prvi put
@@ -265,9 +266,12 @@ function seatOf(r, token) { return r.seats.findIndex(s => s && s.token === token
 
 // partija kviza protiv botova: soba za jednog igrača, bez koda (nitko drugi ne može ući ni gledati).
 // Igra se na serveru da preglednik ne zna točne odgovore. Zadnja pitanja pamte se po računu da se ne ponavljaju.
+const KV_WIN = 10000, KV_WIN_MAX = 10; // nova partija nije jeftina (bira pitanja iz cijele banke): najviše 10 u 10 s po igraču
 const KV_SEEN = new Map(), KV_SEEN_MAX = 500; // id računa -> oznake pitanja
 function kvSolo(token, m) {
-  const c = clients.get(token);
+  const c = clients.get(token), now = Date.now();
+  if (!c.kvRate || now - c.kvRate.t > KV_WIN) c.kvRate = { t: now, n: 0 };
+  if (++c.kvRate.n > KV_WIN_MAX) return send(c.ws, { type: 'error', msg: 'Polako, malo pričekaj.' });
   leaveCurrent(token);
   const r = createRoom([2, 3, 4].includes(+m.mode) ? +m.mode : 2, token, { level: m.level, isPublic: false, kind: 'kviz' });
   r.solo = true;
@@ -1398,9 +1402,9 @@ const LOBBY_MSGS = new Set(['lobbyOpen', 'lobbyClose', 'lobbySend', 'lobbyDel', 
 const SUG_MIN = 5, SUG_LEN = 1000, SUG_GAP = 30000, SUG_DAY = 10;
 const SUGGEST_TOKEN = String(process.env.SUGGEST_TOKEN || '');
 function cleanSug(s) {
-  return String(s || '').replace(/\r\n?/g, '\n')
+  return cut(String(s || '').replace(/\r\n?/g, '\n')
     .replace(/[\u0000-\u0009\u000b-\u001f\u007f-\u009f​-‏‪-‮⁦-⁩]/g, ' ')
-    .replace(/[ \t]+/g, ' ').replace(/ *\n */g, '\n').replace(/\n{3,}/g, '\n\n').trim().slice(0, SUG_LEN);
+    .replace(/[ \t]+/g, ' ').replace(/ *\n */g, '\n').replace(/\n{3,}/g, '\n\n').trim(), SUG_LEN);
 }
 // vrste prijedloga ("ticket"): greška, nova igra, poboljšanje, ostalo
 const SUG_KINDS = ['bug', 'igra', 'bolje', 'ostalo'];
@@ -1847,6 +1851,13 @@ const GUEST_MSGS = new Set(['register', 'login', 'logout', 'profile', 'setName']
 
 // ograničenje poruka po vezi (zaštita od zasipanja servera porukama); obična igra je daleko ispod toga
 const MSG_WIN = 5000, MSG_MAX = +process.env.BRK_MSG_MAX || 300;
+/** ukloni igrača čija je veza (ws) prešla na drugi token; inače bi ostao u memoriji, "online" i u svojoj sobi dok server radi */
+function dropClient(token, ws) {
+  const c = clients.get(token);
+  if (!c || c.ws !== ws) return;
+  leaveCurrent(token); detach(token, c);
+  c.ws = null; clients.delete(token);
+}
 wss.on('connection', (ws, req) => {
   let token = null, rate = { t: 0, n: 0 };
   const ip = ipOf(req);
@@ -1866,7 +1877,9 @@ wss.on('connection', (ws, req) => {
   });
   function onMessage(m) {
     if (m.type === 'hello') {
+      const prev = token;
       token = (typeof m.token === 'string' && /^[a-f0-9]{32}$/.test(m.token)) ? m.token : crypto.randomBytes(16).toString('hex');
+      if (prev && prev !== token) dropClient(prev, ws); // ista veza se predstavlja kao novi igrač: stari ne smije ostati "spojen" zauvijek
       const old = clients.get(token);
       if (old && old.ws && old.ws !== ws) try { old.ws.close(); } catch { }
       const c = old || { room: null };
@@ -1991,7 +2004,7 @@ wss.on('connection', (ws, req) => {
         if (!r || (r.game && r.game.phase !== 'over')) return;
         if (tourBusy(r)) return err('Tijekom turnira mjesta se ne mijenjaju (bodovi pripadaju mjestu).');
         const from = seatOf(r, token), to = +m.seat;
-        if (from < 0 || !(to >= 0 && to < r.mode) || to === from) return;
+        if (from < 0 || !(Number.isInteger(to) && to >= 0 && to < r.mode) || to === from) return;
         const t = r.seats[to];
         if (t && !t.bot) return err('To mjesto je zauzeto.');
         r.seats[to] = r.seats[from]; r.seats[from] = t || null;
@@ -2021,7 +2034,7 @@ wss.on('connection', (ws, req) => {
       }
       case 'sahClock': if (r && r.host === token && !r.isPublic && (!r.game || r.game.phase === 'over')) { r.sahClock = sahClockOf(m.sahClock); broadcast(r); } break;
       case 'turnTime': if (r && r.host === token && !r.isPublic && (!r.game || r.game.phase === 'over')) { r.turnTime = turnTimeOf(m.turnTime); broadcast(r); } break;
-      case 'level': if (r && r.host === token && ['easy', 'normal', 'hard'].includes(m.level)) { r.level = m.level; broadcast(r); } break;
+      case 'level': if (r && r.host === token && (!r.game || r.game.phase === 'over') && ['easy', 'normal', 'hard'].includes(m.level)) { r.level = m.level; broadcast(r); } break;
       case 'start':
         if (!r || r.host !== token) return;
         if (r.game && r.game.phase !== 'over') return;
@@ -2097,5 +2110,5 @@ server.accounts = ACC;
 server.telegram = TG;
 server.report = REP;
 server.kvRooms = KV_ROOMS;
-server.rooms = rooms; // za testove
+server.rooms = rooms; server.clients = clients; // za testove
 module.exports = server;

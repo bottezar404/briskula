@@ -611,6 +611,40 @@ F.setWeather('oblak'); // vrijeme (kiša, sunce) se posebno provjerava
     const p0 = { c: 'lubenica', t: tt - 30 * MIN };
     assert(F.readyAt(p0) < p0.t + F.cropMs('lubenica'), 'kiša ubrzava usjev koji je već rastao');
   }
+  { // 🌨️ mećava (v2.55): samo u svojoj sezoni, usporava usjeve, stabla, životinje, radionice i majstore
+    const S = F.SNOW, M = 60000;
+    F.setWeather(null);
+    assert.strictEqual(S.from % (12 * F.H), 0); assert.strictEqual(S.to % (12 * F.H), 0); // ne mijenja vrijeme unatrag
+    let n = 0, first = 0, run = 0, longest = 0;
+    for (let x = S.from - 20 * 24 * F.H; x < S.to + 20 * 24 * F.H; x += M) {
+      if (F.weatherAt(x).k !== 'mecava') { run = 0; continue; }
+      assert(x >= S.from && x < S.to, 'mećave nema izvan sezone');
+      if (!run) n++; if (!first) first = x; longest = Math.max(longest, ++run);
+    }
+    assert(n > 60 && n < 250 && longest <= 120, 'mećava je povremena i traje najviše 2 h (' + n + ', ' + longest + ' min)');
+    assert(!F.snowSeason(S.to) && F.snowSeason(S.from), 'sezona');
+    // pravo vrijeme: pola brzine samo dok mećava traje
+    const w = F.weatherAt(first).end - first;
+    assert.strictEqual(F.slowEnd(first, w), first + 1.5 * w, 'pola posla u mećavi, pola poslije nje');
+    assert.strictEqual(F.slowWork(first, first + 1.5 * w), w, 'obrnuti račun');
+    assert.strictEqual(F.slowEnd(S.to + 5, 7 * F.H), S.to + 5 + 7 * F.H, 'nakon sezone sve kao prije');
+    assert.strictEqual(F.snowAt(first), 0); assert.strictEqual(F.snowAt(first + S.fall), 1); // snijeg napada pa se otopi
+    assert.strictEqual(F.snowAt(S.to + S.melt), 0);
+    // stalna mećava: sve traje dvostruko
+    F.setWeather('mecava');
+    assert.strictEqual(F.readyAt({ c: 'mrkva', t }), t + 2 * F.cropMs('mrkva'), 'usjev');
+    assert.strictEqual(F.treeReady({ k: 'maslina', t }), t + 2 * F.TREES.maslina.h * F.H, 'stablo');
+    assert.strictEqual(F.penReady({ k: 'kokos', t }), t + 2 * F.ANIMALS.kokos.m * M, 'životinja');
+    assert.strictEqual(F.penReady({ k: 'kokos', t: 0 }), 0, 'gladna životinja ostaje gladna');
+    const q = F.newFarm(t), R = F.RECIPES.brasno; q.lv = 10; q.bld.mlin = { q: [] };
+    for (const it in R.in) q.inv[it] = 9 * R.in[it];
+    for (let i = 0; i < 3; i++) assert(!F.act(q, { type: 'make', r: 'brasno' }, t).err);
+    const e = q.bld.mlin.q.map(j => j.e);
+    assert.strictEqual(e[0], t + 2 * Math.round(R.m * M), 'radionica');
+    assert(!F.act(q, { type: 'unmake', b: 'mlin', j: 0 }, t).err);
+    assert.deepStrictEqual(q.bld.mlin.q.map(j => j.e), [e[0], e[1]], 'otkazivanje pomakne red');
+    console.log('stancija: mećava ok');
+  }
   F.setWeather('sunce');
   g.xp = F.xpAt(5); g.lv = 5; g.trees.push({ k: 'loza', t: t - 10 * F.H }); g.pos.t.push([0, 0]);
   assert.strictEqual(F.act(g, { type: 'pick', i: 'all' }, t).got.grozde, F.TREES.loza.y + 1);

@@ -7,6 +7,7 @@
 // test/version.js provjerava da se broj slaže s package.json.
 (function () {
   const NOTES = [
+  { v: '2.56.0', d: '2026-12-25', t: 'Stancija: stiže zima! Povremena mećava zabijeli imanje i na sat-dva sve uspori na pola brzine. Mećave ima do kraja ožujka.' },
   { v: '2.55.0', d: '2026-12-25', t: 'Blagdanski Shuffle: snijeg, lampice i bor do 20. siječnja. Možeš ih isključiti u Postavkama. Sretan Božić! 🎄' },
   { v: '2.54.2', d: '2026-12-25', t: 'Sigurnosni popravci: urednije zatvaranje veza i napuštenih soba.' },
   { v: '2.54.0', d: '2026-12-24', t: 'Stancija: na Brijunu su kamenolom, iskopine s 20 skrivenih predmeta i muzej u kojem ih izlažeš.' },

@@ -1076,6 +1076,44 @@
         for (let i = 0; i < m; i++) { const k = kinds[Math.floor(i * kinds.length / m)], T = F.TROOPS[k]; if (T && !T.sea) walker(100 + i, t, P, 12 + (i % 3) * 3, T.e, T.sp >= 4 ? 20 : 15, null, k); }
       }
     }
+    // 🧳 v2.58: turisti šeću Brijunom (samo po slobodnim pločicama), a na obilasku stoje ispred onoga što gledaju
+    let tuFree = null, tuSpots = [];
+    function tuPos(g, t) {
+      if (g.e) {
+        const o = F.objects(farm).find(q => g.w === 's' ? q.w === 'n' && q.i === g.z : q.w === { a: 'r', m: 'm', j: 'j' }[g.w]);
+        if (o) return [o.x + o.sw * (0.3 + 0.4 * hash(g.id, 5)), o.y + o.sh + 0.15, false, 1];
+      }
+      if (!tuFree) {
+        const occ = new Set(); for (const o of F.objects(farm)) for (let y = o.y; y < o.y + o.sh; y++) for (let x = o.x; x < o.x + o.sw; x++) occ.add(x + ',' + y);
+        const B = F.BRIJUN; tuFree = [];
+        for (let y = B.y; y < B.y + farm.i3; y++) for (let x = B.x; x < B.x + farm.i3; x++) if (!occ.has(x + ',' + y)) tuFree.push([x + 0.5, y + 0.5]);
+        if (!tuFree.length) tuFree.push([F.PORT_AT[0] + 1, F.PORT_AT[1] + 2.2]);
+      }
+      const T = t / 1000 + g.id * 7.3, per = 22 + g.id % 5, s = Math.floor(T / per), p = T / per - s;
+      const at = k => tuFree[Math.floor(hash(g.id * 13 + 3, k * 17 + 5) * tuFree.length) % tuFree.length];
+      const A = at(s), Z = at(s + 1), w = Math.min(1, p / 0.4), e = w * w * (3 - 2 * w); // šeću pa dugo stoje, da ih je lako dodirnuti
+      return [A[0] + (Z[0] - A[0]) * e, A[1] + (Z[1] - A[1]) * e, w < 1, Z[0] - A[0] - (Z[1] - A[1]) < 0 ? -1 : 1];
+    }
+    function drawTuristi(t) {
+      tuSpots = [];
+      if (ro || !farm.tu || !farm.i3) return;
+      const now = nowFn();
+      for (const g of farm.tu.g) if (g.w === 'i') { // izgubljena stvar: mala, bez oblačića, tek povremeno zasja
+        const [cx, cy] = iso(g.x + 0.5, g.y + 0.5);
+        ctx.fillStyle = 'rgba(0,0,0,.2)'; ctx.beginPath(); ctx.ellipse(cx, cy + 2, 7, 3, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.drawImage(emo(F.TUR_LOST[g.o]), cx - 8, cy - 13, 16, 16);
+        if (Math.sin(t / 700 + g.id) > 0.8) ctx.drawImage(emo('✨'), cx + 4, cy - 18, 10, 10);
+        tuSpots.push({ lost: g, x: cx, y: cy, w: 14, top: 20 });
+      }
+      for (const g of farm.tu.g.map(q => ({ g: q, p: tuPos(q, t) })).sort((a, b) => a.p[0] + a.p[1] - b.p[0] - b.p[1])) {
+        const [ux, uy, mv, dir] = g.p, q = g.g, [sx, sy] = iso(ux, uy), hop = mv ? Math.abs(Math.sin(t / 140 + q.id)) * 2.5 : 0;
+        ctx.fillStyle = 'rgba(0,0,0,.2)'; ctx.beginPath(); ctx.ellipse(sx, sy + 1, 7, 3, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.save(); ctx.translate(sx, 0); ctx.scale(dir, 1); ctx.drawImage(emo(F.TIPOVI[q.k].e), -11, sy - 22 - hop, 22, 22); ctx.restore();
+        const e = q.e ? (now >= q.e ? '🪙' : '🚩') : q.w === 'r' ? F.ITEMS[Object.keys(q.need)[0]].e : q.w === 'i' ? '❓' : q.w === 's' ? F.SAFARI[q.z].e : { a: '🏛️', m: '🖼️', j: '🏺' }[q.w];
+        bubble(sx, sy - 24 - hop, e, t);
+        tuSpots.push({ tur: q, x: sx, y: sy, w: 16, top: 52 });
+      }
+    }
     // ---------- 🪖 v2.50 (Ivan): vojnici nacrtani kodom (umjesto emojija), s hodanjem i udarcima ----------
     // svaki crtež gleda udesno, stopala su u (0, 0); f = -1 zrcali ulijevo. ph = faza koraka, sw = zamah oružja (0..1)
     const SKIN = '#f0c39a', SKIN2 = '#d9a77c';
@@ -1429,6 +1467,7 @@
       if (bat) drawRed(t); // crvena zona na tlu, ispod zgrada
       for (const o of objs) if (!flat(o)) drawObj(o, t, false);
       drawWalkers(t); dirty = true;
+      drawTuristi(t);
       drawWild(t);
       if (bat) { drawBattle(t); dirty = true; }
       if (mode && mode.place && hover) drawGhost(hover.x, hover.y, mode.place, t);
@@ -1553,6 +1592,7 @@
       const [wx, wy] = toWorld(sx, sy);
       const w = farm.wild;
       if (w && !ro && nowFn() < w.u) { const [cx, cy] = iso(w.x + 0.5, w.y + 0.5); if (Math.abs(wx - cx) < 24 && wy > cy - 60 && wy < cy + 10) return { wild: w }; }
+      if (!bat && !mode) for (let i = tuSpots.length - 1; i >= 0; i--) { const q = tuSpots[i]; if (Math.abs(wx - q.x) < q.w && wy > q.y - q.top && wy < q.y + 8) return q.lost ? { lost: q.lost } : { tur: q.tur }; }
       const objs = F.objects(farm).sort((a, b) => (b.x + b.sw + b.y + b.sh) - (a.x + a.sw + a.y + a.sh) || b.x - a.x);
       // v2.25.7: najprije ono što je točno na pločici pod prstom (inače obris prednje životinje prekrije onu iza nje)
       { const [x, y] = toTile(wx, wy), o = objs.find(q => q.w !== 'p' && !(q.w === 'd' && q.k === 'staza') && x >= q.x && x < q.x + q.sw && y >= q.y && y < q.y + q.sh); if (o) return { o, x, y }; }
@@ -1645,7 +1685,7 @@
         const first = !farm;
         if (bat && f !== farm) bat = null; // novo imanje: bitka je gotova
         if (r && r.battle === false) bat = null;
-        farm = f; nowFn = now; ro = r || null; dirty = true;
+        farm = f; nowFn = now; ro = r || null; dirty = true; tuFree = null; tuSpots = [];
         if (first || (r && r.recenter)) center();
       },
       setMode(m) { mode = m; dirty = true; },

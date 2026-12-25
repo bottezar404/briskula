@@ -423,7 +423,7 @@
   const brijunCost = n => !n ? BRIJUN.c : [90000, 130000, 180000][(n - BRIJUN.start) / BRIJUN.step];
   const brijunLv = n => !n ? BRIJUN.lv : BRIJUN.lv + 2 * ((n - BRIJUN.start) / BRIJUN.step + 1); // 33, 35, 37
   const ARENA_AT = [BRIJUN.x + 4, BRIJUN.y + 1], PORT_AT = [BRIJUN.x, BRIJUN.y + 6]; // Arena 4 × 4 i luka 2 × 2 imaju stalno mjesto
-  // v2.60 (prijedlog #53): četvrti otok, Novigrad, jugoistočno. Na njemu se gradi grad (vidi GRAD). f.i4 = stranica kupljene zemlje
+  // v2.61 (prijedlog #53): četvrti otok, Novigrad, jugoistočno. Na njemu se gradi grad (vidi GRAD). f.i4 = stranica kupljene zemlje
   const NOVI = { x: LAND.max + 4, y: LAND.max + 4, max: 16, start: 10, step: 2, lv: 25, c: 25000 };
   const noviCost = n => !n ? NOVI.c : [35000, 55000, 80000][(n - NOVI.start) / NOVI.step];
   const noviLv = n => !n ? NOVI.lv : [27, 29, 32][(n - NOVI.start) / NOVI.step];
@@ -592,7 +592,7 @@
   const muzRate = f => muzShow(f).reduce((a, k) => a + ART[k].a, 0);
   const muzCash = (f, now) => f.muz ? Math.min(muzRate(f) * MUZ_H, f.muz.c + muzRate(f) * Math.max(0, now - f.muz.t) / H) : 0;
   function muzTick(f, now) { if (f.muz && now > f.muz.t) { f.muz.c = Math.max(f.muz.c, muzCash(f, now)); f.muz.t = now; } }
-  // ---------- 🏙️ v2.60 (prijedlog #53): grad na otoku Novigradu ----------
+  // ---------- 🏙️ v2.61 (prijedlog #53): grad na otoku Novigradu ----------
   // Zgrade (2 × 2) rade samo ako dodiruju cestu koja vodi do vijećnice. Građani se doseljavaju u kuće i plaćaju porez,
   // trgovine građanima prodaju robu s farme, a javne zgrade služe kućama do GR.r polja daleko i traže se za veće kuće.
   // Stanje: f.gr = { t, n (građana), z (stupanj), c (porez u blagajni), q (zadnji id), r: [[x, y]] ceste,
@@ -1629,7 +1629,7 @@
     if (f.i3) { out.push({ w: 'r', i: 0, x: ARENA_AT[0], y: ARENA_AT[1], sw: 4, sh: 4 }); out.push({ w: 'u', i: 0, x: PORT_AT[0], y: PORT_AT[1], sw: 2, sh: 2 }); } // v2.52 Arena i luka na Brijunu
     if (f.sf) for (const k in f.sf.z) out.push({ w: 'n', i: k, x: f.sf.z[k].p[0], y: f.sf.z[k].p[1], sw: 3, sh: 3 }); // v2.53 safari
     for (const k in BRG) if (f[k]) out.push({ w: BRG[k].w, i: 0, x: f[k].p[0], y: f[k].p[1], sw: 3, sh: 3 }); // v2.54 kamenolom, iskopine, muzej
-    if (f.gr) { f.gr.r.forEach((q, i) => out.push({ w: 'c', i, x: q[0], y: q[1], sw: 1, sh: 1 })); for (const k in f.gr.b) out.push({ w: 'g', i: k, k: f.gr.b[k].k, x: f.gr.b[k].p[0], y: f.gr.b[k].p[1], sw: 2, sh: 2 }); } // v2.60 grad
+    if (f.gr) { f.gr.r.forEach((q, i) => out.push({ w: 'c', i, x: q[0], y: q[1], sw: 1, sh: 1 })); for (const k in f.gr.b) out.push({ w: 'g', i: k, k: f.gr.b[k].k, x: f.gr.b[k].p[0], y: f.gr.b[k].p[1], sw: 2, sh: 2 }); } // v2.61 grad
     return out;
   }
   // je li pravokutnik slobodan (ign = komad koji se premješta)
@@ -2009,7 +2009,7 @@
         f.c += c; Z.b = null; xp += SAFARI[k].a * 2;
         return done(`${SAFARI[k].e} ${a.keep ? 'Mladunče ostaje u parku' : 'Mladunče je prodano'} (${BOJE[v].n} boja)${c ? `: +${c} 🪙` : '.'}${nw ? ` 📖 Novo u albumu! +${nw} 🪙` : ''}`);
       }
-      // ---------- 🏙️ grad na Novigradu (v2.60) ----------
+      // ---------- 🏙️ grad na Novigradu (v2.61) ----------
       case 'novigrad': {
         const n = f.i4 || 0;
         if (n >= NOVI.max) return { err: 'Novigrad je već sav tvoj.' };

@@ -900,7 +900,7 @@
       if (f.muz) h += rw('data-brg="muz"', '🖼️', 'Muzej', `${num(Math.floor(F.muzCash(f, t)))} 🪙 u blagajni · predmeta ${F.artN(f)} / ${Object.keys(F.ART).length}`);
       return sheetBox('🏝️ Brijun', h + '<button class="ghost small" data-a="safShop">➕ Gradi na Brijunu</button>');
     }
-    // 🏙️ v2.60: grad na Novigradu
+    // 🏙️ v2.61: grad na Novigradu
     function noviRow() {
       const B = F.NOVI, n = f.i4 || 0; if (!n && f.lv < B.lv - 1) return '';
       let h = `<h4 class="fm-th">🏙️ Otok Novigrad${n ? ` · ${n} × ${n}` : ''}</h4>`;

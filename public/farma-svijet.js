@@ -55,7 +55,7 @@
     // v2.52: Brijun se vidi tek od razine 30 (do tada je karta manja i oštrija)
     const showB = () => !!farm.i3 || (!ro && farm.lv >= F.LV_OLD);
     /** krajnja pločica karte (u, v) bez mora */
-    const showN = () => !!farm.i4 || (!ro && farm.lv >= F.NOVI.lv - 1); // v2.60 Novigrad
+    const showN = () => !!farm.i4 || (!ro && farm.lv >= F.NOVI.lv - 1); // v2.61 Novigrad
     const mapEnd = () => { const M = F.LAND.max, I = F.ISLE, B = F.BRIJUN, N = F.NOVI; return [I.x + I.max, Math.max(M, I.y + I.max, showB() ? B.y + B.max : 0, showN() ? N.y + N.max : 0)]; };
     const nIsle = () => showN() ? [[F.NOVI.x, F.NOVI.y, F.NOVI.max]] : [];
     function buildGround() {
@@ -1078,7 +1078,7 @@
         for (let i = 0; i < m; i++) { const k = kinds[Math.floor(i * kinds.length / m)], T = F.TROOPS[k]; if (T && !T.sea) walker(100 + i, t, P, 12 + (i % 3) * 3, T.e, T.sp >= 4 ? 20 : 15, null, k); }
       }
     }
-    // 🏙️ v2.60: grad na Novigradu
+    // 🏙️ v2.61: grad na Novigradu
     let grN = null; // F.grNet: što je spojeno s vijećnicom
     const netOf = () => grN || (grN = F.grNet(farm));
     function drawRoad(o) {

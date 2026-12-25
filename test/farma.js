@@ -254,7 +254,7 @@ F.setWeather('oblak'); // vrijeme (kiša, sunce) se posebno provjerava
   const pv = F.publicView(f); assert.strictEqual(pv.sf.z.zebra.v.length, 6); assert(!('c' in pv.sf)); assert(F.objects(pv).some(o => o.w === 'n'));
   console.log('stancija: safari park ok');
 }
-{ // 🏙️ v2.60: grad na Novigradu
+{ // 🏙️ v2.61: grad na Novigradu
   const t = 1e12, H = F.H, N = F.NOVI, act = (f, a, at) => F.act(f, a, at || t, () => 0.999);
   const f = F.newFarm(t); f.lv = 24; f.xp = F.xpAt(24); f.c = 1e7; f.cap = 99999; for (const k in F.ITEMS) f.inv[k] = 500;
   assert(/razini 25/.test(act(f, { type: 'novigrad' }).err)); for (const type of ['grCesta', 'grGradi', 'grUp', 'grPuni', 'grUzmi']) assert(act(f, { type, k: 'kuca', id: 1, x: N.x, y: N.y }).err, type);

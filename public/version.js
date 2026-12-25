@@ -7,6 +7,7 @@
 // test/version.js provjerava da se broj slaže s package.json.
 (function () {
   const NOTES = [
+  { v: '2.61.1', d: '2026-12-25', t: 'Sigurnost: server sada provjerava identitet baze podataka prije spajanja.' },
   { v: '2.61.0', d: '2026-12-25', t: 'Stancija: novi otok Novigrad od razine 25! Gradi svoj grad s cestama, kućama, trgovinama, školom i kazalištem. 🏙️' },
   { v: '2.60.1', d: '2026-12-25', t: 'Stancija: na burzi možeš imati najviše 300 dionica jedne tvrtke. Ako ih već imaš više, ostaju ti i možeš ih prodati.' },
   { v: '2.60.0', d: '2026-12-25', t: 'Stancija: 💠 kripto na burzi! Tri izmišljene valute mogu poletjeti ili pasti na nulu. Uz to i 4 nove tvrtke.' },

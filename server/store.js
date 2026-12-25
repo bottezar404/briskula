@@ -10,6 +10,29 @@
 'use strict';
 const fs = require('fs');
 const path = require('path');
+const tls = require('tls');
+
+// Korijenski certifikati (CA) kojima Supabase potpisuje svoje servere; Node ih sam ne poznaje.
+// Isti su u službenom alatu github.com/supabase/cli (supabase-ca-templates/prod-ca-2021 i prod-ca-2025).
+const PEM = /-----BEGIN CERTIFICATE-----[^-]+-----END CERTIFICATE-----/g;
+const supabaseCa = () => fs.readFileSync(path.join(__dirname, 'supabase-ca.pem'), 'utf8').match(PEM);
+
+/* Postavke veze prema bazi. Lokalna baza ide bez SSL-a, a hostane (Neon, Supabase, Render…) uvijek preko SSL-a,
+ * uz provjeru certifikata i imena servera. DATABASE_CA_CERT (PEM) dodaje još jedan CA, npr. ako ga Supabase zamijeni.
+ * ssl* parametri iz linka se miču jer bi inače pg po njima zaobišao ovu provjeru. */
+function pgConfig(url, extraCa = process.env.DATABASE_CA_CERT) {
+  const local = /@(localhost|127\.0\.0\.1)[:/]/.test(url) || /sslmode=disable/.test(url);
+  const q = url.indexOf('?', url.lastIndexOf('@') + 1);
+  const params = q < 0 ? [] : url.slice(q + 1).split('&').filter(p => p && !/^ssl/i.test(p));
+  const connectionString = (q < 0 ? url : url.slice(0, q)) + (params.length ? '?' + params.join('&') : '');
+  if (local) return { connectionString, ssl: false };
+  const ssl = { rejectUnauthorized: true };
+  const extra = String(extraCa || '').replace(/\\n/g, '\n').match(PEM) || [];
+  // Supabase: vrijede samo njegovi CA-ovi, a ne i svi javni
+  if (/@[^@/?]*\.supabase\.(co|com)([:/?]|$)/i.test(url)) ssl.ca = [...supabaseCa(), ...extra];
+  else if (extra.length) ssl.ca = [...tls.rootCertificates, ...extra];
+  return { connectionString, ssl };
+}
 
 function open(opts) {
   opts = opts || {};
@@ -22,13 +45,7 @@ function open(opts) {
 
   if (url) {
     const { Pool } = require('pg');
-    // lokalna baza bez SSL-a, hostane (Neon, Supabase, Render…) uvijek preko SSL-a.
-    // Supabase potpisuje certifikat svojim CA-om koji Node ne poznaje, pa se tamo veza šifrira bez provjere certifikata.
-    // (sslmode iz linka se makne jer bi inače on odlučivao o provjeri)
-    const local = /@(localhost|127\.0\.0\.1)[:/]/.test(url) || /sslmode=disable/.test(url);
-    const supa = /supabase\.(co|com)\b/.test(url);
-    const conn = url.replace(/([?&])sslmode=[^&]*&?/, '$1').replace(/[?&]$/, '');
-    const pool = new Pool({ connectionString: conn, max: 3, ssl: local ? false : { rejectUnauthorized: !supa } });
+    const pool = new Pool(Object.assign({ max: 3 }, pgConfig(url)));
     pool.on('error', e => console.error('baza:', e.message));
     backend = {
       kind: 'postgres',
@@ -105,4 +122,4 @@ function open(opts) {
   };
 }
 
-module.exports = { open };
+module.exports = { open, pgConfig };

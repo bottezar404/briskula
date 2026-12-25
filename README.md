@@ -68,6 +68,9 @@ Besplatna baza, npr. [Neon](https://neon.tech): napravi projekt, kopiraj „Conn
 
 Može i [Supabase](https://supabase.com): *Connect* → **Session pooler** (ne „Direct connection”, jer ona radi samo
 preko IPv6, a Render ga ne podržava), zamijeni `[YOUR-PASSWORD]` lozinkom baze i to stavi u `DATABASE_URL`.
+Server provjerava certifikat baze: za Supabase prema `server/supabase-ca.pem`, a za ostale prema javnim CA-ovima. Ako
+Supabase ikad promijeni CA, u logu piše „baza nije dostupna (… certificate …)”; tada novi certifikat (*Database Settings* →
+*SSL Configuration*) dodaj na Renderu kao `DATABASE_CA_CERT`.
 Besplatni Supabase projekt se pauzira nakon tjedan dana bez korištenja (ponovno se pokrene u Supabase nadzornoj ploči).
 
 ## Admin, povijest partija

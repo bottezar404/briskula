@@ -408,7 +408,7 @@
           ${c.hungry ? `<button class="small ghost fm-wb" data-a="feedAll">🌾 Nahrani (${c.hungry})</button>` : ''}
           ${f.lv >= F.FISHING.lv ? `<button class="small ghost fm-wb" data-a="fishSheet" title="Pecanje">🎣 Pecaj (${F.baitOf(f, nowS()).n})</button>` : ''}
         </div>
-        <div class="fm-wr">${f.lv >= 3 || Object.keys(f.bld).length ? `<button class="small ghost fm-wb fm-mj" data-a="majstor" title="Majstor i nadogradnje">👷 ${F.upsOf(f).length ? fmtLeft(Math.min(...F.upsOf(f).map(u => u.e)) - nowS()) : F.builders(f) > 1 ? '2' : ''}</button>` : ''}${f.lv >= F.SELO.lv ? `<button class="small ghost fm-wb fm-sel" data-a="selo" title="Selo i vijeće">${F.RANKS[F.rankOf(F.selOf(f).n)].e} ${Math.floor(F.selOf(f).n)}${F.selOf(f).b >= 1 ? ' 💰' : ''}</button>` : ''}${f.vb ? `<button class="small ghost fm-wb fm-vbb" data-a="vojska" title="Tvrđava i vojska">⚔️ ${F.armySpace(f.vb)}/${F.TVR[f.vb.l].cap}${f.vb.sh > nowS() ? ' 🛡' : ''}${F.queueSpace(f.vb) ? ' ⏳' : ''}</button>` : ''}${f.i3 ? `<button class="small ghost fm-wb" data-a="arena" title="Arena na Brijunu">🏛️ ${f.ar.l}/${F.ARENA.length - 1}${f.ar.e ? ' 👷' : ''}${f.ar.ev ? (c.ev ? ' 🪙' : ' 🎭') : ''}</button><button class="small ghost fm-wb" data-a="luka" title="Luka i brodovi">⛵ ${f.br.v.filter(x => !x).length}/${f.br.v.length}${c.br ? ' 📦' : ''}</button>` : ''}<button class="small fm-wb" data-a="shop">🛒 Gradi</button>${f.sf || f.kam || f.isk || f.muz ? `<button class="small ghost fm-wb" data-a="otok" title="Brijun: safari, kamenolom, iskopine i muzej">🏝️${f.sf && F.sfReady(f, nowS()) ? ' 🍼' : ''}${f.kam && f.kam.j && nowS() >= f.kam.j.e ? ' 🪨' : ''}${f.sf && Object.values(f.sf.z).some(Z => !(Z.g > nowS())) ? ' 🥕' : ''}</button>` : ''}<button class="small ${edit ? '' : 'ghost '}fm-wb" data-a="edit">✋ ${edit ? 'Gotovo' : 'Uredi'}</button>${zoom}</div>`;
+        <div class="fm-wr">${f.lv >= 3 || Object.keys(f.bld).length ? `<button class="small ghost fm-wb fm-mj" data-a="majstor" title="Majstor i nadogradnje">👷 ${F.upsOf(f).length ? fmtLeft(Math.min(...F.upsOf(f).map(u => u.e)) - nowS()) : F.builders(f) > 1 ? '2' : ''}</button>` : ''}${f.lv >= F.SELO.lv ? `<button class="small ghost fm-wb fm-sel" data-a="selo" title="Selo i vijeće">${F.RANKS[F.rankOf(F.selOf(f).n)].e} ${Math.floor(F.selOf(f).n)}${F.selOf(f).b >= 1 ? ' 💰' : ''}</button>` : ''}${f.vb ? `<button class="small ghost fm-wb fm-vbb" data-a="vojska" title="Tvrđava i vojska">⚔️ ${F.armySpace(f.vb)}/${F.TVR[f.vb.l].cap}${f.vb.sh > nowS() ? ' 🛡' : ''}${F.queueSpace(f.vb) ? ' ⏳' : ''}</button>` : ''}${f.i3 ? `<button class="small ghost fm-wb" data-a="arena" title="Arena na Brijunu">🏛️ ${f.ar.l}/${F.ARENA.length - 1}${f.ar.e ? ' 👷' : ''}${f.ar.ev ? (c.ev ? ' 🪙' : ' 🎭') : ''}</button><button class="small ghost fm-wb" data-a="luka" title="Luka i brodovi">⛵ ${f.br.v.filter(x => !x).length}/${f.br.v.length}${c.br ? ' 📦' : ''}</button>` : ''}<button class="small fm-wb" data-a="shop">🛒 Gradi</button>${f.tu ? `<button class="small ghost fm-wb" data-a="turisti" title="Turisti na Brijunu">🧳 ${f.tu.g.length}/${F.tuMax(f)}${F.tuReady(f, nowS()) ? ' 🪙' : ''}</button>` : ''}${f.sf || f.kam || f.isk || f.muz ? `<button class="small ghost fm-wb" data-a="otok" title="Brijun: safari, kamenolom, iskopine i muzej">🏝️${f.sf && F.sfReady(f, nowS()) ? ' 🍼' : ''}${f.kam && f.kam.j && nowS() >= f.kam.j.e ? ' 🪨' : ''}${f.sf && Object.values(f.sf.z).some(Z => !(Z.g > nowS())) ? ' 🥕' : ''}</button>` : ''}<button class="small ${edit ? '' : 'ghost '}fm-wb" data-a="edit">✋ ${edit ? 'Gotovo' : 'Uredi'}</button>${zoom}</div>`;
       if (place) {
         const cost = place.move ? '' : place.w === 'p' ? ((f.fp || 0) > 0 ? ' · 🎁 besplatno' : ` · ${num(F.plotCost(f.plots.length))} 🪙`) : place.cost != null ? ` · ${num(place.cost)} 🪙` : '';
         pb.innerHTML = `<span><b>${place.emoji} ${esc(place.label)}${cost}</b><small>${place.move ? 'Dodirni novo mjesto' : 'Dodirni slobodno mjesto na zemlji'}</small></span><button class="small" data-a="placeEnd">${place.keep ? 'Gotovo' : 'Odustani'}</button>`;
@@ -474,6 +474,8 @@
       if (hovEl) hovEl.hidden = true;
       if (h.wild && !visit && !place && !edit) { sheet = { k: 'catch', t: h.wild.t }; return render(true); }
       if (!f || closed) return;
+      if (h.lost && !visit && !place && !edit) { fx(F.TUR_LOST[h.lost.o]); return send({ type: 'tuNasao', id: h.lost.id, x: h.lost.x, y: h.lost.y }); }
+      if (h.tur && !visit && !place && !edit) { sheet = { k: 'turisti', id: h.tur.id }; return render(true); }
       if (battle && battle.live) { if (h.fx != null) deployAt(h.fx, h.fy); return; }
       if (visit && visit.scout) return;
       if (visit) {
@@ -548,6 +550,7 @@
       if (sheet.k === 'luka') return lukaSheet();
       if (sheet.k === 'safari') return safariSheet();
       if (sheet.k === 'otok') return otokSheet();
+      if (sheet.k === 'turisti') return turistiSheet();
       if (sheet.k === 'kam') return kamSheet();
       if (sheet.k === 'isk') return iskSheet();
       if (sheet.k === 'muz') return muzSheet();
@@ -882,13 +885,37 @@
     // ⛏️ v2.54: pregled Brijuna, kamenolom, iskopine i muzej
     const nav = '<button class="ghost small" data-a="otok">← Brijun</button>', mvb = '<button class="ghost small" data-a="move">✋ Premjesti</button>';
     function otokSheet() {
-      const t = nowS(), rw = (at, e, n, s) => `<button class="fm-opt" ${at}><span class="fm-oe">${e}</span><span class="fm-ot"><b>${n}</b><small>${s}</small></span><span class="fm-oc">›</span></button>`;
-      let h = '';
+      const t = nowS(), T = f.tu, rw = (at, e, n, s) => `<button class="fm-opt" ${at}><span class="fm-oe">${e}</span><span class="fm-ot"><b>${n}</b><small>${s}</small></span><span class="fm-oc">›</span></button>`;
+      let h = T ? rw('data-a="turisti"', '🧳', 'Turisti', `${zvBr(F.tuStars(f))} · čeka ih ${T.g.length} / ${F.tuMax(f)}${F.tuReady(f, t) ? ' · 🪙 obilazak je gotov' : ''}`) : '';
       if (f.sf) h += rw('data-a="safari"', '🦓', 'Safari park', `${num(Math.floor(F.sfCash(f, t)))} 🪙 u blagajni${F.sfReady(f, t) ? ' · 🍼 mladunče!' : ''}${Object.values(f.sf.z).some(Z => !(Z.g > t)) ? ' · 🥕 gladni' : ''}`);
       if (f.kam) h += rw('data-brg="kam"', '⛏️', 'Kamenolom', !f.kam.j ? 'radnici čekaju smjenu' : t >= f.kam.j.e ? '🪨 kamen čeka' : `gotovo za ${fmtLeft(f.kam.j.e - t)}`);
       if (f.isk) h += rw('data-brg="isk"', '🏺', 'Iskopine', `lopatica: ${F.iskLop(f, t).n} / ${F.ISK.max}`);
       if (f.muz) h += rw('data-brg="muz"', '🖼️', 'Muzej', `${num(Math.floor(F.muzCash(f, t)))} 🪙 u blagajni · predmeta ${F.artN(f)} / ${Object.keys(F.ART).length}`);
       return sheetBox('🏝️ Brijun', h + '<button class="ghost small" data-a="safShop">➕ Gradi na Brijunu</button>');
+    }
+    // 🧳 v2.59: turisti
+    const zvBr = z => '⭐'.repeat(z) + '☆'.repeat(5 - z);
+    const TU_IME = ['Hans iz Graza', 'Giulia iz Trsta', 'Marko iz Zagreba', 'Emma iz Beča', 'Luca iz Padove', 'Petra iz Ljubljane', 'Jan iz Praga', 'Sofija iz Osijeka', 'Klaus iz Münchena', 'Zofia iz Krakova', 'Ivo iz Splita', 'Nora iz Osla', 'Pierre iz Lyona', 'Lucija iz Varaždina', 'Balázs iz Pečuha', 'Maja iz Maribora'];
+    const TU_CILJ = { a: ['🏛️', 'Arenu'], m: ['🖼️', 'muzej'], j: ['🏺', 'iskopine'] };
+    const tuWish = g => g.w === 'r' ? 'Želi nešto s tvoje farme:' : g.w === 'i' ? `Izgubljeno je: ${F.TUR_LOST[g.o]} Leži negdje na Brijunu. Pronađi i dodirni na karti.` : g.w === 's' ? `Želi razgledati safari i vidjeti: ${F.SAFARI[g.z].e} ${F.SAFARI[g.z].n.toLowerCase()}` : `Želi razgledati ${TU_CILJ[g.w][1]} ${TU_CILJ[g.w][0]}`;
+    function turistiSheet() {
+      const T = f.tu, t = nowS(); if (!T) return '';
+      const z = F.tuStars(f), nx = F.TUR.stars[z + 1], lo = F.TUR.stars[z], mx = F.tuMax(f);
+      let h = nav + `<p class="fm-left"><b>${zvBr(z)}</b>${nx ? ` · do sljedeće: <b>${T.b - lo} / ${nx - lo}</b>` : ' · najviše zvjezdica!'} · turisti plaćaju <b>+${Math.round(F.TUR.pay * z * 100)} %</b></p>`;
+      if (nx) h += `<span class="fm-pbar" style="display:block"><i style="width:${Math.round(100 * (T.b - lo) / (nx - lo))}%"></i></span>`;
+      const gs = sheet.id ? T.g.slice().sort((a, b) => (b.id === sheet.id) - (a.id === sheet.id)) : T.g;
+      h += gs.map(g => {
+        const K = F.TIPOVI[g.k], fin = g.e && t >= g.e, ok = g.w === 'r' ? F.has(f, g.need) : fin, why = g.e || g.w === 'r' || g.w === 'i' ? null : F.tuWhy(f, g, t);
+        const btn = g.w === 'r' ? `<button class="small" data-tu="tuDaj" data-id="${g.id}" ${ok ? '' : 'disabled'}>Daj</button>`
+          : g.w === 'i' ? '<button class="small" data-a="goBrijun">🔍 Traži na karti</button>'
+            : fin ? `<button class="small" data-tu="tuGotov" data-id="${g.id}">🪙 Naplati</button>`
+              : g.e ? `<span>🚩 Obilazak: još <b class="fm-cd" data-e="${g.e}">${fmtLeft(g.e - t)}</b></span>`
+                : `<button class="small" data-tu="tuVodi" data-id="${g.id}" ${why ? 'disabled' : ''}>🚩 Povedi (${fmtDur(F.TUR.tour / F.MIN)})</button>`;
+        return `<div class="fm-ord${ok ? ' ok' : ''}"><div class="fm-oh"><span class="fm-oi">${K.e}</span><span><b>${esc(TU_IME[g.i])}</b><br><small class="muted">${K.n}</small></span></div><p class="fm-left">${tuWish(g)}</p>${g.w === 'r' ? needChips(g.need) : ''}${why ? `<p class="muted fm-note">${esc(why)}</p>` : ''}<div class="fm-or">Plaća <b>${num(F.tuPay(f, g))} 🪙</b> · <b>${g.xp} ⭐</b></div><div class="fm-row">${btn}${g.e ? '' : `<button class="small ghost" data-tu="tuOtpravi" data-id="${g.id}">Isprati</button>`}</div></div>`;
+      }).join('');
+      h += T.g.length < mx ? `<p class="fm-left">⛴️ Sljedeći turist stiže za <b class="fm-cd" data-e="${T.t}">${fmtLeft(T.t - t)}</b>.</p>` : '<p class="muted fm-note">Otok je pun. Novi turisti stižu kad nekome ispuniš želju.</p>';
+      h += '<p class="muted fm-note">Turisti te čekaju i kad nisi tu. Više zvjezdica znači više mjesta, bolju zaradu i bogatije goste, a od 3 zvjezdice imaš i drugog vodiča.</p>';
+      return sheetBox('🧳 Turisti na Brijunu', h);
     }
     function kamSheet() {
       const K = f.kam, t = nowS(); if (!K) return '';
@@ -1275,6 +1302,8 @@
       if (d.ev) return send({ type: 'priredba', k: d.ev });
       if (d.a === 'evEnd') return send({ type: 'priredbaKraj' });
       if (d.a === 'istovar') return send({ type: 'istovar' });
+      if (d.a === 'turisti') { if (place) endPlace(); sheet = { k: 'turisti' }; return render(true); }
+      if (d.tu) return send({ type: d.tu, id: +d.id });
       if (d.a === 'otok') { if (place) endPlace(); sheet = { k: 'otok' }; return render(true); }
       if (d.brg && f[d.brg]) { const B = F.BRG[d.brg], p = f[d.brg].p; world.lookAt(p[0] + 1.5, p[1] + 1.5); sheet = { k: d.brg, o: { w: B.w, i: 0, x: p[0], y: p[1], sw: 3, sh: 3 } }; return render(true); }
       if (d.smj) return send({ type: 'smjena', k: d.smj });
@@ -1410,7 +1439,7 @@
       if (f.ar && f.ar.e && f.ar.e <= t && Date.now() - syncAt > 4000) { syncAt = Date.now(); opts.send({ type: 'farmaOpen' }); }
       if (F.upsOf(f).some(u => u.e <= t) && Date.now() - syncAt > 4000) { syncAt = Date.now(); opts.send({ type: 'farmaOpen' }); }
       if (F.upsOf(f).length && tab === 'imanje' && !visit) { const c = wrap.querySelector('.fm-mj'); if (c) c.textContent = '👷 ' + fmtLeft(Math.min(...F.upsOf(f).map(u => u.e)) - t); }
-      if ((wildDue || (f.vb && ((f.vb.q || []).some(j => j.e <= t) || Object.values(f.vb.b || {}).some(B => (B.q || []).some(e => e <= t)))) || f.ord.some(o => !o.need && o.wait <= t) || (f.sp || []).some(o => o.wait != null && o.wait <= t)) && Date.now() - syncAt > 4000) { syncAt = Date.now(); opts.send({ type: 'farmaOpen' }); }
+      if ((wildDue || (f.i3 && (!f.tu || (f.tu.g.length < F.tuMax(f) && f.tu.t <= t))) || (f.vb && ((f.vb.q || []).some(j => j.e <= t) || Object.values(f.vb.b || {}).some(B => (B.q || []).some(e => e <= t)))) || f.ord.some(o => !o.need && o.wait <= t) || (f.sp || []).some(o => o.wait != null && o.wait <= t)) && Date.now() - syncAt > 4000) { syncAt = Date.now(); opts.send({ type: 'farmaOpen' }); }
       if (tab === 'imanje' && !visit && f && !place) { const k = JSON.stringify(counts(t)) + F.weatherAt(t).k + (f.lv >= F.FISHING.lv ? F.baitOf(f, t).n : ''); if (k !== lastCnt) { lastCnt = k; renderWorldBar(); renderTabs(); } }
     }, 1000);
 

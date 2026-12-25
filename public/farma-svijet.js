@@ -55,14 +55,16 @@
     // v2.52: Brijun se vidi tek od razine 30 (do tada je karta manja i oštrija)
     const showB = () => !!farm.i3 || (!ro && farm.lv >= F.LV_OLD);
     /** krajnja pločica karte (u, v) bez mora */
-    const mapEnd = () => { const M = F.LAND.max, I = F.ISLE, B = F.BRIJUN; return [I.x + I.max, Math.max(M, I.y + I.max, showB() ? B.y + B.max : 0)]; };
+    const showN = () => !!farm.i4 || (!ro && farm.lv >= F.NOVI.lv - 1); // v2.60 Novigrad
+    const mapEnd = () => { const M = F.LAND.max, I = F.ISLE, B = F.BRIJUN, N = F.NOVI; return [I.x + I.max, Math.max(M, I.y + I.max, showB() ? B.y + B.max : 0, showN() ? N.y + N.max : 0)]; };
+    const nIsle = () => showN() ? [[F.NOVI.x, F.NOVI.y, F.NOVI.max]] : [];
     function buildGround() {
       const land = farm.land, M = F.LAND.max, I = F.ISLE, i2 = farm.i2 || 0, BR = F.BRIJUN, i3 = farm.i3 || 0, sb = showB();
-      const zl = farm.zid || 0, lk = farm.luk || 0, key = land + ':' + M + ':' + zl + ':' + i2 + ':' + lk + ':' + i3 + ':' + sb + ':' + xmas();
+      const zl = farm.zid || 0, lk = farm.luk || 0, key = land + ':' + M + ':' + zl + ':' + i2 + ':' + lk + ':' + i3 + ':' + sb + ':' + (farm.i4 || 0) + ':' + showN() + ':' + xmas();
       if (key === groundKey && ground) return;
       groundKey = key;
       // v2.33: dva otoka – glavni (0, 0, M) i Školjić (I.x, I.y, I.max)
-      const isles = [[0, 0, M], [I.x, I.y, I.max]].concat(sb ? [[BR.x, BR.y, BR.max]] : []);
+      const isles = [[0, 0, M], [I.x, I.y, I.max]].concat(sb ? [[BR.x, BR.y, BR.max]] : [], nIsle());
       const lo = -SEA, [eu, ev] = mapEnd(), hiU = eu + SEA, hiV = ev + SEA;
       // granice u svjetskim koordinatama
       const minX = (lo - hiV) * HW - HW, maxX = (hiU - lo) * HW + HW, minY = (lo + lo) * HH - HH, maxY = (hiU + hiV) * HH + HH;
@@ -229,7 +231,7 @@
     // 🌨️ snijeg (snow = 0–1, vidi F.snowAt): bijeli pokrivač po otocima, a krovovi, krošnje i polja dobiju svoj sloj
     const snowCol = a => `rgba(246,250,255,${(a * snow).toFixed(3)})`;
     function drawSnowGround() {
-      const I = F.ISLE, B = F.BRIJUN, isles = [[0, 0, F.LAND.max], [I.x, I.y, I.max]].concat(showB() ? [[B.x, B.y, B.max]] : []);
+      const I = F.ISLE, B = F.BRIJUN, isles = [[0, 0, F.LAND.max], [I.x, I.y, I.max]].concat(showB() ? [[B.x, B.y, B.max]] : [], nIsle());
       ctx.fillStyle = snowCol(0.88);
       for (const [x0, y0, n] of isles) {
         ctx.beginPath();
@@ -1076,6 +1078,71 @@
         for (let i = 0; i < m; i++) { const k = kinds[Math.floor(i * kinds.length / m)], T = F.TROOPS[k]; if (T && !T.sea) walker(100 + i, t, P, 12 + (i % 3) * 3, T.e, T.sp >= 4 ? 20 : 15, null, k); }
       }
     }
+    // 🏙️ v2.60: grad na Novigradu
+    let grN = null; // F.grNet: što je spojeno s vijećnicom
+    const netOf = () => grN || (grN = F.grNet(farm));
+    function drawRoad(o) {
+      const [cx, cy] = iso(o.x + 0.5, o.y + 0.5), N = netOf(), on = N.r.has(o.x + ',' + o.y), is = (x, y) => farm.gr.r.some(q => q[0] === x && q[1] === y);
+      diamond(cx, cy, 1.02, '#b9b2a3'); diamond(cx, cy, 0.84, on ? '#6d6f74' : '#a08a86');
+      ctx.fillStyle = on ? '#6d6f74' : '#a08a86'; ctx.strokeStyle = 'rgba(255,255,255,.75)'; ctx.lineWidth = 1.4;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (is(o.x + dx, o.y + dy)) { // spoj sa susjednom cestom i isprekidana crta
+        const p = [[0.42, -0.42], [0.51, -0.42], [0.51, 0.42], [0.42, 0.42]].map(([a, b]) => dx ? [a * dx, b] : [b, a * dy]);
+        ctx.beginPath(); p.forEach(([a, b], i) => { const [x, y] = iso(o.x + 0.5 + a, o.y + 0.5 + b); if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); }); ctx.fill();
+        const [x1, y1] = iso(o.x + 0.5 + dx * 0.16, o.y + 0.5 + dy * 0.16), [x2, y2] = iso(o.x + 0.5 + dx * 0.36, o.y + 0.5 + dy * 0.36);
+        ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+      }
+      if (snow) diamond(cx, cy, 0.84, snowCol(0.25));
+    }
+    const GR_LOOK = { // zidovi, krov, visina, visina krova
+      vijecnica: [['#f6ecd6', '#dccfb2'], ['#b5523a', '#91402c'], 44, 20], vodotoranj: [['#c9d3da', '#a9b5be'], ['#4a86ad', '#376b8d'], 46, 14],
+      pekarnica: [['#f7ddb0', '#dfc08c'], ['#d9803a', '#b56526'], 24, 13], skola: [['#f3d9c9', '#d9b9a6'], ['#8c3f34', '#6e2f27'], 30, 14],
+      trznica: [['#e4efd6', '#c7d6b4'], ['#5c9a4a', '#477a38'], 22, 14], butik: [['#f5dcea', '#d9bacb'], ['#a14b86', '#7f3869'], 28, 10],
+      ambulanta: [['#ffffff', '#dfe6ea'], ['#d2574f', '#ae423b'], 32, 6], kazaliste: [['#efe3f6', '#d0c0dc'], ['#6a4a9a', '#51377a'], 38, 24],
+    };
+    const GR_KUCA = [null, [['#f3e6cd', '#d8c8a8'], ['#c8604a', '#a64a37'], 16, 14], [['#f1dcc0', '#d5bd9c'], ['#b9593f', '#97452f'], 26, 14], [['#e9d3d0', '#cbb2ae'], ['#7a5a52', '#5f443d'], 38, 12], [['#dbe3ea', '#b9c4ce'], ['#56707f', '#425763'], 56, 5], [['#f8efd9', '#dccfae'], ['#3f7f8d', '#2f626d'], 68, 16]];
+    function drawGrad(o, t) {
+      const b = farm.gr.b[o.i], B = F.GRAD[o.k], now = nowFn(), linked = netOf().b.has(o.i); if (!b) return;
+      let top;
+      if (o.k === 'park') {
+        const [cx, cy] = iso(o.x + 1, o.y + 1); diamond(cx, cy, 1.9, '#86b45a', '#c9bfa6');
+        ctx.fillStyle = '#5fa8c9'; ctx.beginPath(); ctx.ellipse(cx, cy, 15, 7, 0, 0, Math.PI * 2); ctx.fill();
+        for (const [e, x, y, s] of [['🌳', -34, 0, 34], ['🌳', 6, -16, 30], ['🌲', 20, 4, 30], ['🌷', -8, 18, 14], ['🪑', -16, 12, 13]]) ctx.drawImage(emo(e), cx + x, cy + y - s + 6, s, s);
+        top = cy - 38;
+      } else {
+        const L = o.k === 'kuca' ? GR_KUCA[b.l] : GR_LOOK[o.k], up = GR_LOOK[o.k] && b.s ? (b.l - 1) * 7 : 0, g = box(o.x + 0.1, o.y + 0.1, 1.8, 1.8, L[0], L[1], L[2] + up, L[3]), hgt = L[2] + up;
+        // prozori na oba zida, kat po kat; navečer i zimi neki svijetle
+        const rows = Math.max(1, Math.floor((hgt - 6) / 12));
+        for (let r = 0; r < rows; r++) for (let i = 0; i < 3; i++) for (const sd of [0, 1]) {
+          if (!r && i === 1 && sd) continue; // tu su vrata
+          const A = sd ? g.Bp : g.Lp, Z = sd ? g.Rp : g.Bp, q = (i + 0.7) / 3.4, x = A[0] + (Z[0] - A[0]) * q, y = A[1] + (Z[1] - A[1]) * q - 7 - r * 12, k = sd ? -0.5 : 0.5;
+          ctx.fillStyle = hash(o.x * 5 + i + sd * 3, o.y * 7 + r) < 0.35 ? '#ffd97a' : '#4d7594'; ctx.beginPath(); ctx.moveTo(x - 3, y - 3 * k); ctx.lineTo(x + 3, y + 3 * k); ctx.lineTo(x + 3, y + 3 * k - 7); ctx.lineTo(x - 3, y - 3 * k - 7); ctx.fill();
+        }
+        const dx = (g.Bp[0] + g.Rp[0]) / 2, dy = (g.Bp[1] + g.Rp[1]) / 2;
+        ctx.fillStyle = '#5b3d22'; ctx.beginPath(); ctx.moveTo(dx - 4, dy + 2); ctx.lineTo(dx + 4, dy - 2); ctx.lineTo(dx + 4, dy - 14); ctx.lineTo(dx - 4, dy - 10); ctx.fill();
+        if (o.k !== 'kuca') { ctx.fillStyle = 'rgba(255,250,235,.95)'; ctx.beginPath(); ctx.arc(g.cx, g.apex[1] + 4, 11, 0, Math.PI * 2); ctx.fill(); ctx.drawImage(emo(B.e), g.cx - 8, g.apex[1] - 4, 16, 16); }
+        if (b.s) for (let i = 0; i < 4; i++) { ctx.fillStyle = i % 2 ? '#fff' : L[1][0]; const q = i / 4, x1 = g.Lp[0] + (g.Bp[0] - g.Lp[0]) * q, y1 = g.Lp[1] + (g.Bp[1] - g.Lp[1]) * q - 17, x2 = g.Lp[0] + (g.Bp[0] - g.Lp[0]) * (q + 0.25), y2 = g.Lp[1] + (g.Bp[1] - g.Lp[1]) * (q + 0.25) - 17; ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.lineTo(x2 - 5, y2 + 6); ctx.lineTo(x1 - 5, y1 + 6); ctx.fill(); } // tenda
+        top = g.apex[1] - 6;
+      }
+      if (ro) return;
+      const [cx] = iso(o.x + 1, o.y + 1);
+      if (b.e && b.e > now) { const U = o.k === 'kuca' ? F.GRKUCA[b.l + 1] : F.GRSHOP[b.l + 1]; bar(cx, top - 2, 1 - (b.e - now) / (U.m * F.MIN), '#ffd65a'); bubble(cx, top - 4, '👷', t); }
+      else if (!linked) bubble(cx, top, '🚧', t);
+      else if (b.s && !F.grStock(b)) bubble(cx, top, '📦', t);
+      else if (o.k === 'vijecnica' && F.grCash(farm) >= 100) bubble(cx, top, '🪙', t);
+    }
+    /** građani šeću po spojenim cestama */
+    function drawCitizens(t) {
+      if (!farm.gr || !farm.gr.n) return;
+      const rs = [...netOf().r].map(k => k.split(',').map(Number)); if (!rs.length) return;
+      const set = netOf().r, m = Math.min(16, Math.ceil(farm.gr.n / 8));
+      for (let i = 0; i < m; i++) {
+        const per = 9 + i % 4 * 2, P = (j, s) => { // korak na susjednu cestu, pa natrag: nitko ne hoda kroz zgrade
+          const a = rs[Math.floor(hash(j * 31 + 7, Math.floor(s / 2) * 13) * rs.length) % rs.length]; if (s % 2 === 0) return [a[0] + 0.5, a[1] + 0.5];
+          let [x, y] = a; const d = [[1, 0], [0, 1], [-1, 0], [0, -1]][(j + s) % 4]; while (set.has((x + d[0]) + ',' + (y + d[1]))) { x += d[0]; y += d[1]; } return [x + 0.5, y + 0.5]; };
+        const s = Math.floor((t / 1000 + (200 + i) * 7.3) / per); if (s % 2 === 0) walker(200 + i, t, P, per, PEOPLE[i % PEOPLE.length], 14);
+        else { const [x, y] = P(200 + i, s), [sx, sy] = iso(x, y); ctx.drawImage(emo(PEOPLE[i % PEOPLE.length]), sx - 7, sy - 14, 14, 14); }
+      }
+    }
     // 🧳 v2.59: turisti šeću Brijunom (samo po slobodnim pločicama), a na obilasku stoje ispred onoga što gledaju
     let tuFree = null, tuSpots = [];
     function tuPos(g, t) {
@@ -1457,16 +1524,18 @@
       };
       if (!ro && farm.land < M) sign(farm.land + 1, farm.land / 2);
       if (showB()) { const B = F.BRIJUN, n = farm.i3 || 0; if (!ro && n < B.max) sign(B.x + n + 1, B.y + Math.max(n, B.max) / 2); } // 🏝️ Brijun
+      if (showN()) { const B = F.NOVI, n = farm.i4 || 0; if (!ro && n < B.max) sign(B.x + n + 1, B.y + Math.max(n, B.max) / 2); } // 🏙️ Novigrad
       { const I = F.ISLE, n = farm.i2 || 0; if (!ro && n < I.max) sign(I.x + n + 1, I.y + Math.max(n, I.max) / 2); } // 🏝️ Školjić
       const objs = F.objects(farm).sort((a, b) => (a.x + a.sw + a.y + a.sh) - (b.x + b.sw + b.y + b.sh) || a.x - b.x);
       // istaknuta pločica ispod miša
       if (hover && !mode && F.inLand(farm, hover.x, hover.y)) { const [cx, cy] = iso(hover.x + 0.5, hover.y + 0.5); diamond(cx, cy, 1, 'rgba(255,255,255,.12)', 'rgba(255,255,255,.5)'); }
       // plosnato prvo (polja, staze), pa ono što strši
-      const flat = o => o.w === 'p' || (o.w === 'd' && (o.k === 'staza' || o.k === 'cvijece'));
+      const flat = o => o.w === 'p' || o.w === 'c' || (o.w === 'd' && (o.k === 'staza' || o.k === 'cvijece'));
       for (const o of objs) if (flat(o)) drawObj(o, t, true);
       if (bat) drawRed(t); // crvena zona na tlu, ispod zgrada
       for (const o of objs) if (!flat(o)) drawObj(o, t, false);
       drawWalkers(t);
+      drawCitizens(t);
       drawTuristi(t);
       if (farm.pos.d.length <= 120) dirty = true; // jako puno ukrasa: u mirovanju crtaj 30 puta u sekundi (pomicanje karte i dalje bez ograničenja)
       drawWild(t);
@@ -1572,6 +1641,8 @@
       else if (o.w === 'v') drawTvr(o, t);
       else if (o.w === 'r') drawArena(o, t);
       else if (o.w === 'u') drawPort(o, t);
+      else if (o.w === 'c') drawRoad(o);
+      else if (o.w === 'g') drawGrad(o, t);
       else if (o.w === 'n') drawSafari(o, t);
       else if (o.w === 'q') drawKam(o, t);
       else if (o.w === 'j') drawIsk(o, t);
@@ -1601,10 +1672,10 @@
       if (!bat && !mode) for (let i = tuSpots.length - 1; i >= 0; i--) { const q = tuSpots[i]; if (Math.abs(wx - q.x) < q.w && wy > q.y - q.top && wy < q.y + 8) return q.lost ? { lost: q.lost } : { tur: q.tur }; }
       const objs = F.objects(farm).sort((a, b) => (b.x + b.sw + b.y + b.sh) - (a.x + a.sw + a.y + a.sh) || b.x - a.x);
       // v2.25.7: najprije ono što je točno na pločici pod prstom (inače obris prednje životinje prekrije onu iza nje)
-      { const [x, y] = toTile(wx, wy), o = objs.find(q => q.w !== 'p' && !(q.w === 'd' && q.k === 'staza') && x >= q.x && x < q.x + q.sw && y >= q.y && y < q.y + q.sh); if (o) return { o, x, y }; }
+      { const [x, y] = toTile(wx, wy), o = objs.find(q => q.w !== 'p' && q.w !== 'c' && !(q.w === 'd' && q.k === 'staza') && x >= q.x && x < q.x + q.sw && y >= q.y && y < q.y + q.sh); if (o) return { o, x, y }; }
       // visoki komadi (stabla, zgrade, kuća, životinje) – i po svom obrisu, ne samo po pločici
       for (const o of objs) {
-        if (o.w === 'p' || (o.w === 'd' && o.k === 'staza')) continue;
+        if (o.w === 'p' || o.w === 'c' || (o.w === 'd' && o.k === 'staza')) continue;
         const [cx, cy] = iso(o.x + o.sw / 2, o.y + o.sh / 2);
         const hw = HW * o.sw * 0.8, top = o.sw > 1 ? 80 : o.w === 'd' && o.k !== 'cempres' && o.k !== 'palma' && o.k !== 'bunar' && !(F.DECOS[o.k] || {}).st ? 20 : 50;
         if (wx > cx - hw && wx < cx + hw && wy > cy - top && wy < cy + HH * o.sh * 0.7) return { o };
@@ -1612,7 +1683,7 @@
       const [x, y] = toTile(wx, wy);
       const o = objs.find(q => x >= q.x && x < q.x + q.sw && y >= q.y && y < q.y + q.sh);
       if (o) return { o, x, y };
-      return { x, y, land: F.inLand(farm, x, y), map: (x >= 0 && y >= 0 && x < F.LAND.max && y < F.LAND.max) || F.onIsle(x, y) || (showB() && F.onBrijun(x, y)), isle: F.onIsle(x, y), brijun: F.onBrijun(x, y) };
+      return { x, y, land: F.inLand(farm, x, y), map: (x >= 0 && y >= 0 && x < F.LAND.max && y < F.LAND.max) || F.onIsle(x, y) || (showB() && F.onBrijun(x, y)) || (showN() && F.onNovi(x, y)), novi: F.onNovi(x, y), isle: F.onIsle(x, y), brijun: F.onBrijun(x, y) };
     }
 
     // ---------- miš i prsti: povlačenje, zumiranje, dodir ----------
@@ -1691,7 +1762,7 @@
         const first = !farm;
         if (bat && f !== farm) bat = null; // novo imanje: bitka je gotova
         if (r && r.battle === false) bat = null;
-        farm = f; nowFn = now; ro = r || null; dirty = true; tuFree = null; tuSpots = [];
+        farm = f; nowFn = now; ro = r || null; dirty = true; tuFree = null; tuSpots = []; grN = farm.gr ? F.grNet(farm) : null;
         if (first || (r && r.recenter)) center();
       },
       setMode(m) { mode = m; dirty = true; },

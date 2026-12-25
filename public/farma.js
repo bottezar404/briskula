@@ -292,7 +292,7 @@
   };
   const selOf = f => f.sel || { n: 0, t: 0, b: 0, s: 0, x: 'srednji', z: null, zt: 0 };
   const law = (f, k) => !!(f.sel && f.sel.z === k);
-  const housing = f => SELO.base + (arHas(f, 3) ? 30 : 0) + f.pos.d.reduce((a, d) => a + ((DECOS[d[0]] || {}).st || 0), 0);
+  const housing = f => SELO.base + (arHas(f, 3) ? 30 : 0) + f.pos.d.reduce((a, d) => a + (onNovi(d[1], d[2]) ? 0 : (DECOS[d[0]] || {}).st || 0), 0); // kuće preseljene u Novigrad broje se u gradu
   /** napredak imanja: što je više toga izgrađeno i nadograđeno, to više ljudi želi doći */
   function prosperity(f) {
     const beauty = Math.min(60, f.pos.d.filter(d => DECOS[d[0]] && !DECOS[d[0]].st && !DECOS[d[0]].g).length);
@@ -423,6 +423,11 @@
   const brijunCost = n => !n ? BRIJUN.c : [90000, 130000, 180000][(n - BRIJUN.start) / BRIJUN.step];
   const brijunLv = n => !n ? BRIJUN.lv : BRIJUN.lv + 2 * ((n - BRIJUN.start) / BRIJUN.step + 1); // 33, 35, 37
   const ARENA_AT = [BRIJUN.x + 4, BRIJUN.y + 1], PORT_AT = [BRIJUN.x, BRIJUN.y + 6]; // Arena 4 × 4 i luka 2 × 2 imaju stalno mjesto
+  // v2.60 (prijedlog #53): četvrti otok, Novigrad, jugoistočno. Na njemu se gradi grad (vidi GRAD). f.i4 = stranica kupljene zemlje
+  const NOVI = { x: LAND.max + 4, y: LAND.max + 4, max: 16, start: 10, step: 2, lv: 25, c: 25000 };
+  const noviCost = n => !n ? NOVI.c : [35000, 55000, 80000][(n - NOVI.start) / NOVI.step];
+  const noviLv = n => !n ? NOVI.lv : [27, 29, 32][(n - NOVI.start) / NOVI.step];
+  const onNovi = (x, y, w, h) => x >= NOVI.x && y >= NOVI.y && x + (w || 1) <= NOVI.x + NOVI.max && y + (h || 1) <= NOVI.y + NOVI.max;
   const onBrijun = (x, y) => x >= BRIJUN.x && y >= BRIJUN.y && x < BRIJUN.x + BRIJUN.max && y < BRIJUN.y + BRIJUN.max;
   // ---------- 🏛️ Arena (v2.52): 10 faza obnove, po jedna za svaku razinu 31–40 ----------
   // Za fazu se skupljaju novčići (c) i roba (need), može i dio po dio; kad je sve tu, gradi se h sati. b = trajni bonus.
@@ -587,6 +592,87 @@
   const muzRate = f => muzShow(f).reduce((a, k) => a + ART[k].a, 0);
   const muzCash = (f, now) => f.muz ? Math.min(muzRate(f) * MUZ_H, f.muz.c + muzRate(f) * Math.max(0, now - f.muz.t) / H) : 0;
   function muzTick(f, now) { if (f.muz && now > f.muz.t) { f.muz.c = Math.max(f.muz.c, muzCash(f, now)); f.muz.t = now; } }
+  // ---------- 🏙️ v2.60 (prijedlog #53): grad na otoku Novigradu ----------
+  // Zgrade (2 × 2) rade samo ako dodiruju cestu koja vodi do vijećnice. Građani se doseljavaju u kuće i plaćaju porez,
+  // trgovine građanima prodaju robu s farme, a javne zgrade služe kućama do GR.r polja daleko i traže se za veće kuće.
+  // Stanje: f.gr = { t, n (građana), z (stupanj), c (porez u blagajni), q (zadnji id), r: [[x, y]] ceste,
+  //   b: { id: { k, p: [x, y], l, e (kraj nadogradnje ili 0), s: { stvar: n } i c (blagajna) i a (dio sljedeće prodaje) za trgovine } } }
+  const GR = { r: 5, road: 60, tax: 1.5, bank: 12, shopTax: 0.1, mul: 1.3, roads: 120 };
+  const GRSTUP = [ // stupnjevi po broju građana; k = koliko kuća, j = koliko javnih zgrada iste vrste, s = koliko trgovina iste vrste
+    { n: 'Naselje', e: '🏕️', p: 0, k: 4, j: 1, s: 1 }, { n: 'Mjesto', e: '🏘️', p: 20, k: 8, j: 2, s: 1, c: 5000 },
+    { n: 'Gradić', e: '🏫', p: 60, k: 12, j: 2, s: 1, c: 12000 }, { n: 'Grad', e: '🏙️', p: 150, k: 16, j: 3, s: 2, c: 25000 },
+    { n: 'Velegrad', e: '🌆', p: 320, k: 20, j: 4, s: 2, c: 50000 },
+  ];
+  const GRAD = { // v: h vijećnica, k kuća, j javna, s trgovina; z = od kojeg stupnja
+    vijecnica: { n: 'Gradska vijećnica', e: '🏛️', v: 'h', z: 0, c: 0 },
+    kuca: { n: 'Gradska kuća', e: '🏠', v: 'k', z: 0, c: 1500 },
+    vodotoranj: { n: 'Vodotoranj', e: '🚰', v: 'j', z: 0, c: 3000 },
+    pekarnica: { n: 'Pekarnica i slastičarnica', e: '🥐', v: 's', z: 0, c: 4000, b: ['pekara', 'slasticarna', 'cokoladarnica'] },
+    skola: { n: 'Škola', e: '🏫', v: 'j', z: 1, c: 8000 },
+    trznica: { n: 'Gradska tržnica', e: '🧺', v: 's', z: 1, c: 7000, b: ['sirana', 'konoba', 'uljara', 'kuzina', 'pecara'] },
+    park: { n: 'Park', e: '🌳', v: 'j', z: 2, c: 12000 },
+    butik: { n: 'Butik', e: '🛍️', v: 's', z: 2, c: 12000, b: ['tkalja', 'sapunara', 'parfumerija', 'krojacnica'] },
+    ambulanta: { n: 'Ambulanta', e: '🏥', v: 'j', z: 3, c: 25000 },
+    kazaliste: { n: 'Kazalište', e: '🎭', v: 'j', z: 3, c: 40000 },
+  };
+  const GRKUCA = [null, // po razini kuće: cap = građana, m = minute gradnje, need = roba s farme, u = javne zgrade u blizini, z = stupanj grada
+    { n: 'Prizemnica', cap: 6 },
+    { n: 'Katnica', cap: 10, c: 3000, m: 5, need: { kruh: 6, sir: 4 }, u: ['vodotoranj'], z: 0 },
+    { n: 'Dvokatnica', cap: 16, c: 7000, m: 20, need: { vino: 6, dzemper: 3, ulje: 4 }, u: ['vodotoranj', 'skola'], z: 1 },
+    { n: 'Stambena zgrada', cap: 24, c: 15000, m: 60, need: { torta: 6, jastuk: 4, manestra: 4 }, u: ['vodotoranj', 'skola', 'park'], z: 2 },
+    { n: 'Palača', cap: 36, c: 30000, m: 180, need: { sapun: 5, ajvar: 6, strudla: 8 }, u: ['vodotoranj', 'skola', 'park', 'ambulanta', 'kazaliste'], z: 3 },
+  ];
+  const GRSHOP = [null, { hold: 30 }, { hold: 60, c: 9000, m: 20, z: 1 }, { hold: 100, c: 20000, m: 60, z: 2 }]; // trgovine: veća polica i brža prodaja
+  const grItems = k => Object.keys(RECIPES).filter(r => GRAD[k].b.includes(RECIPES[r].b));
+  const grCount = (f, k) => Object.values(f.gr.b).filter(b => b.k === k).length;
+  const grMax = (f, k) => { const S = GRSTUP[f.gr.z], v = GRAD[k].v; return v === 'h' ? 1 : S[v]; };
+  /** što je cestom spojeno s vijećnicom: { r: Set cesta 'x,y', b: Set id-jeva, d: mjesta u preseljenim kućama } */
+  function grNet(f) {
+    const G = f.gr, roads = new Set(G.r.map(q => q[0] + ',' + q[1])), r = new Set(), b = new Set(), st = [];
+    const rim = (x, y, n) => { const o = []; for (let i = 0; i < n; i++) o.push([x + i, y - 1], [x + i, y + n], [x - 1, y + i], [x + n, y + i]); return o; };
+    const push = ([x, y]) => { const k = x + ',' + y; if (roads.has(k) && !r.has(k)) { r.add(k); st.push([x, y]); } };
+    for (const id in G.b) if (G.b[id].k === 'vijecnica') { b.add(id); rim(G.b[id].p[0], G.b[id].p[1], 2).forEach(push); }
+    while (st.length) { const [x, y] = st.pop(); rim(x, y, 1).forEach(push); }
+    const on = (x, y, n) => rim(x, y, n).some(q => r.has(q[0] + ',' + q[1]));
+    for (const id in G.b) if (on(G.b[id].p[0], G.b[id].p[1], 2)) b.add(id);
+    let d = 0; for (const q of f.pos.d) { const D = DECOS[q[0]]; if (D && D.st && onNovi(q[1], q[2]) && on(q[1], q[2], 1)) d += D.st; }
+    return { r, b, d };
+  }
+  const grCap = (f, N) => N.d + Object.keys(f.gr.b).reduce((a, id) => a + (f.gr.b[id].k === 'kuca' && N.b.has(id) ? GRKUCA[f.gr.b[id].l].cap : 0), 0);
+  /** ima li kuća b javnu zgradu k spojenu i dovoljno blizu */
+  const grNear = (f, b, k, N) => Object.keys(f.gr.b).some(id => { const q = f.gr.b[id]; return q.k === k && N.b.has(id) && Math.max(Math.abs(q.p[0] - b.p[0]), Math.abs(q.p[1] - b.p[1])) <= GR.r; });
+  const grStock = b => Object.values(b.s || {}).reduce((a, n) => a + n, 0);
+  /** trgovina proda ovoliko komada na sat */
+  const grRate = (f, b) => b.l * (0.5 + f.gr.n / 60);
+  /** porez na sat; svaka vrsta trgovine koja ima robe podiže ga za 10 % */
+  const grTax = (f, N) => { const ks = new Set(); for (const id in f.gr.b) { const b = f.gr.b[id]; if (b.s && N.b.has(id) && grStock(b)) ks.add(b.k); } return f.gr.n * GR.tax * (1 + GR.shopTax * ks.size); };
+  /** što traži sljedeća razina kuće ili trgovine: { l, c, m, need, miss: [javne zgrade], lock } ili null na najvišoj */
+  function grUpInfo(f, b, N) {
+    const v = GRAD[b.k].v, U = v === 'k' ? GRKUCA[b.l + 1] : v === 's' ? GRSHOP[b.l + 1] : null;
+    if (!U) return null;
+    return { l: b.l + 1, c: U.c, m: U.m, need: U.need || {}, miss: (U.u || []).filter(k => !grNear(f, b, k, N)), lock: f.gr.z < U.z ? GRSTUP[U.z].n : null };
+  }
+  const grCash = f => f.gr ? Math.floor(f.gr.c) + Object.values(f.gr.b).reduce((a, b) => a + Math.floor(b.c || 0), 0) : 0;
+  function grTick(f, now) {
+    const G = f.gr; if (!G) return;
+    if (now - G.t > 7 * 24 * H) G.t = now - 7 * 24 * H;
+    if (now <= G.t) return;
+    const N = grNet(f), bs = Object.keys(G.b).map(id => [id, G.b[id]]);
+    while (G.t < now) {
+      let to = Math.min(now, G.t + H); for (const [, b] of bs) if (b.e && b.e > G.t && b.e < to) to = b.e;
+      const h = (to - G.t) / H, cap = grCap(f, N);
+      G.c = Math.min(Math.max(G.c, grTax(f, N) * GR.bank), G.c + grTax(f, N) * h);
+      for (const [id, b] of bs) if (b.s && N.b.has(id)) {
+        b.a = (b.a || 0) + grRate(f, b) * h;
+        while (b.a >= 1) { const it = Object.keys(b.s)[0]; if (!it) { b.a = 0; break; } b.a--; b.c += ITEMS[it].p * GR.mul; if (!--b.s[it]) delete b.s[it]; }
+      }
+      const v = Math.max(4, cap * 0.15) * h; G.n = G.n < cap ? Math.min(cap, G.n + v) : Math.max(cap, G.n - v);
+      for (const [, b] of bs) if (b.e && b.e <= to) { b.l++; b.e = 0; }
+      G.t = to;
+    }
+    // novi stupanj ostaje i ako se poslije netko odseli; nagrada čeka u gradskoj blagajni
+    while (G.z < GRSTUP.length - 1 && G.n >= GRSTUP[G.z + 1].p) { G.z++; G.c += GRSTUP[G.z].c; }
+  }
   // ---------- 🧳 v2.59 (prijedlog #53): turisti na Brijunu ----------
   // Turisti stižu u luku i nešto žele; ne odlaze sami, pa igrač koji nije bio tu ništa ne gubi. Svaki ispunjen posjet donosi
   // bodove za zvjezdice otoka: više zvjezdica = više mjesta, bolja zarada i bogatiji gosti.
@@ -654,7 +740,7 @@
   const tuReady = (f, now) => f.tu ? f.tu.g.filter(g => g.e && now >= g.e).length : 0;
   const onBrijunRect = (x, y, w, h) => onBrijun(x, y) && onBrijun(x + w - 1, y + h - 1);
   /** kupljena zemlja: [[x, y, stranica]] (glavni otok pa Školjić pa Brijun) */
-  const lands = f => [[0, 0, f.land]].concat(f.i2 ? [[ISLE.x, ISLE.y, f.i2]] : [], f.i3 ? [[BRIJUN.x, BRIJUN.y, f.i3]] : []);
+  const lands = f => [[0, 0, f.land]].concat(f.i2 ? [[ISLE.x, ISLE.y, f.i2]] : [], f.i3 ? [[BRIJUN.x, BRIJUN.y, f.i3]] : [], f.i4 ? [[NOVI.x, NOVI.y, f.i4]] : []);
   const inLand = (f, x, y) => lands(f).some(([lx, ly, n]) => x >= lx && y >= ly && x < lx + n && y < ly + n);
   const onIsle = (x, y) => x >= ISLE.x && y >= ISLE.y && x < ISLE.x + ISLE.max && y < ISLE.y + ISLE.max;
   // v2.33 (prijedlog #43): svakih 5 razina 5 polja više, i ta su besplatna (i unatrag za već prijeđene razine)
@@ -1528,7 +1614,7 @@
   }
 
   // ---------- karta ----------
-  const SIZE = { p: [1, 1], t: [1, 1], a: [1, 1], d: [1, 1], b: [2, 2], h: [2, 2], s: [2, 2], v: [2, 2], o: [1, 1], k: [2, 2], n: [3, 3], q: [3, 3], j: [3, 3], m: [3, 3] };
+  const SIZE = { p: [1, 1], t: [1, 1], a: [1, 1], d: [1, 1], b: [2, 2], h: [2, 2], s: [2, 2], v: [2, 2], o: [1, 1], k: [2, 2], n: [3, 3], q: [3, 3], j: [3, 3], m: [3, 3], g: [2, 2] };
   // svi zauzeti komadi: [{ w (vrsta), i, x, y, sw, sh }]
   function objects(f) {
     const P = f.pos, out = [];
@@ -1543,6 +1629,7 @@
     if (f.i3) { out.push({ w: 'r', i: 0, x: ARENA_AT[0], y: ARENA_AT[1], sw: 4, sh: 4 }); out.push({ w: 'u', i: 0, x: PORT_AT[0], y: PORT_AT[1], sw: 2, sh: 2 }); } // v2.52 Arena i luka na Brijunu
     if (f.sf) for (const k in f.sf.z) out.push({ w: 'n', i: k, x: f.sf.z[k].p[0], y: f.sf.z[k].p[1], sw: 3, sh: 3 }); // v2.53 safari
     for (const k in BRG) if (f[k]) out.push({ w: BRG[k].w, i: 0, x: f[k].p[0], y: f[k].p[1], sw: 3, sh: 3 }); // v2.54 kamenolom, iskopine, muzej
+    if (f.gr) { f.gr.r.forEach((q, i) => out.push({ w: 'c', i, x: q[0], y: q[1], sw: 1, sh: 1 })); for (const k in f.gr.b) out.push({ w: 'g', i: k, k: f.gr.b[k].k, x: f.gr.b[k].p[0], y: f.gr.b[k].p[1], sw: 2, sh: 2 }); } // v2.60 grad
     return out;
   }
   // je li pravokutnik slobodan (ign = komad koji se premješta)
@@ -1629,7 +1716,7 @@
     specialTick(f, now, rnd);
     hailTick(f, now, rnd);
     upTick(f, now);
-    arTick(f, now); sfTick(f, now, rnd); muzTick(f, now); tuTick(f, now, rnd);
+    arTick(f, now); sfTick(f, now, rnd); muzTick(f, now); tuTick(f, now, rnd); grTick(f, now);
     selTick(f, now);
     vbTick(f, now);
   }
@@ -1754,14 +1841,16 @@
       case 'move': {
         const w = a.what, sz = SIZE[w];
         if (!sz) return { err: 'Krivo.' };
-        const i = w === 'b' || w === 'k' || w === 'n' ? String(a.i) : Math.floor(+a.i);
-        if ((w === 'b' && !own(f.pos.b, i)) || (w === 'k' && !(f.vb && own(f.vb.b, i))) || (w === 'n' && !(f.sf && own(f.sf.z, i)))) return { err: 'Toga više nema.' };
-        const G = brgOf(w), cur = G ? f[G] && f[G].p : w === 'n' ? f.sf.z[i].p : w === 'h' ? f.pos.h : w === 's' ? f.pos.s : w === 'b' ? f.pos.b[i] : w === 'd' ? f.pos.d[i] : w === 'v' ? f.vb && f.vb.p : w === 'o' ? f.vb && f.vb.o && f.vb.o[i] : w === 'k' ? f.vb && f.vb.b && f.vb.b[a.i] && f.vb.b[a.i].p : f.pos[w][i];
+        const i = w === 'b' || w === 'k' || w === 'n' || w === 'g' ? String(a.i) : Math.floor(+a.i);
+        if ((w === 'b' && !own(f.pos.b, i)) || (w === 'k' && !(f.vb && own(f.vb.b, i))) || (w === 'n' && !(f.sf && own(f.sf.z, i))) || (w === 'g' && !(f.gr && own(f.gr.b, i)))) return { err: 'Toga više nema.' };
+        const G = brgOf(w), cur = G ? f[G] && f[G].p : w === 'g' ? f.gr.b[i].p : w === 'n' ? f.sf.z[i].p : w === 'h' ? f.pos.h : w === 's' ? f.pos.s : w === 'b' ? f.pos.b[i] : w === 'd' ? f.pos.d[i] : w === 'v' ? f.vb && f.vb.p : w === 'o' ? f.vb && f.vb.o && f.vb.o[i] : w === 'k' ? f.vb && f.vb.b && f.vb.b[a.i] && f.vb.b[a.i].p : f.pos[w][i];
         if (!cur) return { err: 'Toga više nema.' };
         if (!fits(f, a.x, a.y, sz[0], sz[1], { w, i: G || w === 'h' || w === 's' || w === 'v' ? 0 : i })) return { err: 'Tu nema mjesta.' };
         if ((w === 'v' || w === 'o' || w === 'k') && !onIsleRect(a.x, a.y, sz[0], sz[1])) return { err: 'Vojne zgrade stoje samo na Školjiću.' };
         if ((G || w === 'n') && !onBrijunRect(a.x, a.y, 3, 3)) return { err: 'To može stajati samo na Brijunu.' };
+        if (w === 'g' && !onNovi(a.x, a.y, 2, 2)) return { err: 'Gradske zgrade stoje samo u Novigradu.' };
         if (G) f[G].p = [a.x, a.y];
+        else if (w === 'g') f.gr.b[i].p = [a.x, a.y];
         else if (w === 'n') f.sf.z[i].p = [a.x, a.y];
         else if (w === 'h') f.pos.h = [a.x, a.y];
         else if (w === 'v') f.vb.p = [a.x, a.y];
@@ -1919,6 +2008,66 @@
         const nw = sfNew(f, k, v), c = sold < 0 ? 0 : sfSell(k, sold);
         f.c += c; Z.b = null; xp += SAFARI[k].a * 2;
         return done(`${SAFARI[k].e} ${a.keep ? 'Mladunče ostaje u parku' : 'Mladunče je prodano'} (${BOJE[v].n} boja)${c ? `: +${c} 🪙` : '.'}${nw ? ` 📖 Novo u albumu! +${nw} 🪙` : ''}`);
+      }
+      // ---------- 🏙️ grad na Novigradu (v2.60) ----------
+      case 'novigrad': {
+        const n = f.i4 || 0;
+        if (n >= NOVI.max) return { err: 'Novigrad je već sav tvoj.' };
+        const need = noviLv(n), cost = noviCost(n);
+        if (L < need) return { err: n ? `Novigrad možeš proširiti na razini ${need}.` : `Novigrad se otvara na razini ${need}.` };
+        if (f.c < cost) return { err: 'Nemaš dovoljno novčića.' };
+        f.c -= cost; f.i4 = n ? n + NOVI.step : NOVI.start;
+        if (!n) { const x = NOVI.x + 4, y = NOVI.y + 4; f.gr = { t: now, n: 0, z: 0, c: 0, q: 1, r: [0, 1, 2, 3].map(i => [x - 1 + i, y + 2]), b: { 1: { k: 'vijecnica', p: [x, y], l: 1, e: 0 } } }; xp += 200; }
+        return done(n ? `🏙️ Novigrad je proširen na ${f.i4} × ${f.i4}!` : '🏙️ Novigrad je tvoj! Vijećnica već stoji: uz cestu izgradi prve kuće.');
+      }
+      case 'grCesta': {
+        if (!f.gr) return { err: 'Prvo kupi otok Novigrad.' };
+        if (f.gr.r.length >= GR.roads) return { err: 'Imaš najviše cesta.' };
+        if (!fits(f, a.x, a.y, 1, 1) || !onNovi(a.x, a.y)) return { err: 'Cesta ide na slobodno polje u Novigradu.' };
+        if (f.c < GR.road) return { err: 'Nemaš dovoljno novčića.' };
+        f.c -= GR.road; f.gr.r.push([a.x, a.y]);
+        return done();
+      }
+      case 'grGradi': {
+        const k = String(a.k), B = GRAD[k];
+        if (!f.gr) return { err: 'Prvo kupi otok Novigrad.' };
+        if (!B || B.v === 'h') return { err: 'Nepoznata zgrada.' };
+        if (f.gr.z < B.z) return { err: `${B.n}: grad prvo mora postati ${GRSTUP[B.z].n}.` };
+        if (grCount(f, k) >= grMax(f, k)) return { err: f.gr.z < GRSTUP.length - 1 ? 'Za još takvih zgrada grad mora narasti.' : 'Imaš najviše takvih zgrada.' };
+        if (f.c < B.c) return { err: 'Nemaš dovoljno novčića.' };
+        if (!fits(f, a.x, a.y, 2, 2) || !onNovi(a.x, a.y, 2, 2)) return { err: 'Treba 2 × 2 slobodna mjesta u Novigradu.' };
+        f.c -= B.c; const id = ++f.gr.q; f.gr.b[id] = Object.assign({ k, p: [a.x, a.y], l: 1, e: 0 }, B.v === 's' ? { s: {}, c: 0, a: 0 } : {}); xp += Math.round(B.c / 100);
+        return done(`${B.e} ${B.n}: izgrađeno!${grNet(f).b.has(String(id)) ? '' : ' Spoji je cestom s vijećnicom.'}`);
+      }
+      case 'grUp': {
+        const id = String(a.id), b = f.gr && own(f.gr.b, id) ? f.gr.b[id] : null;
+        if (!b) return { err: 'Te zgrade više nema.' };
+        if (b.e) return { err: 'Radovi su već u tijeku.' };
+        const N = grNet(f), U = grUpInfo(f, b, N);
+        if (!U) return { err: 'Već je na najvišoj razini.' };
+        if (U.lock) return { err: `Grad prvo mora postati ${U.lock}.` };
+        if (!N.b.has(id)) return { err: 'Prvo je spoji cestom s vijećnicom.' };
+        if (U.miss.length) return { err: 'U blizini nedostaje: ' + U.miss.map(k => GRAD[k].n).join(', ') };
+        if (f.c < U.c) return { err: 'Nemaš dovoljno novčića.' };
+        if (!has(f, U.need)) return { err: 'Nedostaje: ' + fmtNeed(U.need) };
+        f.c -= U.c; take(f, U.need); b.e = now + U.m * MIN; xp += Math.round(U.c / 100);
+        return done('👷 Radovi su krenuli!');
+      }
+      case 'grPuni': { // roba s farme na police trgovine
+        const id = String(a.id), b = f.gr && own(f.gr.b, id) ? f.gr.b[id] : null, it = String(a.it);
+        if (!b || !b.s) return { err: 'Te trgovine više nema.' };
+        if (!own(RECIPES, it) || !grItems(b.k).includes(it)) return { err: 'To se ovdje ne prodaje.' };
+        const n = Math.min(Math.floor(+a.n) || 0, f.inv[it] || 0, GRSHOP[b.l].hold - grStock(b));
+        if (!(n > 0)) return { err: grStock(b) >= GRSHOP[b.l].hold ? 'Police su pune.' : 'Nemaš te robe.' };
+        take(f, { [it]: n }); b.s[it] = (b.s[it] || 0) + n;
+        return done();
+      }
+      case 'grUzmi': {
+        const c = grCash(f);
+        if (c < 1) return { err: 'Gradska blagajna je prazna.' };
+        f.gr.c -= Math.floor(f.gr.c); for (const b of Object.values(f.gr.b)) if (b.c) b.c -= Math.floor(b.c);
+        f.c += c; xp += Math.min(100, Math.round(c / 100));
+        return done(`🏙️ Gradska blagajna: +${c} 🪙`);
       }
       // ---------- 🧳 turisti na Brijunu (v2.59) ----------
       case 'tuDaj': case 'tuNasao': case 'tuVodi': case 'tuGotov': case 'tuOtpravi': {
@@ -2281,6 +2430,15 @@
       case 'remove': {
         // makni stablo, životinju, ukras ili prazno polje (bez povrata novca)
         const w = a.what, i = Math.floor(+a.i);
+        if (w === 'c') { if (!f.gr || !f.gr.r[i]) return { err: 'Toga više nema.' }; f.gr.r.splice(i, 1); return done(); }
+        if (w === 'g') {
+          const id = String(a.i), b = f.gr && own(f.gr.b, id) ? f.gr.b[id] : null;
+          if (!b) return { err: 'Toga više nema.' };
+          if (b.k === 'vijecnica') return { err: 'Vijećnica se ne može srušiti, ali se može premjestiti.' };
+          for (const it in b.s || {}) put(f, it, b.s[it]); // roba s polica se vraća
+          const c = Math.floor(b.c || 0); f.c += c; delete f.gr.b[id];
+          return done(c ? `Iz blagajne trgovine: +${c} 🪙` : null);
+        }
         if (w === 'o') { if (!f.vb || !f.vb.o || !f.vb.o[i]) return { err: 'Toga više nema.' }; f.vb.o.splice(i, 1); return done(); }
         const arr = w === 't' ? f.trees : w === 'a' ? f.pens : w === 'p' ? f.plots : w === 'd' ? f.pos.d : null;
         if (!arr || !arr[i]) return { err: 'Toga više nema.' };
@@ -2768,6 +2926,8 @@
     if (L === UP.luk) open.push({ e: '⚓', n: 'Lučica', s: 'nadogradnja kod majstora: više mamaca za pecanje' });
     if (L === ISLE.lv) open.push({ e: '🏝️', n: 'Otok Školjić', s: 'nova zemlja preko mosta, u 🛒 Gradi → Zemlja' });
     for (let n = ISLE.start; n < ISLE.max; n += ISLE.step) if (isleLv(n) === L) open.push({ e: '🏝️', n: `Školjić ${n + ISLE.step} × ${n + ISLE.step}`, s: 'u 🛒 Gradi → Zemlja' });
+    if (L === NOVI.lv) open.push({ e: '🏙️', n: 'Otok Novigrad', s: 'gradiš vlastiti grad, u 🛒 Gradi → Zemlja' });
+    for (let n = NOVI.start; n < NOVI.max; n += NOVI.step) if (noviLv(n) === L) open.push({ e: '🏙️', n: `Novigrad ${n + NOVI.step} × ${n + NOVI.step}`, s: 'u 🛒 Gradi → Zemlja' });
     if (L === BRIJUN.lv) open.push({ e: '🏝️', n: 'Otok Brijun', s: 'Arena, luka i turisti, u 🛒 Gradi → Zemlja' });
     for (let n = BRIJUN.start; n < BRIJUN.max; n += BRIJUN.step) if (brijunLv(n) === L) open.push({ e: '🏝️', n: `Brijun ${n + BRIJUN.step} × ${n + BRIJUN.step}`, s: 'u 🛒 Gradi → Zemlja' });
     if (ARENA[L - 30]) open.push({ e: '🏛️', n: `Arena: ${ARENA[L - 30].n}`, s: ARENA[L - 30].b });
@@ -2785,15 +2945,15 @@
 
   /** dio imanja koji vidi susjed */
   function publicView(f) {
-    return { nm: f.nm || '', lv: f.lv, xp: f.xp, hl: f.hl || 0, gcd: f.gcd || {}, zid: f.zid || 0, skl: f.skl || 0, bun: f.bun || 0, luk: f.luk || 0, ups: f.ups || [], plots: f.plots, trees: f.trees, pens: f.pens, land: f.land, i2: f.i2 || 0, i3: f.i3 || 0, ar: f.ar ? { l: f.ar.l, e: f.ar.e || 0, ev: f.ar.ev ? { k: f.ar.ev.k, t: f.ar.ev.t, e: f.ar.ev.e, n: (f.ar.ev.v || []).length } : null } : null, br: f.br ? { v: f.br.v.map(b => b ? { to: b.to, t: b.t, e: b.e } : null) } : null, sel: f.sel ? { n: Math.floor(f.sel.n), z: f.sel.z } : null, pos: f.pos, kam: f.kam ? { p: f.kam.p, l: f.kam.l, j: f.kam.j ? { e: f.kam.j.e } : null } : null, isk: f.isk ? { p: f.isk.p } : null, muz: f.muz ? { p: f.muz.p, l: f.muz.l, n: artN(f) } : null, sf: f.sf ? { z: Object.fromEntries(Object.keys(f.sf.z).map(k => { const Z = f.sf.z[k]; return [k, { p: Z.p, v: Z.v, g: Z.g }]; })) } : null, vb: vbPublic(f.vb), bld: Object.fromEntries(Object.keys(f.bld).map(k => [k, { l: f.bld[k].l, q: f.bld[k].q.map(j => ({ r: j.r, e: j.e })) }])) };
+    return { nm: f.nm || '', lv: f.lv, xp: f.xp, hl: f.hl || 0, gcd: f.gcd || {}, zid: f.zid || 0, skl: f.skl || 0, bun: f.bun || 0, luk: f.luk || 0, ups: f.ups || [], plots: f.plots, trees: f.trees, pens: f.pens, land: f.land, i2: f.i2 || 0, i3: f.i3 || 0, i4: f.i4 || 0, gr: f.gr ? { n: Math.floor(f.gr.n), z: f.gr.z, r: f.gr.r, b: Object.fromEntries(Object.keys(f.gr.b).map(k => [k, { k: f.gr.b[k].k, p: f.gr.b[k].p, l: f.gr.b[k].l, e: f.gr.b[k].e }])) } : null, ar: f.ar ? { l: f.ar.l, e: f.ar.e || 0, ev: f.ar.ev ? { k: f.ar.ev.k, t: f.ar.ev.t, e: f.ar.ev.e, n: (f.ar.ev.v || []).length } : null } : null, br: f.br ? { v: f.br.v.map(b => b ? { to: b.to, t: b.t, e: b.e } : null) } : null, sel: f.sel ? { n: Math.floor(f.sel.n), z: f.sel.z } : null, pos: f.pos, kam: f.kam ? { p: f.kam.p, l: f.kam.l, j: f.kam.j ? { e: f.kam.j.e } : null } : null, isk: f.isk ? { p: f.isk.p } : null, muz: f.muz ? { p: f.muz.p, l: f.muz.l, n: artN(f) } : null, sf: f.sf ? { z: Object.fromEntries(Object.keys(f.sf.z).map(k => { const Z = f.sf.z[k]; return [k, { p: Z.p, v: Z.v, g: Z.g }]; })) } : null, vb: vbPublic(f.vb), bld: Object.fromEntries(Object.keys(f.bld).map(k => [k, { l: f.bld[k].l, q: f.bld[k].q.map(j => ({ r: j.r, e: j.e })) }])) };
   }
 
   // sigurnost: tablice u koje se gleda po ključu iz preglednika nemaju prototip, pa npr. CROPS.constructor ne postoji
   // (inače bi se "constructor" prihvatio kao usjev, cijena bi bila undefined, a novčići NaN = beskonačno)
-  for (const T of [ITEMS, CROPS, TREES, ANIMALS, BUILDINGS, RECIPES, DECOS, TAX, LAWS, RAIDS, WILD, TROOPS, DEF, VOJARNE, SIZE, SPECIAL, UPS_PLAIN, WEATHER, EVENTS, PORTS, SAFARI, BRG, SMJENE, ZB, ART, TIPOVI]) Object.setPrototypeOf(T, null);
+  for (const T of [ITEMS, CROPS, TREES, ANIMALS, BUILDINGS, RECIPES, DECOS, TAX, LAWS, RAIDS, WILD, TROOPS, DEF, VOJARNE, SIZE, SPECIAL, UPS_PLAIN, WEATHER, EVENTS, PORTS, SAFARI, BRG, SMJENE, ZB, ART, TIPOVI, GRAD]) Object.setPrototypeOf(T, null);
 
   const api = {
-    NAME, NAME_MAX, farmName, feedFor, WEATHER, weatherAt, SNOW, snowSeason, snowAt, slowEnd, slowWork, setWeather: k => { fixedW = k || null; }, GUARD_REST, guardReady, RAIN, HAIL, FROST, hailTick, GROW_RATE, FERT, fertCost, lvCoins, LEVEL_DUK_OLD, DAILY, WILD, RARITY, HUNT, wildTick, wildTier, wildCoins, FISH, FISHING, baitOf, TRADE, tradeOffer, tradeAnswer, tradeCancel, tradeClean, tradeTxt, tradeWhy, RAIDS, RAID, raid, ORDER_SLOTS, ordersOf, SPECIAL, makeSpecial, raidCheck, repairCost, HOUSE, houseOf, houseUp, capOf, ITEMS, CROPS, TREES, ANIMALS, BUILDINGS, RECIPES, DECOS, DECO_MAX, LAND, SIZE, landCost, landLv, ISLE, isleCost, isleLv, BRIJUN, brijunCost, brijunLv, onBrijun, ARENA_AT, PORT_AT, ARENA, arLv, arHas, arNext, arLuck, EVENTS, EVENT, evPay, arenaVisit, SAFARI, BOJE, SF, sfAlbum, sfRate, sfBuy, sfFood, sfSell, sfOdds, sfCash, sfReady, TUR, TIPOVI, TUR_LOST, tuStars, tuMax, tuGuides, tuWhy, tuPay, tuReady, onBrijunRect, BRG, brgOf, SMJENE, kamUp, KAM, kamY, ZB, ART, artFull, artN, artDup, ISK, iskLop, MUZ, MUZ_H, muzShow, muzRate, muzCash, PORTS, BROD, brodHold, brodMs, portAsk, brodDeal, brodReady, noSteal, xpAll, bldMax, LV_OLD, MARKET, mkCap, mkSrc, mkSat, mkFullLeft, priceMul, sellValue, SLOW, SELO, RANKS, TAX, LAWS, selOf, housing, prosperity, popWant, rankOf, happy, taxRate, selTick, supplyMax, orderBonus, BUNAR, LUKA, baitMax, lands, inLand, onIsle, PLOT5, freePlots, objects, fits, freeSpot, migrate, QMAX, LV_MAX, START, MAX, CAP_STEP, WATER, HELP_DAY, HELP_PAY, GIFT_RCV, BOX_MAX, ORDERS, LEVEL_DUK, MIN, H,
+    NAME, NAME_MAX, farmName, feedFor, WEATHER, weatherAt, SNOW, snowSeason, snowAt, slowEnd, slowWork, setWeather: k => { fixedW = k || null; }, GUARD_REST, guardReady, RAIN, HAIL, FROST, hailTick, GROW_RATE, FERT, fertCost, lvCoins, LEVEL_DUK_OLD, DAILY, WILD, RARITY, HUNT, wildTick, wildTier, wildCoins, FISH, FISHING, baitOf, TRADE, tradeOffer, tradeAnswer, tradeCancel, tradeClean, tradeTxt, tradeWhy, RAIDS, RAID, raid, ORDER_SLOTS, ordersOf, SPECIAL, makeSpecial, raidCheck, repairCost, HOUSE, houseOf, houseUp, capOf, ITEMS, CROPS, TREES, ANIMALS, BUILDINGS, RECIPES, DECOS, DECO_MAX, LAND, SIZE, landCost, landLv, ISLE, isleCost, isleLv, NOVI, noviCost, noviLv, onNovi, GR, GRSTUP, GRAD, GRKUCA, GRSHOP, grItems, grCount, grMax, grNet, grCap, grNear, grStock, grRate, grTax, grUpInfo, grCash, grTick, BRIJUN, brijunCost, brijunLv, onBrijun, ARENA_AT, PORT_AT, ARENA, arLv, arHas, arNext, arLuck, EVENTS, EVENT, evPay, arenaVisit, SAFARI, BOJE, SF, sfAlbum, sfRate, sfBuy, sfFood, sfSell, sfOdds, sfCash, sfReady, TUR, TIPOVI, TUR_LOST, tuStars, tuMax, tuGuides, tuWhy, tuPay, tuReady, onBrijunRect, BRG, brgOf, SMJENE, kamUp, KAM, kamY, ZB, ART, artFull, artN, artDup, ISK, iskLop, MUZ, MUZ_H, muzShow, muzRate, muzCash, PORTS, BROD, brodHold, brodMs, portAsk, brodDeal, brodReady, noSteal, xpAll, bldMax, LV_OLD, MARKET, mkCap, mkSrc, mkSat, mkFullLeft, priceMul, sellValue, SLOW, SELO, RANKS, TAX, LAWS, selOf, housing, prosperity, popWant, rankOf, happy, taxRate, selTick, supplyMax, orderBonus, BUNAR, LUKA, baitMax, lands, inLand, onIsle, PLOT5, freePlots, objects, fits, freeSpot, migrate, QMAX, LV_MAX, START, MAX, CAP_STEP, WATER, HELP_DAY, HELP_PAY, GIFT_RCV, BOX_MAX, ORDERS, LEVEL_DUK, MIN, H,
     xpAt, levelOf, cropMs, wiltMs, readyAt, plotState, treeReady, penReady, plotsMax, treesMax, pensMax, plotCost, treeSlotCost, penCost, capCost,
     invCount, has, fmtNeed, producible, newFarm, tick, act, bldJobs, helpLeft, waterable, water, gift, publicView, addXp, unlocksAt,
     VB, TVR, TROOPS, DEF, VOJARNE, NUKE, nukeWhy, BURZA, burzaStep, burzaNew, burzaTrade, KLAN, klanName, klanPayLeft, vojQMax, vbClosed, vbClosedCount, defMul, defUpCost, wallRow, TV_UPTIME, vbLv, onIsleRect, armySpace, queueSpace, armyCount, defCount, vbTick, vbDay, vbHits, vbStructs, posada, vbCheck, lootMax, ugledDelta, npcBase, npcCoins, vbPublic,

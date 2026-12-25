@@ -1076,7 +1076,7 @@
         for (let i = 0; i < m; i++) { const k = kinds[Math.floor(i * kinds.length / m)], T = F.TROOPS[k]; if (T && !T.sea) walker(100 + i, t, P, 12 + (i % 3) * 3, T.e, T.sp >= 4 ? 20 : 15, null, k); }
       }
     }
-    // 🧳 v2.58: turisti šeću Brijunom (samo po slobodnim pločicama), a na obilasku stoje ispred onoga što gledaju
+    // 🧳 v2.59: turisti šeću Brijunom (samo po slobodnim pločicama), a na obilasku stoje ispred onoga što gledaju
     let tuFree = null, tuSpots = [];
     function tuPos(g, t) {
       if (g.e) {
@@ -1466,8 +1466,9 @@
       for (const o of objs) if (flat(o)) drawObj(o, t, true);
       if (bat) drawRed(t); // crvena zona na tlu, ispod zgrada
       for (const o of objs) if (!flat(o)) drawObj(o, t, false);
-      drawWalkers(t); dirty = true;
+      drawWalkers(t);
       drawTuristi(t);
+      if (farm.pos.d.length <= 120) dirty = true; // jako puno ukrasa: u mirovanju crtaj 30 puta u sekundi (pomicanje karte i dalje bez ograničenja)
       drawWild(t);
       if (bat) { drawBattle(t); dirty = true; }
       if (mode && mode.place && hover) drawGhost(hover.x, hover.y, mode.place, t);
@@ -1555,6 +1556,11 @@
       bubble(cx, cy - 36 - hop, '❗', t);
     }
     function drawObj(o, t, flatPass) {
+      // sitni komadi izvan ekrana se ne crtaju (imanje može imati i 400 ukrasa)
+      if (o.w === 'd' || o.w === 'p' || o.w === 't' || o.w === 'a') {
+        const [cx, cy] = iso(o.x + 0.5, o.y + 0.5), sx = (cx - cam.x) * cam.z + W / 2, sy = (cy - cam.y) * cam.z + Hh / 2, m = 90 * cam.z;
+        if (sx < -m || sx > W + m || sy < -m || sy > Hh + m) return;
+      }
       const moving = mode && mode.place && mode.place.move && mode.place.move.w === o.w && mode.place.move.i === o.i;
       if (moving) ctx.globalAlpha = 0.35;
       if (o.w === 'p') drawPlot(o, t);

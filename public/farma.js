@@ -410,7 +410,7 @@
   const guardReady = (f, g, now) => !(f.gcd && f.gcd[g] > now);
   const guardRest = (f, g, now) => { (f.gcd || (f.gcd = {}))[g] = now + (GUARD_REST[g] || 8 * H); };
   const repairCost = k => Math.round(BUILDINGS[k].c * 0.2);
-  const DECO_MAX = 120;
+  const DECO_MAX = 400; // prijedlog #52: bilo 120; granica ostaje da crtanje na mobitelu i zapis imanja ne narastu previše
   const LAND = { start: 12, step: 2, max: 24 };
   const landCost = n => Math.round(250 * Math.pow(1.55, (n - LAND.start) / LAND.step)); // v2.24 jeftinije (prije 400 · 1.8^n)
   const landLv = n => 2 + 3 * ((n - LAND.start) / LAND.step); // za sljedeće proširenje treba razina
@@ -587,7 +587,7 @@
   const muzRate = f => muzShow(f).reduce((a, k) => a + ART[k].a, 0);
   const muzCash = (f, now) => f.muz ? Math.min(muzRate(f) * MUZ_H, f.muz.c + muzRate(f) * Math.max(0, now - f.muz.t) / H) : 0;
   function muzTick(f, now) { if (f.muz && now > f.muz.t) { f.muz.c = Math.max(f.muz.c, muzCash(f, now)); f.muz.t = now; } }
-  // ---------- 🧳 v2.58 (prijedlog #53): turisti na Brijunu ----------
+  // ---------- 🧳 v2.59 (prijedlog #53): turisti na Brijunu ----------
   // Turisti stižu u luku i nešto žele; ne odlaze sami, pa igrač koji nije bio tu ništa ne gubi. Svaki ispunjen posjet donosi
   // bodove za zvjezdice otoka: više zvjezdica = više mjesta, bolja zarada i bogatiji gosti.
   // Želje (w): r = roba s farme (need), i = izgubljena stvar koju treba naći na karti (x, y), s/a/m/j = obilazak safarija / Arene / muzeja / iskopina (e = kraj obilaska)
@@ -624,7 +624,8 @@
     let w = pickW(ws, x => x[1], rnd)[0];
     const g = { id: ++T.q, k, i: Math.floor(rnd() * TUR_IMENA) % TUR_IMENA, w }; let base = 0, xp = 30;
     if (w === 'i') {
-      const free = []; for (let y = BRIJUN.y; y < BRIJUN.y + f.i3; y++) for (let x = BRIJUN.x; x < BRIJUN.x + f.i3; x++) if (fits(f, x, y, 1, 1)) free.push([x, y]);
+      const free = [], occ = new Set(); for (const o of objects(f)) for (let y = o.y; y < o.y + o.sh; y++) for (let x = o.x; x < o.x + o.sw; x++) occ.add(x + ',' + y);
+      for (let y = BRIJUN.y; y < BRIJUN.y + f.i3; y++) for (let x = BRIJUN.x; x < BRIJUN.x + f.i3; x++) if (!occ.has(x + ',' + y)) free.push([x, y]);
       if (free.length) { [g.x, g.y] = any(free); g.o = Math.floor(rnd() * TUR_LOST.length) % TUR_LOST.length; base = 160; } else w = g.w = 'r'; // sve je izgrađeno
     }
     if (w === 'r') {
@@ -1744,7 +1745,7 @@
         const D = DECOS[a.k];
         if (!D) return { err: 'Nepoznat ukras.' };
         if (D.lv > L) return { err: `${D.n} se otključava na razini ${D.lv}.` };
-        if (f.pos.d.length >= DECO_MAX) return { err: 'Imaš previše ukrasa.' };
+        if (f.pos.d.length >= DECO_MAX) return { err: `Imaš najviše ukrasa i kuća (${DECO_MAX}). Makni neki u ✋ Uredi.` };
         if (!fits(f, a.x, a.y, 1, 1)) return { err: 'Tu nema mjesta.' };
         if (f.c < D.c) return { err: 'Nemaš dovoljno novčića.' };
         f.c -= D.c; f.pos.d.push([a.k, a.x, a.y]);
@@ -1919,7 +1920,7 @@
         f.c += c; Z.b = null; xp += SAFARI[k].a * 2;
         return done(`${SAFARI[k].e} ${a.keep ? 'Mladunče ostaje u parku' : 'Mladunče je prodano'} (${BOJE[v].n} boja)${c ? `: +${c} 🪙` : '.'}${nw ? ` 📖 Novo u albumu! +${nw} 🪙` : ''}`);
       }
-      // ---------- 🧳 turisti na Brijunu (v2.58) ----------
+      // ---------- 🧳 turisti na Brijunu (v2.59) ----------
       case 'tuDaj': case 'tuNasao': case 'tuVodi': case 'tuGotov': case 'tuOtpravi': {
         const T = f.tu, g = T && T.g.find(q => q.id === +a.id);
         if (!g) return { err: 'Taj turist je već otišao.' };

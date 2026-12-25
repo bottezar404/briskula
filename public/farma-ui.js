@@ -620,7 +620,7 @@
           list += `<h4 class="fm-th">🦓 Safari park</h4><p class="muted fm-note">${f.i3 ? 'Dok su životinje site, posjetitelji plaćaju ulaznice, a dvije životinje mogu dobiti mladunče.' : '🏝️ Safari park se gradi na otoku Brijunu: prvo ga kupi (🗺️ Zemlja).'}</p>`;
           list += Object.keys(F.SAFARI).map(k => { const Z = F.SAFARI[k], hv = f.sf && f.sf.z[k]; return row(`data-shop="n:${k}"`, Z.e, Z.n, Z.lv, hv ? '✔ već je u parku' : `3 × 3 · ${Z.a} 🪙 na sat po životinji`, hv ? null : Z.c, false, !f.i3 || hv || f.c < Z.c); }).join('');
         } else if (cat === 'ukrasi') {
-          list += `<p class="muted fm-note">Ukrasi su za ljepotu, a strašilo, pas i gromobran čuvaju imanje od nepodopština susjeda. Staze i suhozid možeš slagati jedan za drugim.</p>`;
+          list += `<p class="muted fm-note">Ukrasi su za ljepotu, a strašilo, pas i gromobran čuvaju imanje od nepodopština susjeda. Staze i suhozid možeš slagati jedan za drugim.</p><p class="muted fm-note">Na imanju: <b>${f.pos.d.length} / ${F.DECO_MAX}</b> (ukrasi i kuće zajedno).</p>`;
           list += Object.keys(F.DECOS).filter(k => !F.DECOS[k].st).map(k => { const D = F.DECOS[k]; return row(`data-shop="d:${k}"`, D.e, D.n, D.lv, D.g ? (F.RAIDS[D.g] ? `🛡 tjera: ${F.RAIDS[D.g].e} ${F.RAIDS[D.g].n.toLowerCase()}` : '🛡 štiti usjeve od tuče 🧊') : k === 'staza' || k === 'suhozid' || k === 'cvijece' ? 'slaži redom' : 'ukras', D.c, false, f.c < D.c); }).join('');
         } else {
           list += landRow() + brijunRow();
@@ -893,7 +893,7 @@
       if (f.muz) h += rw('data-brg="muz"', '🖼️', 'Muzej', `${num(Math.floor(F.muzCash(f, t)))} 🪙 u blagajni · predmeta ${F.artN(f)} / ${Object.keys(F.ART).length}`);
       return sheetBox('🏝️ Brijun', h + '<button class="ghost small" data-a="safShop">➕ Gradi na Brijunu</button>');
     }
-    // 🧳 v2.58: turisti
+    // 🧳 v2.59: turisti
     const zvBr = z => '⭐'.repeat(z) + '☆'.repeat(5 - z);
     const TU_IME = ['Hans iz Graza', 'Giulia iz Trsta', 'Marko iz Zagreba', 'Emma iz Beča', 'Luca iz Padove', 'Petra iz Ljubljane', 'Jan iz Praga', 'Sofija iz Osijeka', 'Klaus iz Münchena', 'Zofia iz Krakova', 'Ivo iz Splita', 'Nora iz Osla', 'Pierre iz Lyona', 'Lucija iz Varaždina', 'Balázs iz Pečuha', 'Maja iz Maribora'];
     const TU_CILJ = { a: ['🏛️', 'Arenu'], m: ['🖼️', 'muzej'], j: ['🏺', 'iskopine'] };

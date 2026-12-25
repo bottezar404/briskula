@@ -254,6 +254,43 @@ F.setWeather('oblak'); // vrijeme (kiša, sunce) se posebno provjerava
   const pv = F.publicView(f); assert.strictEqual(pv.sf.z.zebra.v.length, 6); assert(!('c' in pv.sf)); assert(F.objects(pv).some(o => o.w === 'n'));
   console.log('stancija: safari park ok');
 }
+{ // 🏙️ v2.61: grad na Novigradu
+  const t = 1e12, H = F.H, N = F.NOVI, act = (f, a, at) => F.act(f, a, at || t, () => 0.999);
+  const f = F.newFarm(t); f.lv = 24; f.xp = F.xpAt(24); f.c = 1e7; f.cap = 99999; for (const k in F.ITEMS) f.inv[k] = 500;
+  assert(/razini 25/.test(act(f, { type: 'novigrad' }).err)); for (const type of ['grCesta', 'grGradi', 'grUp', 'grPuni', 'grUzmi']) assert(act(f, { type, k: 'kuca', id: 1, x: N.x, y: N.y }).err, type);
+  f.lv = 40; f.xp = F.xpAt(40); assert(act(f, { type: 'novigrad' }).ok); assert.strictEqual(f.c, 1e7 - N.c); assert.strictEqual(f.i4, N.start); assert.strictEqual(F.objects(f).filter(o => o.w === 'g').length, 1);
+  while (f.i4 < N.max) assert(act(f, { type: 'novigrad' }).ok); assert(act(f, { type: 'novigrad' }).err);
+  const X = N.x, Y = N.y + 6, B = (k, x, y) => act(f, { type: 'grGradi', k, x, y }), last = () => f.gr.b[f.gr.q];
+  for (const k of ['constructor', '__proto__', 'nema', 'vijecnica', 'skola']) assert(B(k, X, Y + 1).err, k);
+  assert(act(f, { type: 'grCesta', x: 2, y: 2 }).err, 'samo u Novigradu'); assert(B('kuca', N.x - 1, Y + 1).err); assert(B('kuca', X + 4, N.y + 4).err, 'zauzeto');
+  for (let x = X; x < X + 16; x++) if (F.fits(f, x, Y, 1, 1)) assert(act(f, { type: 'grCesta', x, y: Y }).ok);
+  // nespojena kuća nema građana, spojena ima
+  assert(/Spoji/.test(B('kuca', X, Y + 5).msg)); F.tick(f, t + 5 * H); assert.strictEqual(f.gr.n, 0); assert(act(f, { type: 'move', what: 'g', i: f.gr.q, x: 5, y: 5 }).err); assert(act(f, { type: 'move', what: 'g', i: f.gr.q, x: X, y: Y + 1 }).ok);
+  let now = t + 5 * H; const adv = h => { now += h * H; F.tick(f, now); };
+  assert(B('kuca', X + 2, Y + 1).ok); assert(B('kuca', X, Y - 2).ok); assert(B('kuca', X + 2, Y - 2).ok); assert(/narasti/.test(B('kuca', X + 6, Y + 1).err)); adv(10); assert.strictEqual(f.gr.n, 24); assert.strictEqual(f.gr.z, 1);
+  assert(f.gr.c >= F.GRSTUP[1].c); let c = f.c; const cash = F.grCash(f); assert(act(f, { type: 'grUzmi' }, now).ok); assert.strictEqual(f.c, c + cash); assert(act(f, { type: 'grUzmi' }, now).err);
+  adv(100); assert(f.gr.c <= 24 * F.GR.tax * F.GR.bank + 1e-6, 'porez se skuplja najviše 12 h');
+  // nadogradnja kuće: treba vodotoranj blizu, roba i vrijeme
+  assert(/Vodotoranj/.test(act(f, { type: 'grUp', id: 2 }, now).err)); assert(B('vodotoranj', X + 4, Y + 1).ok); assert(act(f, { type: 'grUp', id: 2 }, now).ok); assert(act(f, { type: 'grUp', id: 2 }, now).err); assert.strictEqual(f.inv.kruh, 494);
+  F.tick(f, now + 5 * F.MIN - 1); assert.strictEqual(f.gr.b[2].l, 1); F.tick(f, now + 5 * F.MIN); assert.strictEqual(f.gr.b[2].l, 2); now += 5 * F.MIN;
+  { const g = JSON.parse(JSON.stringify(f)); g.gr.b[6].p = [X + 14, Y + 1]; assert(/Vodotoranj/.test(act(g, { type: 'grUp', id: 3 }, now).err), 'predaleko'); }
+  // trgovina: samo svoja roba, polica, prodaja s vremenom, ništa se ne stvara ni ne gubi
+  assert(B('pekarnica', X + 8, Y + 1).ok); const id = f.gr.q; for (const it of ['vino', 'psenica', 'constructor', '__proto__']) assert(act(f, { type: 'grPuni', id, it, n: 5 }, now).err, it);
+  for (const n of [0, -5, NaN, 'x']) assert(act(f, { type: 'grPuni', id, it: 'kruh', n }, now).err); assert(act(f, { type: 'grPuni', id, it: 'kruh', n: 999 }, now).ok); assert.strictEqual(f.gr.b[id].s.kruh, 30); assert.strictEqual(f.inv.kruh, 464); assert(act(f, { type: 'grPuni', id, it: 'kruh', n: 1 }, now).err);
+  adv(5); const sh = f.gr.b[id]; assert(F.grStock(sh) < 30 && F.grStock(sh) > 0); assert(Math.abs(sh.c - (30 - F.grStock(sh)) * F.ITEMS.kruh.p * F.GR.mul) < 1e-6);
+  { const g = JSON.parse(JSON.stringify(f)), h = JSON.parse(JSON.stringify(f)); F.grTick(g, now + 9 * H); for (let i = 1; i <= 9; i++) F.grTick(h, now + i * H); assert(Math.abs(g.gr.c - h.gr.c) < 1e-6 && Math.abs(g.gr.b[id].c - h.gr.b[id].c) < 1e-6, 'isto je i kad igrač nije bio tu'); }
+  adv(99); assert.strictEqual(F.grStock(sh), 0); assert(Math.abs(sh.c - 30 * F.ITEMS.kruh.p * F.GR.mul) < 1e-6);
+  act(f, { type: 'grPuni', id, it: 'torta', n: 3 }, now); const tor = f.inv.torta; assert(act(f, { type: 'remove', what: 'g', i: id }, now).ok); assert.strictEqual(f.inv.torta, tor + 3); assert(!f.gr.b[id]); assert(act(f, { type: 'remove', what: 'g', i: 1 }, now).err, 'vijećnica ostaje');
+  // kuća preseljena s farme: njezini stanovnici su u gradu, ne u selu
+  { f.pos.d = [['palaca', 1, 1]]; const h0 = F.housing(f), c0 = F.grCap(f, F.grNet(f)); assert(act(f, { type: 'move', what: 'd', i: 0, x: X + 10, y: Y + 1 }, now).ok); assert.strictEqual(F.housing(f), h0 - 16); assert.strictEqual(F.grCap(f, F.grNet(f)), c0 + 16); }
+  // bez ceste sve stane; najveći grad je dostižan i stane na otok
+  const r0 = f.gr.r; f.gr.r = []; F.tick(f, now + 48 * H); assert.strictEqual(Math.round(f.gr.n), 0); assert.strictEqual(f.gr.z, 1, 'stupanj ostaje'); f.gr.r = r0;
+  for (let z = 1; z < F.GRSTUP.length; z++) { const S = F.GRSTUP[z - 1], l = [2, 3, 4, 5][z - 1]; assert(S.k * F.GRKUCA[l].cap >= F.GRSTUP[z].p, 'stupanj ' + z); }
+  for (let i = 2; i < F.GRKUCA.length; i++) for (const k of F.GRKUCA[i].u) assert(F.GRAD[k].z <= F.GRKUCA[i].z);
+  for (let i = 2; i < F.GRKUCA.length; i++) for (const it in F.GRKUCA[i].need) assert(F.RECIPES[it].lv <= N.lv, it);
+  assert.strictEqual(F.publicView(f).gr.c, undefined);
+  console.log('stancija: grad na Novigradu ok');
+}
 { // 🧳 v2.59: turisti na Brijunu
   const t = 1e12, H = F.H, U = F.TUR, B = F.BRIJUN;
   const mk = () => { const f = F.newFarm(t); f.lv = 40; f.xp = F.xpAt(40); f.c = 0; f.cap = 99999; f.bld = { pekara: { q: [] } }; for (const k in F.ITEMS) f.inv[k] = 500; return f; };

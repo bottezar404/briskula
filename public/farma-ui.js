@@ -188,7 +188,7 @@
       let h = `<section class="fm-sec">${secH('📦 Spremište', `<span class="muted">${n} / ${f.cap}</span>`)}
         <div class="fm-capbar"><i style="width:${Math.min(100, Math.round(100 * n / f.cap))}%"></i></div>
         <div class="fm-row"><span class="muted">${f.capLv >= F.MAX.capLv ? 'Spremište je najveće.' : `Proširenje: +${F.CAP_STEP} mjesta`}</span>${f.capLv >= F.MAX.capLv ? '' : `<button class="small" data-a="upCap" ${f.c < F.capCost(f.capLv) ? 'disabled' : ''}>Proširi · ${num(F.capCost(f.capLv))} 🪙</button>`}</div></section>`;
-      h += `<section class="fm-sec">${f.lv >= F.BURZA.lv ? `<button data-a="burza" style="width:100%">📈 Burza dionica${f.bz && Object.keys(f.bz).length ? ` · imaš ${Object.keys(f.bz).length} ${Object.keys(f.bz).length === 1 ? 'tvrtku' : 'tvrtke'}` : ''}</button>` : `<p class="muted fm-note">📈 Burza dionica otvara se na razini ${F.BURZA.lv}.</p>`}</section>`;
+      h += `<section class="fm-sec">${f.lv >= F.BURZA.lv ? `<button data-a="burza" style="width:100%">📈 Burza dionica${f.bz && Object.keys(f.bz).length ? ` · imaš ${Object.keys(f.bz).length} ${Object.keys(f.bz).length === 1 ? 'tvrtku' : 'tvrtke'}` : ''}</button><button data-a="kripto" class="fm-krbtn">💠 Kripto${f.kr && Object.keys(f.kr).length ? ' · imaš ulog' : ''}</button>` : `<p class="muted fm-note">📈 Burza dionica i 💠 kripto otvaraju se na razini ${F.BURZA.lv}.</p>`}</section>`;
       if (f.box.length) h += `<section class="fm-sec fm-gifts">${secH('🎁 Darovi od susjeda')}<p>${f.box.slice(0, 6).map(b => esc(b.f)).filter((x, i, a) => a.indexOf(x) === i).join(', ')} ${f.box.length === 1 ? 'ti je poslao/la dar' : `ti šalju darove (${f.box.length})`}.</p><button data-a="openBox" style="width:100%">Otvori ${f.box.length === 1 ? 'dar' : 'sve darove'} 🎁</button></section>`;
       const tS = nowS(), pc = it => Math.round(F.priceMul(f, it, tS) * 100), cur = it => Math.max(1, Math.round(I[it].p * F.priceMul(f, it, tS)));
       h += `<section class="fm-sec">${its.length ? `<p class="muted fm-note">🏪 Tržnica: jednu berbu svih tvojih polja, stabala i životinja uvijek plati punom cijenom. Tek za višak (npr. velika zaliha) cijena pada, najviše na pola, i vraća se otprilike dok usjev opet naraste (najmanje 1 h). Narudžbe uvijek plaćaju punu cijenu.</p>${invSeek(its)}<div class="fm-inv">${its.map(it => `<div class="fm-it" data-nm="${esc(seekNorm(I[it].n + ' ' + it))}"${invQ && !seekNorm(I[it].n + ' ' + it).includes(seekNorm(invQ)) ? ' hidden' : ''}><span class="fm-ie">${I[it].e}</span><span class="fm-in"><b>${I[it].n}</b><small>${pc(it) < 100 ? `<s>${I[it].p}</s> <span class="fm-mk${pc(it) < 50 ? ' lo' : ''}">${cur(it)} 🪙 (${pc(it)} %)</span>` : `${I[it].p} 🪙`} / kom${(() => { const L = F.mkFullLeft(f, it, tS); return L < f.inv[it] ? ` · <span class="fm-mk">puna cijena još ${num(L)} kom</span>` : ''; })()}</small></span><b class="fm-ic">×${f.inv[it]}</b>
@@ -545,6 +545,7 @@
       if (sheet.k === 'weather') return weatherSheet();
       if (sheet.k === 'lvup') return lvUpSheet();
       if (sheet.k === 'burza') return burzaSheet();
+      if (sheet.k === 'kripto') return kriptoSheet();
       if (sheet.k === 'klan') return klanSheet();
       if (sheet.k === 'arena') return arenaSheet();
       if (sheet.k === 'luka') return lukaSheet();
@@ -1114,9 +1115,42 @@
           return `<div class="fm-bz"><div class="fm-bzh"><span class="fm-oe">${S.e}</span><span class="fm-ot"><b>${esc(S.n)}</b><small><b>${String(p).replace('.', ',')} 🪙</b> <span class="${up ? 'fm-up' : 'fm-dn'}">${up ? '▲' : '▼'} ${Math.abs(ch).toFixed(1).replace('.', ',')} % / 1 h</span>${H0 ? ` · imaš <b>${H0.n}</b> (plaćeno ${num(H0.c)} 🪙)` : ''}</small></span>${spark(hs, up)}</div>
             <div class="fm-bzb"><button class="small" data-bz="${k}" data-n="1" ${f.c < buy1 ? 'disabled' : ''}>Kupi 1</button><button class="small" data-bz="${k}" data-n="10" ${f.c < buy1 * 10 ? 'disabled' : ''}>Kupi 10</button><button class="small" data-bz="${k}" data-n="100" ${f.c < buy1 * 100 ? 'disabled' : ''}>Kupi 100</button>${H0 ? `<button class="small ghost" data-bz="${k}" data-n="-10">Prodaj 10</button><button class="small ghost" data-bz="${k}" data-n="-${H0.n}">Prodaj sve</button>` : ''}</div></div>`;
         }).join('');
-        h += `<p class="muted fm-note">Najviše ${num(B.max)} dionica jedne tvrtke. Graf pokazuje zadnjih ${Math.round(B.hist * B.step / F.H)} sati.</p>`;
+        h += `<p class="muted fm-note">Najviše ${num(B.max)} dionica jedne tvrtke (za novije ${num(F.bzMax('arena'))}). Graf pokazuje zadnjih ${Math.round(B.hist * B.step / F.H)} sati.</p>`;
       }
       return `<div class="fm-sbg" data-a="closeSheet"></div><div class="fm-sp"><div class="fm-sph"><b>📈 Burza dionica</b><button class="fm-ib" data-a="closeSheet" aria-label="Zatvori">✕</button></div><div class="fm-spl">${h}</div></div>`;
+    }
+    // 💠 kripto (v2.60): cijene stižu sa servera (farmaKripto); uz svaku trgovinu šaljemo cijenu koju igrač vidi
+    let kr = null, krAsk = 0;
+    const askKr = () => { krAsk = Date.now(); opts.send({ type: 'farmaKripto' }); };
+    const dec = p => p.toLocaleString('hr-HR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const krChart = (h, up) => { if (h.length < 2) return '<p class="muted fm-note">Graf se puni, novo izdanje tek je krenulo.</p>';
+      const lo = Math.min(...h), hi = Math.max(...h), w = 300, ht = 70, d = hi - lo || 1, pt = h.map((p, i) => `${(i * w / (h.length - 1)).toFixed(1)},${(ht - 3 - (p - lo) / d * (ht - 6)).toFixed(1)}`).join(' '), c = up ? '#2e8b3e' : '#c0392b';
+      return `<div class="fm-krc"><svg viewBox="0 0 ${w} ${ht}" preserveAspectRatio="none" aria-hidden="true"><polygon fill="${c}" opacity=".13" points="0,${ht} ${pt} ${w},${ht}"/><polyline fill="none" stroke="${c}" stroke-width="2" vector-effect="non-scaling-stroke" points="${pt}"/></svg><small>${dec(hi)}</small><small>${dec(lo)}</small></div>`; };
+    function kriptoSheet() {
+      const R = F.KRIPTO, mine = f.kr || {};
+      let h = '';
+      if (!kr) h = '<p class="muted">Učitavam cijene…</p>';
+      else {
+        const t = nowS(), ev = kr.ev && t - kr.ev.at < 2 * F.H ? kr.ev : null, left = F.kriptoLeft(f, today);
+        h += `<p class="fm-krw">⚠️ <b>Može pasti na nulu!</b> Uloži samo ono što ti nije žao izgubiti. Valute su izmišljene i vrijede samo u Stanciji, bez pravog novca.</p>
+          <p class="muted fm-note">Cijene su iste za sve i mijenjaju se svakih ${Math.round(R.step / F.MIN)} min (sljedeća promjena za <b class="fm-cd" data-e="${kr.next}">${fmtLeft(kr.next - t)}</b>). Provizija je ${Math.round(R.fee * 100)} % pri kupnji i pri prodaji.</p>
+          <p class="fm-left">Danas možeš uložiti još <b>${num(left)} 🪙</b> <small class="muted">od ${num(F.kriptoDay(f))}</small></p>`;
+        if (ev) h += `<p class="fm-left">📰 <b>${esc(R.s[ev.k].e + ' ' + R.s[ev.k].n + ': ' + ev.t)}</b> ${ev.d > 0 ? '🚀' : ev.d < 0 ? '📉' : '💥'}</p>`;
+        h += Object.keys(R.s).filter(k => kr.c[k]).map(k => {
+          const S = R.s[k], C = kr.c[k], H0 = mine[k], dead = H0 && (H0.g !== C.g || !C.p), hs = C.h, ago = hs[Math.max(0, hs.length - 13)], ch = ago ? (C.p - ago) / ago * 100 : 0, up = ch >= 0;
+          const can = F.kriptoCan(f, k, C, today), qs = [1, 10, 100].filter(n => n < can), at = `data-kr="${k}" data-p="${C.p}"`;
+          let b = '', own = '';
+          if (dead) { own = `<p class="fm-dn fm-kro">💥 Propalo: izgubljeno ${num(H0.c)} 🪙 (${num(H0.n)} kom)</p>`; b += `<button class="small ghost" ${at} data-n="-1">Otpiši</button>`; }
+          else if (H0) { const v = F.kriptoVal(H0.n, C.p), pl = v - H0.c, half = Math.floor(H0.n / 2);
+            own = `<p class="fm-kro">💼 Imaš <b>${num(H0.n)}</b>, vrijedi <b>${num(v)} 🪙</b> · <span class="${pl >= 0 ? 'fm-up' : 'fm-dn'}">${pl >= 0 ? 'zarada +' : 'gubitak '}${num(pl)}</span></p>`;
+            b += `${half ? `<button class="small ghost" ${at} data-n="-${half}">Prodaj pola</button>` : ''}<button class="small ghost" ${at} data-n="-${H0.n}">Prodaj sve</button>`; }
+          const buy = !C.p ? '' : can ? qs.concat(can).map(n => `<button class="small" ${at} data-n="${n}">Kupi ${num(n)} · ${num(F.kriptoCost(n, C.p))} 🪙</button>`).join('') : `<button class="small" disabled>Kupi 1 · ${num(F.kriptoCost(1, C.p))} 🪙</button>`;
+          return `<div class="fm-bz"><div class="fm-bzh"><span class="fm-oe">${S.e}</span><span class="fm-ot"><b>${esc(S.n)} <small class="muted">${esc(S.t)}</small></b><small>${C.p ? `<b>${dec(C.p)} 🪙</b> <span class="${up ? 'fm-up' : 'fm-dn'}">${up ? '▲' : '▼'} ${Math.abs(ch).toFixed(1).replace('.', ',')} % / 1 h</span>` : `<b class="fm-dn">💥 PROPAO</b> · novo izdanje za <b class="fm-cd" data-e="${C.up}">${fmtLeft(Math.max(0, C.up - t))}</b>`} · rizik ${S.r}</small></span></div>
+            ${C.p ? krChart(hs, C.p >= hs[0]) : ''}${own}<div class="fm-bzb">${buy}${b}</div></div>`;
+        }).join('');
+        h += `<p class="muted fm-note">Graf pokazuje zadnja ${Math.round(R.hist * R.step / F.H)} sata. Kad valuta propadne, svi ulozi u nju nestaju, a nakon ${Math.round(R.off / F.H)} h kreće novo izdanje od početne cijene.</p>`;
+      }
+      return `<div class="fm-sbg" data-a="closeSheet"></div><div class="fm-sp"><div class="fm-sph"><b>💠 Kripto</b><button class="fm-ib" data-a="closeSheet" aria-label="Zatvori">✕</button></div><div class="fm-spl">${h}</div></div>`;
     }
     // 🛡️ klan (v2.48): stanje stiže sa servera (farmaKlan); razgovor se osvježava kad netko piše
     let kl = null;
@@ -1233,6 +1267,8 @@
         if (d.a === 'klanLeave') { if (!window.confirm('Sigurno želiš izaći iz klana?')) return; return K('leave'); }
       }
       if (d.a === 'burza') { sheet = { k: 'burza' }; bzAsk = Date.now(); opts.send({ type: 'farmaBurza' }); return render(true); }
+      if (d.a === 'kripto') { sheet = { k: 'kripto' }; askKr(); return render(true); }
+      if (d.kr && sheet && sheet.k === 'kripto') { b.disabled = true; busy = Date.now(); opts.send({ type: 'farmaKriptoTrade', k: d.kr, n: +d.n, p: +d.p }); return; }
       if (d.bz && sheet && sheet.k === 'burza') { b.disabled = true; busy = Date.now(); opts.send({ type: 'farmaBurzaTrade', k: d.bz, n: +d.n }); return; }
       if (d.a === 'nukeBuy') { b.disabled = true; return send({ type: 'nuklearka' }); }
       if (d.a === 'attack' && visit && visit.scout && !battle) { b.disabled = true; busy = Date.now(); opts.send(d.nk ? { type: 'farmaAttack', nuke: 1 } : { type: 'farmaAttack' }); return; }
@@ -1425,6 +1461,7 @@
       const t = nowS();
       // burza uživo: nove cijene čim prođe korak (ili barem svake minute)
       if (sheet && sheet.k === 'burza' && Date.now() - bzAsk > 5000 && (!bz || t >= bz.next + 1500 || Date.now() - bzAsk > 60000)) { bzAsk = Date.now(); opts.send({ type: 'farmaBurza' }); }
+      if (sheet && sheet.k === 'kripto' && Date.now() - krAsk > 5000 && (!kr || t >= kr.next + 1500 || Date.now() - krAsk > 60000)) askKr();
       let cross = false;
       wrap.querySelectorAll('[data-e]').forEach(el => {
         const e = +el.dataset.e, s = +el.dataset.s;
@@ -1517,9 +1554,12 @@
       } else if (m.type === 'farmaBurza') {
         bz = m; off = m.now - Date.now();
         if (sheet && sheet.k === 'burza') { const sp = wrap.querySelector('.fm-spl'), y = sp ? sp.scrollTop : 0; render(true); const s2 = wrap.querySelector('.fm-spl'); if (s2) s2.scrollTop = y; }
+      } else if (m.type === 'farmaKripto') {
+        kr = m; off = m.now - Date.now();
+        if (sheet && sheet.k === 'kripto') render(true); // render sam čuva pomak popisa
       } else if (m.type === 'farmaErr') {
         opts.toast(m.msg);
-        if (sheet && sheet.k === 'burza') { $('.fm-sheet').__h = null; render(true); }
+        if (sheet && (sheet.k === 'burza' || sheet.k === 'kripto')) { $('.fm-sheet').__h = null; render(true); }
         if (sheet && sheet.k === 'vojska') { $('.fm-sheet').__h = null; render(true); } // gumbi se opet omoguće
       }
     }

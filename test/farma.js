@@ -1050,7 +1050,18 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   assert(out.some(m => m.type === 'farmaErr' && /Nepoznata/.test(m.msg)), 'samo prave dionice');
   fm.message({ type: 'farmaBurzaTrade', k: 'ulje', n: -10 }, c, null, users[1]);
   assert(!docs.get('farma:1').bz.ulje && docs.get('farma:1').c < c0, 'prodaja (provizija)');
-  console.log('stancija na serveru: izviđanje, napad, gusari, nuklearka i burza ok');
+  // v2.60: kripto preko servera
+  const KT = x => fm.message(Object.assign({ type: 'farmaKriptoTrade' }, x), c, null, users[1]);
+  fm.message({ type: 'farmaKripto' }, c, null, users[1]);
+  const krm = last(); assert.strictEqual(krm.type, 'farmaKripto'); assert(krm.c.stan.p > 0 && krm.next > krm.now - 1 && docs.has('stkripto'));
+  const me1 = docs.get('farma:1'); me1.lv = Math.max(me1.lv, 10); me1.c = 50000;
+  KT({ k: 'stan', n: 5, p: 0.01 }); assert(out.slice(-2).some(m => m.type === 'farmaErr' && /promijenila/.test(m.msg)) && me1.c === 50000, 'lažna cijena odbijena');
+  KT({ k: 'stan', n: 5 }); assert.strictEqual(me1.c, 50000, 'bez cijene nema trgovine');
+  KT({ k: 'stan', n: 5, p: krm.c.stan.p }); assert(docs.get('farma:1').kr.stan.n === 5 && docs.get('farma:1').c === 50000 - F.kriptoCost(5, krm.c.stan.p), 'kupnja kripta');
+  for (const k of ['__proto__', 'constructor', {}, null]) { const cc = docs.get('farma:1').c; KT({ k, n: 1, p: 1 }); assert(docs.get('farma:1').c === cc && /Nepoznata/.test(last().msg), 'samo prave valute'); }
+  // stara burza bez novih tvrtki se dopuni
+  { const B = docs.get('stburza'); delete B.p.arena; delete B.h.arena; fm.message({ type: 'farmaBurza' }, c, null, users[1]); assert(last().p.arena === F.BURZA.s.arena.b && last().h.arena.length === 1, 'nova tvrtka u starom stanju'); }
+  console.log('stancija na serveru: izviđanje, napad, gusari, nuklearka, burza i kripto ok');
 }
 { // v2.48 (prijedlog #48): klanovi na serveru
   const FS = require('../server/farma.js');
@@ -1113,7 +1124,40 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   assert(F.burzaTrade(g, 'ulje', 100, 50).ok && g.c === 10000 - Math.ceil(100 * 50 * 1.015));
   assert(F.burzaTrade(g, 'ulje', -100, 50).ok && g.c < 10000 && !g.bz.ulje, 'kupi pa prodaj po istoj cijeni = gubitak provizije');
   assert(F.burzaTrade(g, 'ulje', -1, 50).err, 'ne prodaje se što nemaš');
+  assert(/Najviše 300/.test(F.burzaTrade({ c: 1e9, lv: 10, bz: { arena: { n: 1, c: 1 } } }, 'arena', 300, 50).err), 'nove tvrtke imaju manju granicu');
   console.log('stancija: HIMARS, nuklearka i burza ok');
+}
+{ // v2.60 (prijedlog #53): kripto
+  let sd = 11; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647, R = F.KRIPTO, D = '2026-12-25';
+  const K = F.kriptoNew(0); let bust = 0, born = 0;
+  for (let i = 0; i < 20000; i++) {
+    const b4 = Object.fromEntries(Object.entries(K.c).map(([k, C]) => [k, [C.p, C.g]])); K.t += R.step; F.kriptoStep(K, rnd);
+    for (const k in R.s) { const C = K.c[k], S = R.s[k];
+      assert(C.p === 0 || (C.p >= S.b * R.lo && C.p <= S.b * R.hi), 'cijena u granicama ' + k); assert(C.h.length <= R.hist);
+      if (b4[k][0] && !C.p) { bust++; assert(C.g === b4[k][1] && C.up === K.t + R.off); }
+      if (!b4[k][0] && C.p) { born++; assert(C.g === b4[k][1] + 1 && C.p === S.b, 'novo izdanje'); } }
+  }
+  assert(bust > 5 && born >= bust - 3, 'valute propadaju i vraćaju se');
+  // nema sigurne zarade: prosječan korak cijene je nula (uz propast), za svaku valutu i od niske cijene
+  for (const k in R.s) for (const s of [0.4, 1, 2]) { let sum = 0; const N = 60000, p0 = R.s[k].b * s;
+    for (let i = 0; i < N; i++) { const Q = F.kriptoNew(0); Q.c[k].p = p0; F.kriptoStep(Q, rnd); sum += Q.c[k].p / p0; }
+    assert(Math.abs(sum / N - 1) < 0.004, `prosjek koraka ${k} ${s}: ${sum / N}`); }
+  const Q = F.kriptoNew(0), g = { c: 100000, lv: 9 }, T = (k, n, p = Q.c[k] && Q.c[k].p, d = D) => F.kriptoTrade(g, k, n, Q, p, d);
+  assert(/razini/.test(T('stan', 1).err)); g.lv = 10;
+  for (const n of [0, NaN, Infinity, '5', null, 0.5, 1e9, [3]]) assert(T('stan', n).err, 'neispravna količina ' + n);
+  assert.strictEqual(g.c, 100000);
+  // dnevna granica: 10 × 300 = 3000, prodaja je ne vraća, novi dan da
+  assert.strictEqual(F.kriptoCan(g, 'stan', Q.c.stan, D), 29); assert(/najviše 3000/.test(T('stan', 30).err));
+  assert(T('stan', 29).ok); assert.strictEqual(g.c, 100000 - 2958); assert(T('stan', 1).err, 'preko granice');
+  assert(T('stan', -29).ok && g.c < 100000 && !g.kr.stan, 'kupi pa prodaj = gubitak provizije');
+  assert.strictEqual(F.kriptoLeft(g, D), 42); assert.strictEqual(F.kriptoLeft(g, '2026-12-26'), 3000);
+  assert(T('stan', 10, 100, '2026-12-26').ok && T('stan', -4, 100, '2026-12-26').ok); assert(g.kr.stan.n === 6 && g.kr.stan.c === 612, 'djelomična prodaja');
+  assert(T('gale', -1).err, 'ne prodaje se što nemaš');
+  // propast: ulog vrijedi 0 i kad krene novo izdanje, a otpis ne daje novčiće
+  const c1 = g.c; Q.c.stan.p = 0; assert(/propao/.test(T('stan', 1, 0, '2026-12-27').err)); Q.c.stan.p = 100; Q.c.stan.g++;
+  assert(/otpisano 612/.test(T('stan', -6).msg) && g.c === c1 && !g.kr.stan, 'staro izdanje ne vrijedi ništa');
+  g.kr.stan = { n: 200, c: 5000, g: 1 }; assert(T('stan', 1, 100, '2026-12-27').ok && g.kr.stan.n === 1 && g.kr.stan.c === 102, 'kupnja novog izdanja briše staro');
+  console.log('stancija: kripto ok');
 }
 (async () => {
   await new Promise(r => server.listening ? r() : server.on('listening', r));

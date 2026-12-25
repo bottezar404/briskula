@@ -1838,6 +1838,13 @@ body.fm-on .chat { z-index: 60; } /* chat i poruke iznad Stancije */
 .fm-bzh .fm-ot { flex: 1; min-width: 0; }
 .fm-bzb { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .fm-bzsp { flex: none; display: block; }
+.fm-krbtn { width: 100%; margin-top: 8px; }
+.fm-krw { background: #fdecc8; color: #5a3b00; border-radius: 12px; padding: 8px 10px; margin: 0 0 8px; }
+.fm-kro { margin: 6px 0 0; }
+.fm-krc { position: relative; margin-top: 6px; }
+.fm-krc svg { display: block; width: 100%; height: 70px; }
+.fm-krc small { position: absolute; left: 4px; top: 0; color: #6b5a3a; background: rgba(255, 250, 240, .75); border-radius: 4px; padding: 0 3px; }
+.fm-krc small + small { top: auto; bottom: 0; }
 .fm-up { color: #2e8b3e; font-weight: 600; }
 .fm-dn { color: #c0392b; font-weight: 600; }
 .fm-pulse { animation: fmPulse 1.4s ease-in-out infinite; }

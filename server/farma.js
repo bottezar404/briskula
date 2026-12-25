@@ -28,6 +28,7 @@
  */
 'use strict';
 const F = require('../public/farma.js');
+const cut = require('./cut.js');
 
 // samo za testove: ubrzava vrijeme na imanju (BRK_FARMA_SCALE=60 → minuta traje sekundu)
 const SCALE = +process.env.BRK_FARMA_SCALE || 1;
@@ -270,7 +271,7 @@ function create({ store, ACC, send, toUser, userRow, newImgs, day, tg, pushAccou
         if (k === 'create') {
           if (K) { err('Već si u klanu.'); return true; }
           if (me.lv < KL.lv) { err(`Klan možeš osnovati od razine ${KL.lv}.`); return true; }
-          const n = F.klanName(m.n);
+          const n = cut(F.klanName(m.n), KL.nameMax);
           if (n.length < 3) { err('Ime klana treba imati barem 3 znaka.'); return true; }
           for (const [kk, X] of store.docs) if (kk.startsWith('stklan:') && X && X.m && X.m.length && X.n.toLowerCase() === n.toLowerCase()) { err('Klan s tim imenom već postoji.'); return true; }
           if (me.c < KL.c) { err(`Za osnivanje klana treba ${KL.c} 🪙.`); return true; }
@@ -310,7 +311,7 @@ function create({ store, ACC, send, toUser, userRow, newImgs, day, tg, pushAccou
           return true;
         }
         if (k === 'chat') {
-          const x = String(m.x == null ? '' : m.x).replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, KL.txtMax);
+          const x = cut(String(m.x == null ? '' : m.x).replace(/[\u0000-\u001f]/g, ' ').trim(), KL.txtMax);
           if (!x) return true;
           (K.ch || (K.ch = [])).push({ t: now(), u: u.id, n: nameOf(u), x }); if (K.ch.length > KL.chat) K.ch.splice(0, K.ch.length - KL.chat);
           store.put(KK(K.id), K); klanPush(K);

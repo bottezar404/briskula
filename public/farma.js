@@ -1902,21 +1902,21 @@
         return done(`${E.e} ${E.n}: zarada +${c} 🪙${n ? ` (gostiju: ${n})` : ''}`);
       }
       case 'brod': { // isplovi prvi slobodan brod: { to, cargo: { stvar: n } }
-        const P = PORTS[a.to];
+        const to = String(a.to), P = PORTS[to];
         if (!f.br) return { err: 'Luka je na otoku Brijunu: prvo ga kupi.' };
         if (!P) return { err: 'Nepoznata luka.' };
         if (L < P.lv) return { err: `${P.n} se otvara na razini ${P.lv}.` };
         const i = f.br.v.findIndex(b => !b);
         if (i < 0) return { err: 'Svi su brodovi na putu ili čekaju istovar.' };
-        const cargo = brodCargo(a.cargo), D = brodDeal(a.to, cargo, now);
+        const cargo = brodCargo(a.cargo), D = brodDeal(to, cargo, now);
         if (!D.n) return { err: 'Natovari nešto na brod.' };
         if (D.n > brodHold(f)) return { err: `Na brod stane najviše ${brodHold(f)} komada.` };
         if (!has(f, cargo)) return { err: 'Nemaš sve što želiš natovariti.' };
         if (D.v < BROD.min) return { err: `Za takav teret se ne isplati ploviti (treba vrijediti barem ${BROD.min} 🪙).` };
         take(f, cargo);
         const e = rnd(), x = e < 0.08 ? 'g' : e > 0.88 && e < 0.99 ? 'v' : 0; // gusari uzmu petinu novčića ili trgovac doda komad građe
-        f.br.v[i] = { to: a.to, t: now, e: now + brodMs(f, a.to), c: D.c, m: D.m, xp: Math.round(D.v / 20), x };
-        return done(`⛵ Brod je isplovio: ${P.e} ${P.n}. Vraća se za ${String(Math.round(brodMs(f, a.to) / H * 10) / 10).replace('.', ',')} h.`);
+        f.br.v[i] = { to, t: now, e: now + brodMs(f, to), c: D.c, m: D.m, xp: Math.round(D.v / 20), x };
+        return done(`⛵ Brod je isplovio: ${P.e} ${P.n}. Vraća se za ${String(Math.round(brodMs(f, to) / H * 10) / 10).replace('.', ',')} h.`);
       }
       case 'istovar': {
         if (!f.br || !brodReady(f, now)) return { err: 'Nijedan brod se još nije vratio.' };

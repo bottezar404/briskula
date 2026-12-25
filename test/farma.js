@@ -254,6 +254,47 @@ F.setWeather('oblak'); // vrijeme (kiša, sunce) se posebno provjerava
   const pv = F.publicView(f); assert.strictEqual(pv.sf.z.zebra.v.length, 6); assert(!('c' in pv.sf)); assert(F.objects(pv).some(o => o.w === 'n'));
   console.log('stancija: safari park ok');
 }
+{ // 🧳 v2.59: turisti na Brijunu
+  const t = 1e12, H = F.H, U = F.TUR, B = F.BRIJUN;
+  const mk = () => { const f = F.newFarm(t); f.lv = 40; f.xp = F.xpAt(40); f.c = 0; f.cap = 99999; f.bld = { pekara: { q: [] } }; for (const k in F.ITEMS) f.inv[k] = 500; return f; };
+  { const f = mk(); F.tick(f, t); assert(!f.tu, 'bez Brijuna nema turista'); for (const type of ['tuDaj', 'tuVodi', 'tuGotov', 'tuNasao', 'tuOtpravi']) assert(F.act(f, { type, id: 1 }, t).err); }
+  const isl = f => { f.i3 = 16; f.ar = { l: 1, c: 0, g: {}, e: 0 }; f.br = { v: [null] }; f.sf = { t, c: 0, al: {}, z: { zebra: { p: [B.x + 1, B.y + 9], v: [0], g: t + 9 * H, b: null } } }; return f; };
+  const f = isl(mk()); F.tick(f, t); assert.strictEqual(f.tu.g.length, 1);
+  F.tick(f, t + U.every); assert.strictEqual(f.tu.g.length, 2); F.tick(f, t + 99 * H); assert.strictEqual(f.tu.g.length, U.max, 'ne odlaze i ne gomilaju se');
+  // zalihe: novi stiže tek nakon čekanja, a "Isprati" traje dulje
+  let now = t + 99 * H; F.act(f, { type: 'tuOtpravi', id: f.tu.g[0].id }, now); F.tick(f, now + U.skip - 1); assert.strictEqual(f.tu.g.length, U.max - 1); F.tick(f, now + U.skip); assert.strictEqual(f.tu.g.length, U.max);
+  const one = g => { const f = isl(mk()); f.tu = { t: t + 99 * H, q: 1, b: 0, n: 0, g: [Object.assign({ id: 1, k: 'izletnik', i: 0, c: 100, xp: 20 }, g)] }; return f; };
+  { // roba
+    const f = one({ w: 'r', need: { kruh: 3 } }); f.inv.kruh = 2; assert(/Nedostaje/.test(F.act(f, { type: 'tuDaj', id: 1 }, t).err)); assert(F.act(f, { type: 'tuGotov', id: 1 }, t).err); assert(F.act(f, { type: 'tuNasao', id: 1 }, t).err); assert(F.act(f, { type: 'tuVodi', id: 1 }, t).err);
+    f.inv.kruh = 5; assert(F.act(f, { type: 'tuDaj', id: 1 }, t).ok); assert.strictEqual(f.inv.kruh, 2); assert.strictEqual(f.c, 100); assert.strictEqual(f.tu.b, 1); assert(F.act(f, { type: 'tuDaj', id: 1 }, t).err, 'samo jednom');
+  }
+  { // izgubljena stvar
+    const f = one({ w: 'i', x: B.x + 2, y: B.y + 3, o: 0 }); assert(F.act(f, { type: 'tuNasao', id: 1, x: B.x, y: B.y }, t).err); assert(F.act(f, { type: 'tuNasao', id: 1 }, t).err); assert(F.act(f, { type: 'tuNasao', id: 1, x: B.x + 2, y: B.y + 3 }, t).ok); assert.strictEqual(f.c, 100);
+  }
+  { // obilazak: sita životinja, jedan vodič, čekanje
+    const f = one({ w: 's', z: 'zebra' }); f.tu.g.push({ id: 2, k: 'izletnik', i: 1, c: 100, xp: 20, w: 'a' }); f.tu.q = 2;
+    f.sf.z.zebra.g = t; assert(/nahrani/.test(F.act(f, { type: 'tuVodi', id: 1 }, t).err)); f.sf.z.zebra.g = t + H; assert(F.act(f, { type: 'tuVodi', id: 1 }, t).ok); assert(F.act(f, { type: 'tuVodi', id: 1 }, t).err); assert(F.act(f, { type: 'tuOtpravi', id: 1 }, t).err);
+    assert(/Vodič/.test(F.act(f, { type: 'tuVodi', id: 2 }, t).err)); assert(F.act(f, { type: 'tuGotov', id: 1 }, t + U.tour - 1).err); assert.strictEqual(F.tuReady(f, t + U.tour), 1); assert(F.act(f, { type: 'tuVodi', id: 2 }, t + U.tour).ok); assert(F.act(f, { type: 'tuGotov', id: 1 }, t + U.tour).ok); assert.strictEqual(f.tu.g.length, 1);
+  }
+  { // zvjezdice: nagrada jednom, bolja plaća, više mjesta
+    const f = one({ w: 'r', need: { kruh: 1 } }); f.tu.b = U.stars[1] - 1; const m = f.inv.m_mramor; assert(/zvjezdic/.test(F.act(f, { type: 'tuDaj', id: 1 }, t).msg)); assert.strictEqual(f.c, 100 + U.gift[1]); assert.strictEqual(f.inv.m_mramor, m + 2); assert.strictEqual(F.tuStars(f), 1); assert.strictEqual(F.tuPay(f, { c: 100 }), 108);
+    f.tu.b = 1e6; assert.strictEqual(F.tuStars(f), 5); assert.strictEqual(F.tuMax(f), 6);
+  }
+  { // puno nasumičnih turista: svaka želja je ispunjiva i ima ispravne brojke
+    const f = isl(mk()); f.isk = { p: [B.x + 5, B.y + 9] }; const seen = new Set(); let now = t;
+    for (let i = 0; i < 1500; i++) {
+      now += U.every; f.sf.z.zebra.g = now + H; F.tick(f, now, Math.random);
+      for (const g of f.tu.g.slice()) {
+        seen.add(g.w); assert(g.c > 0 && g.xp > 0 && Number.isInteger(g.c), JSON.stringify(g));
+        if (g.w === 'i') { assert(F.fits(f, g.x, g.y, 1, 1)); assert(F.act(f, { type: 'tuNasao', id: g.id, x: g.x, y: g.y }, now).ok); }
+        else if (g.w === 'r') { const it = Object.keys(g.need)[0]; assert.strictEqual(F.RECIPES[it].b, 'pekara'); f.inv[it] = 500; assert(F.act(f, { type: 'tuDaj', id: g.id }, now).ok); }
+        else { assert(F.act(f, { type: 'tuVodi', id: g.id }, now).ok, g.w); now += U.tour; assert(F.act(f, { type: 'tuGotov', id: g.id }, now).ok); }
+      }
+    }
+    assert.deepStrictEqual([...seen].sort(), ['a', 'i', 'j', 'r', 's']);
+  }
+  console.log('stancija: turisti na Brijunu ok');
+}
 { // v2.54: kamenolom, iskopine i muzej
   const t = 1e12, B = F.BRIJUN, H = F.H; let sd = 7; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647, act = (f, a, at) => F.act(f, a, at, rnd);
   const f = F.newFarm(t); f.lv = 40; f.xp = F.xpAt(40); f.c = 5e6; f.cap = 99999; for (const k in F.ITEMS) f.inv[k] = 1000;
@@ -1009,7 +1050,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   assert(out.some(m => m.type === 'farmaErr' && /Nepoznata/.test(m.msg)), 'samo prave dionice');
   fm.message({ type: 'farmaBurzaTrade', k: 'ulje', n: -10 }, c, null, users[1]);
   assert(!docs.get('farma:1').bz.ulje && docs.get('farma:1').c < c0, 'prodaja (provizija)');
-  // v2.58: kripto preko servera
+  // v2.60: kripto preko servera
   const KT = x => fm.message(Object.assign({ type: 'farmaKriptoTrade' }, x), c, null, users[1]);
   fm.message({ type: 'farmaKripto' }, c, null, users[1]);
   const krm = last(); assert.strictEqual(krm.type, 'farmaKripto'); assert(krm.c.stan.p > 0 && krm.next > krm.now - 1 && docs.has('stkripto'));
@@ -1083,7 +1124,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   assert(F.burzaTrade(g, 'ulje', 100, 50).ok && g.c === 10000 - Math.ceil(100 * 50 * 1.015));
   assert(F.burzaTrade(g, 'ulje', -100, 50).ok && g.c < 10000 && !g.bz.ulje, 'kupi pa prodaj po istoj cijeni = gubitak provizije');
   assert(F.burzaTrade(g, 'ulje', -1, 50).err, 'ne prodaje se što nemaš');
-  // v2.58.1: najviše 300 dionica; tko od prije ima više može ih prodati, ali ne i dokupiti
+  // v2.60.1: najviše 300 dionica; tko od prije ima više može ih prodati, ali ne i dokupiti
   assert.strictEqual(F.BURZA.max, 300);
   { const o = { c: 1e6, lv: 10, bz: { ulje: { n: 2000, c: 120000 }, arena: { n: 1, c: 75 } } };
     assert(/Najviše 300/.test(F.burzaTrade(o, 'arena', 300, 50).err) && /Najviše 300/.test(F.burzaTrade(o, 'ulje', 1, 50).err));
@@ -1091,7 +1132,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     assert(F.burzaTrade(o, 'ulje', -Infinity, 50).err && F.burzaTrade(o, 'ulje', -1e9, 50).ok && !o.bz.ulje && o.c === 1e6 + Math.floor(1500 * 50 * 0.985) + Math.floor(500 * 50 * 0.985), 'nikad ne proda više nego što ima'); }
   console.log('stancija: HIMARS, nuklearka i burza ok');
 }
-{ // v2.58 (prijedlog #53): kripto
+{ // v2.60 (prijedlog #53): kripto
   let sd = 11; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647, R = F.KRIPTO, D = '2026-12-25';
   const K = F.kriptoNew(0); let bust = 0, born = 0;
   for (let i = 0; i < 20000; i++) {

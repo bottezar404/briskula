@@ -19,7 +19,7 @@
  *   farmaVb { k: 'trazi'|'gusari'|'osveta'|'susjed', id? } → farmaScout { id, name, kind, f (njegov otok), loot } (v2.40 izviđanje)
  *   farmaBurza                           → farmaBurza { p, h, ev, next, now } (v2.47 burza, cijene iste za sve)
  *   farmaBurzaTrade { k, n }             → farma (+ msg/err) + farmaBurza; n > 0 kupnja, n < 0 prodaja
- *   farmaKripto                          → farmaKripto { c: { valuta: { p, h, g, up } }, ev, next, now } (v2.58 izmišljene valute)
+ *   farmaKripto                          → farmaKripto { c: { valuta: { p, h, g, up } }, ev, next, now } (v2.60 izmišljene valute)
  *   farmaKriptoTrade { k, n, p }         → farma (+ msg/err) + farmaKripto; p = cijena koju je igrač vidio, mora biti trenutna
  *   farmaKlan { k: 'my'|'list'|'create'|'join'|'leave'|'kick'|'chat'|'give', ... } → farmaKlan { my, list } (v2.48 klanovi)
  *   farmaArena { id }                    → farmaVisit (+ msg/err) + farma; vlasniku farma + note (v2.52 gost na priredbi u Areni)
